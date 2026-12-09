@@ -4,7 +4,7 @@ name: 測試
 
 on:
   push:
-    branches: [main]
+    branches: [main, content]
   pull_request:
     branches: [main, chore/home-repo]
 
@@ -13,7 +13,29 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      code: ${{ steps.diff.outputs.code }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - id: diff
+        shell: bash
+        env:
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          SHA: ${{ github.sha }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: node scripts/changes.ts | tee -a "$GITHUB_OUTPUT"
+
   test:
+    needs: changes
     strategy:
       fail-fast: false
       matrix:
@@ -21,39 +43,51 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v5
+        if: needs.changes.outputs.code == 'true'
         with:
           fetch-depth: 0
       - uses: pnpm/action-setup@v4
+        if: needs.changes.outputs.code == 'true'
         with:
           version: 11
       - uses: actions/setup-node@v4
+        if: needs.changes.outputs.code == 'true'
         with:
           node-version: 24
           cache: pnpm
       - uses: dtolnay/rust-toolchain@stable
+        if: needs.changes.outputs.code == 'true'
       - uses: Swatinem/rust-cache@v2
+        if: needs.changes.outputs.code == 'true'
         with:
           workspaces: src-tauri
       - run: pnpm install --frozen-lockfile
+        if: needs.changes.outputs.code == 'true'
       # 型別檢查＋產生 dist（Rust 編譯時 tauri 需要 dist 資料夾存在）
       - run: pnpm build
+        if: needs.changes.outputs.code == 'true'
       - run: pnpm lint
-        if: runner.os == 'macOS'
+        if: needs.changes.outputs.code == 'true' && runner.os == 'macOS'
       - run: pnpm lint:rust
+        if: needs.changes.outputs.code == 'true'
       - run: pnpm test
+        if: needs.changes.outputs.code == 'true'
       - run: pnpm test:rust
+        if: needs.changes.outputs.code == 'true'
       - run: pnpm exec playwright-core install chromium-headless-shell
+        if: needs.changes.outputs.code == 'true'
       - run: pnpm e2e:browser
+        if: needs.changes.outputs.code == 'true'
         env:
           E2E_BRIDGE_TRACE: "1"
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: needs.changes.outputs.code == 'true' && always()
         with:
           name: e2e-browser-${{ matrix.os }}
           path: e2e/out-browser
           if-no-files-found: ignore
       - name: release build 編不進 bridge
-        if: runner.os == 'macOS'
+        if: needs.changes.outputs.code == 'true' && runner.os == 'macOS'
         shell: bash
         run: |
           if cargo check --manifest-path src-tauri/Cargo.toml --release --features bridge --lib 2> check.log; then
@@ -62,27 +96,37 @@ jobs:
           grep -q "must never be in a release build" check.log
 
   e2e-app:
+    needs: changes
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v5
+        if: needs.changes.outputs.code == 'true'
         with:
           fetch-depth: 0
       - uses: pnpm/action-setup@v4
+        if: needs.changes.outputs.code == 'true'
         with:
           version: 11
       - uses: actions/setup-node@v4
+        if: needs.changes.outputs.code == 'true'
         with:
           node-version: 24
           cache: pnpm
       - uses: dtolnay/rust-toolchain@stable
+        if: needs.changes.outputs.code == 'true'
       - uses: Swatinem/rust-cache@v2
+        if: needs.changes.outputs.code == 'true'
         with:
           workspaces: src-tauri
           cache-directories: src-tauri/target/e2e
       - run: pnpm install --frozen-lockfile
+        if: needs.changes.outputs.code == 'true'
       - run: cargo install tauri-driver --locked
+        if: needs.changes.outputs.code == 'true'
       - run: cargo install --git https://github.com/chippers/msedgedriver-tool --locked
+        if: needs.changes.outputs.code == 'true'
       - name: msedgedriver 對上 WebView2 版本
+        if: needs.changes.outputs.code == 'true'
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force e2e/.bin | Out-Null
@@ -91,8 +135,9 @@ jobs:
           Pop-Location
           if (-not (Test-Path e2e/.bin/msedgedriver.exe)) { throw "msedgedriver.exe 沒下載到 e2e/.bin" }
       - run: pnpm e2e
+        if: needs.changes.outputs.code == 'true'
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: needs.changes.outputs.code == 'true' && always()
         with:
           name: e2e-app-windows
           path: e2e/out
