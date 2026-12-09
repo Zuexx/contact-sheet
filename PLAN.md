@@ -17,12 +17,15 @@ zuexx 的照片與文字。一個 repo 兩個部分：
 - 網站：Astro 7、TypeScript strict
 - 照片處理目前在 `site/scripts/photos.mjs`（sharp ＋ exifr：640／1280／2048 px WebP、移除 metadata、記拍攝參數、模糊佔位圖）
 
-## 功能範圍（app，未定案，等 grill-me）
-候選：匯入照片（取代 `npm run photos`）、照片標題／說明編輯、寫文章與插入照片、本機預覽、發布（commit ＋ push）。
+## 功能範圍（app）
+- 第一版（2026-12-09 定案，規格 `docs/specs/2026-12-09-app-v1-design.md`）：匯入照片（Rust 處理，取代 `photos.mjs`）、標題／說明編輯、從網站移除、發布（commit ＋ push）、複製 `photo:<id>` 語法。只做 Mac
+- 畫面（2026-12-09 定案，`design/app-main.html`）：格狀（A）和單張大圖（C）隨時切換；匯入、發布視窗照小樣
+- 之後：寫文章與插入照片、本機預覽、HEIC
 
 ## 目前進度
 - 2026-12-09 網站骨架：印樣首頁、文章、單張照片、機身頁、RSS、照片處理腳本。還沒有文章和照片
 - 2026-12-09 合併成一個 repo：網站搬進 `site/`，根目錄用 tauri-template 產生（Contact Sheet，`dev.zuexx.contactsheet`），CI 加 `site` job。沒有 GitHub 遠端，沒部署
 
 ## 待辦
+- 照片超過 3,000 張前，把 `public/photos/` 搬到 Cloudflare R2（Pages 一次部署上限 20,000 檔、GitHub repo 建議 1–5 GB）
 - `site/` 裡 lint 沒查到的註解（`global.css`、`cameras.mjs`、`rehype-photos.mjs`、`astro.config.mjs`）不符合「不寫註解」，改成名稱或移到 `site/README.md`
