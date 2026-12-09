@@ -1,12 +1,11 @@
-// @ts-check
 import { defineConfig } from 'astro/config';
+import type { AstroIntegration } from 'astro';
 import { unified } from '@astrojs/markdown-remark';
-import rehypePhotos from './src/lib/rehype-photos.mjs';
+import rehypePhotos from './src/lib/rehype-photos';
 import { writeFileSync } from 'node:fs';
 import siteInfo from './src/data/site.json' with { type: 'json' };
 
-/** @type {import('astro').AstroIntegration} */
-const commitStamp = {
+const commitStamp: AstroIntegration = {
   name: 'commit-stamp',
   hooks: {
     'astro:build:done': ({ dir }) => {
@@ -15,13 +14,13 @@ const commitStamp = {
   },
 };
 
-// https://astro.build/config
+const markdownWithPhotoFigures = unified({ rehypePlugins: [rehypePhotos] });
+
 export default defineConfig({
   site: siteInfo.url,
   integrations: [commitStamp],
   trailingSlash: 'always',
   markdown: {
-    // ![說明](photo:<id>) → 帶 srcset 與拍攝參數的 <figure>
-    processor: unified({ rehypePlugins: [rehypePhotos] }),
+    processor: markdownWithPhotoFigures,
   },
 });

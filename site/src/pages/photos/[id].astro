@@ -55,12 +55,12 @@ const usedIn = (await getPosts()).filter((post) => postPhotos(post).some((x) => 
 </Base>
 
 <script>
-  // ← / → 切換照片
-  document.addEventListener('keydown', (e) => {
+  function goToPagerLinkForArrowKey(e: KeyboardEvent) {
     if (e.metaKey || e.ctrlKey || e.altKey || (e.target as HTMLElement).closest('input, textarea')) return;
     const a = document.querySelector<HTMLAnchorElement>(`[data-key="${e.key}"]`);
     if (a) location.href = a.href;
-  });
+  }
+  document.addEventListener('keydown', goToPagerLinkForArrowKey);
 </script>
 
 <style>
