@@ -35,8 +35,10 @@ zuexx 的照片與文字。一個 repo 兩個部分：
 - 2026-12-09 單位 6 `ui-import` 實作完（分支 `feat/ui-import`）：匯入視窗 D（每張新增／略過／取代、同批重複、不支援、「匯入 N 張」）和 E（逐張 ✓／✗、進度、取消、不認得的機型），工具列「匯入照片…」選檔案或資料夾（Rust 指令 `pick_import`）；`cargo run --example make-fixtures` 產生測試圖。vitest `importPlan.test.ts` 12 個；e2e `import`
 - 2026-12-09 單位 7 `ui-remove` 實作完（分支 `feat/ui-remove`）：編輯欄「從網站移除…」→ 確認 → `remove_photo`；被文章用到時擋下並列出文章；移除後停在下一張。vitest `removal.test.ts` 7 個；e2e `remove`
 - 2026-12-09 單位 10 `drop-node-photos`（分支 `feat/drop-node-photos`）：刪 `site/scripts/photos.mjs`、`npm run photos`、sharp、exifr；網站 README 日常流程改成用 app。1,000 張假資料 `astro build` 11.1 秒
+- 2026-12-10 單張照片頁版面跳動修好（分支 `feat/site-speed`）：圖還沒載入時 `<figure>` 量不到寬度，載入後撐開。改用 `--ratio` 先算好寬度。實測（1,000 張、慢速 4G 手機、各 3 次取中位數）：直幅照片 CLS 0.519 → 0；載入後的版面 3 種視窗×橫直幅 6 種情況和原本完全一樣。試過首頁／機身頁／文章第一張 `fetchpriority=high` 和減少 eager，LCP 沒有變好（機身頁反而 2.17 → 2.69 秒），沒有採用
 
 ## 待辦
+- 手機首頁 LCP 約 4 秒（慢速 4G，Google 的「差」是 > 4 秒）：手機 3 倍螢幕每格都載 1280 px（約 100–140 KB），9 張搶頻寬。可以加 960 px 尺寸或手機格子改用 640 px（畫質取捨，等 user 決定）。量法見 `docs/measurements/2026-12-10-site-and-image-quality.md`
 - 照片超過 3,000 張前，把 `public/photos/` 搬到 Cloudflare R2（Pages 一次部署上限 20,000 檔、GitHub repo 建議 1–5 GB）
 - `site/` 裡 lint 沒查到的註解（`global.css`、`rehype-photos.mjs`、`astro.config.mjs`；`cameras.mjs` 已清）不符合「不寫註解」，改成名稱或移到 `site/README.md`
 - CMYK JPEG 的內嵌描述檔被忽略，顏色偏掉（image crate 用簡單公式轉 RGB）；JPEG 壓縮（YCbCr）的 TIFF 讀不了。相機不會輸出這兩種，遇到再做（審查 `.decisions/audit-photo-process.md` 第 4、6 條）
