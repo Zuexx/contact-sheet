@@ -10,12 +10,12 @@ zuexx 的照片與文字。一個 repo 兩個部分：
 - 實測：Mac、Windows 都能跑 `pnpm e2e:browser`（瀏覽器＋真的 Rust 後端）；`pnpm e2e`（真的 app）只能在 Windows 跑。說明見 README「e2e」
 - 根目錄用 pnpm，`site/` 用 npm（自己的 package-lock.json，Cloudflare 照它安裝）。根目錄的 `pnpm lint` 也檢查 `site/` 的 TS（不寫註解、不用 any）
 - app 和網站的介面：`site/src/data/photos/<id>.json`、`site/public/photos/<id>/`、`site/src/content/posts/*.md` 的 frontmatter、`photo:<id>` 語法。改格式時 app 和網站在同一個 PR 一起改
-- grill-me 額外分支：原圖絕對不能被弄壞或弄丟（`site/inbox/` 不進 git）；GPS 等 metadata 一定要移除；有沒提交的改動、push 失敗、沒網路；照片很多（上千張）時的速度和網站建置時間；同一張照片重複匯入；Cloudflare／GitHub 免費額度
+- grill-me 額外分支：原圖絕對不能被弄壞或弄丟（app 只讀原圖）；GPS 等 metadata 一定要移除；有沒提交的改動、push 失敗、沒網路；照片很多（上千張）時的速度和網站建置時間；同一張照片重複匯入；Cloudflare／GitHub 免費額度
 
 ## 技術路線
 - app：Tauri 2（Rust 後端）＋ React + TypeScript ＋ Vite ＋ pnpm。介面文字一律 `tr("中文")`，英文放 `src/locales/en.ts`；後端訊息用 `tr!`／`trf!`
 - 網站：Astro 7、TypeScript strict
-- 照片處理目前在 `site/scripts/photos.mjs`（sharp ＋ exifr：640／1280／2048 px WebP、移除 metadata、記拍攝參數、模糊佔位圖）
+- 照片處理在 app 的 Rust（`src-tauri/src/photo/`：640／1280／2048 px WebP、移除 metadata、記拍攝參數、模糊佔位圖）；2026-12-09 拿掉 `site/scripts/photos.mjs`
 
 ## 功能範圍（app）
 - 第一版（2026-12-09 定案，規格 `docs/specs/2026-12-09-app-v1-design.md`）：匯入照片（Rust 處理，取代 `photos.mjs`）、標題／說明編輯、從網站移除、發布（commit ＋ push）、複製 `photo:<id>` 語法。只做 Mac
@@ -36,6 +36,7 @@ zuexx 的照片與文字。一個 repo 兩個部分：
 - 2026-12-09 單位 7 `ui-remove` 實作完（分支 `feat/ui-remove`）：編輯欄「從網站移除…」→ 確認 → `remove_photo`；被文章用到時擋下並列出文章；移除後停在下一張。vitest `removal.test.ts` 7 個；e2e `remove`
 - 2026-12-09 單位 8 `publish-git` 實作完（分支 `feat/publish-git`，待審查）：`publish.rs` 的 `state`／`commit`（`--only` 只提交三個資料夾）／`push`（`main:content`）／`sync_main`（只快轉），指令 `publish_state`／`publish_commit`／`publish_push`／`sync_main`；`src/commitMessage.ts`。Rust publish_git 10 個、vitest commitMessage 12 個
 - 2026-12-09 單位 9 `ui-publish` 實作完（分支 `feat/ui-publish`，待審查）：發布鍵（待發布數）、發布視窗 F（commit 訊息、檔案、範圍外的檔案、上次 push 失敗＋只重試 push）、`publishFlow.ts` 狀態機、工具列「等 CI → 已合併 → 已上線」。CI 看 GitHub check-runs（curl、90 秒一次），已上線看網站建置時寫的 `/version.txt`（Cloudflare 沒回報到 GitHub）；網址在 `site/src/data/site.json`。Rust progress 12 個、vitest publishFlow 22 個；e2e `publish`、`push-retry`、`publish-status`
+- 2026-12-09 單位 10 `drop-node-photos`（分支 `feat/drop-node-photos`）：刪 `site/scripts/photos.mjs`、`npm run photos`、sharp、exifr；網站 README 日常流程改成用 app。1,000 張假資料 `astro build` 11.1 秒
 
 ## 待辦
 - 照片超過 3,000 張前，把 `public/photos/` 搬到 Cloudflare R2（Pages 一次部署上限 20,000 檔、GitHub repo 建議 1–5 GB）
