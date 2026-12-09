@@ -6,14 +6,16 @@ export interface LibraryKeys {
   enter(): void;
   back(): void;
   step(delta: 1 | -1): void;
+  paused: boolean;
 }
 
 const typing = (t: EventTarget | null) =>
   t instanceof HTMLElement && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable);
 
-export function useLibraryKeys({ mode, enter, back, step }: LibraryKeys) {
+export function useLibraryKeys({ mode, enter, back, step, paused }: LibraryKeys) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (paused) return;
       if (e.key === "Escape" && mode === "single") {
         if (typing(e.target) && e.target instanceof HTMLElement) e.target.blur();
         back();
@@ -26,5 +28,5 @@ export function useLibraryKeys({ mode, enter, back, step }: LibraryKeys) {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [mode, enter, back, step]);
+  }, [mode, enter, back, step, paused]);
 }

@@ -32,6 +32,7 @@ zuexx 的照片與文字。一個 repo 兩個部分：
 - 2026-12-09 單位 3 `photo-store` 實作完（分支 `feat/photo-store`）：`photo/store.rs`（原子寫入、當掉後收拾、改標題、移除擋下）、`settings.rs`、`publish.rs` 的待發布清單、6 個指令；相機表搬到 `site/src/data/cameras.json`。獨立審查 7 條發現全修（`.decisions/audit-photo-store.md`）：store 的寫入同一時間只跑一個（同時改標題不再報錯、Replace 不蓋掉剛改的標題）；照片沒有圖片資料夾時 Replace 失敗不留新圖；整數照 JS 寫成 `28`；不刪不認得的 `.tmp-*`；`AD` 不算待發布；照片或文章資料夾不存在時當成空的。store 41、publish 8、settings 8 個測試
 - 2026-12-09 單位 4 `photo-import` 實作完（分支 `feat/photo-import`）：`photo/import.rs`（scan 只讀檔頭和 EXIF 算 id，列出新照片／已匯入／同批重複／不支援；run 用 rayon 並行、可取消、逐張事件、列出不認得的機型；同時處理的像素總數限 1.2 億），指令 `scan_import`／`run_import`／`cancel_import`。獨立審查 3 條發現全修（`.decisions/audit-photo-import.md`）：同 id 不同檔名的照片不算重複、Replace 不會蓋掉別張；取消也擋住在等額度的照片，原檔拿到額度才讀；選到 FIFO 不再卡住。import 18 個測試
 - 2026-12-09 單位 5 `ui-library` 實作完（分支 `feat/ui-library`）：主畫面格狀 A（依拍攝日分組、虛擬捲動、右側編輯欄、紅點、張數與總大小、3,000 張提醒）和單張 C（大圖、照片條、← →），Enter／雙擊／Esc 和工具列切換、目前這張共用；第一次開啟選 repo、設定裡換資料夾（Rust 指令 `pick_folder`）。vitest `library.test.ts` 22 個；e2e `first-run`、`edit`、`modes`、`many`（1,000 張開啟 614 ms）
+- 2026-12-09 單位 6 `ui-import` 實作完（分支 `feat/ui-import`）：匯入視窗 D（每張新增／略過／取代、同批重複、不支援、「匯入 N 張」）和 E（逐張 ✓／✗、進度、取消、不認得的機型），工具列「匯入照片…」選檔案或資料夾（Rust 指令 `pick_import`）；`cargo run --example make-fixtures` 產生測試圖。vitest `importPlan.test.ts` 12 個；e2e `import`
 
 ## 待辦
 - 照片超過 3,000 張前，把 `public/photos/` 搬到 Cloudflare R2（Pages 一次部署上限 20,000 檔、GitHub repo 建議 1–5 GB）

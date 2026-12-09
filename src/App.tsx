@@ -2,8 +2,10 @@ import { useCallback, useMemo, useState } from "react";
 import { FirstRun } from "./components/FirstRun";
 import { Grid } from "./components/Grid";
 import { EditPanel } from "./components/EditPanel";
+import { ImportDialog } from "./components/ImportDialog";
 import { Single } from "./components/Single";
 import { Toolbar } from "./components/Toolbar";
+import { useImport } from "./hooks/useImport";
 import { useLibrary } from "./hooks/useLibrary";
 import { useLibraryKeys } from "./hooks/useLibraryKeys";
 import { tr } from "./i18n";
@@ -13,6 +15,7 @@ export default function App() {
   const library = useLibrary();
   const { state } = library;
   const [view, setView] = useState<View>({ mode: "grid", current: null });
+  const importer = useImport(library.reload);
 
   const photos = useMemo(() => (state.kind === "ready" ? newestFirst(state.photos) : []), [state]);
   const order = useMemo(() => photos.map((p) => p.id), [photos]);
@@ -25,7 +28,7 @@ export default function App() {
     const next = neighbor(order, v.current ?? order[0] ?? null, delta);
     return next === null ? v : select(v, next);
   }), [order]);
-  useLibraryKeys({ mode: shown.mode, enter, back, step });
+  useLibraryKeys({ mode: shown.mode, enter, back, step, paused: importer.state.kind !== "closed" });
 
   if (state.kind === "loading") return <main className="loading" />;
   if (state.kind === "choose") return <FirstRun error={state.error} onPick={() => void library.pick()} />;
@@ -45,6 +48,7 @@ export default function App() {
         repo={state.repo}
         onMode={pickMode}
         onPick={library.pick}
+        onImport={(folders) => void importer.pick(folders)}
       />
       {shown.mode === "single" && current !== null ? (
         <Single photos={photos} photo={current} unpublished={state.unpublished} onSelect={choose} onSaved={library.saved} />
@@ -56,6 +60,7 @@ export default function App() {
             : <EditPanel key={current.id} photo={current} preview onSaved={library.saved} />}
         </div>
       )}
+      <ImportDialog api={importer} />
     </div>
   );
 }

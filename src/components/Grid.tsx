@@ -31,11 +31,10 @@ export function Grid({ photos, unpublished, current, onSelect, onOpen }: Props) 
   const currentRow = current === null ? -1 : rowOf(rows, current);
   useKeepVisible(box, currentRow === -1 ? null : view.tops[currentRow] + PADDING, rowHeight);
 
-  if (photos.length === 0) return <div className="grid empty">{tr("還沒有照片")}</div>;
-
   const shown = size.height === 0 ? [] : rows.slice(view.first, view.last + 1);
   return (
-    <div className="grid" ref={box} onScroll={(e) => setScrollTop(Math.max(0, e.currentTarget.scrollTop - PADDING))}>
+    <div className={photos.length === 0 ? "grid empty" : "grid"} ref={box} onScroll={(e) => setScrollTop(Math.max(0, e.currentTarget.scrollTop - PADDING))}>
+      {photos.length === 0 && <p className="empty-note">{tr("還沒有照片。按右上角的「匯入照片…」開始。")}</p>}
       <div className="grid-inner" style={{ height: view.total + PADDING * 2 }}>
         {shown.map((row, i) => {
           const at = view.first + i;

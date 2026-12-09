@@ -35,6 +35,7 @@ macro_rules! specta_runtime {
                             crate::commands::report_frontend_error,
                             crate::commands::get_settings::<$runtime>,
                             crate::commands::pick_folder::<$runtime>,
+                            crate::commands::pick_import::<$runtime>,
                             crate::commands::choose_repo::<$runtime>,
                             crate::commands::list_photos,
                             crate::commands::update_text,

@@ -17,6 +17,7 @@ export interface FakePhoto {
 }
 
 const FIXTURE_DIR = join(import.meta.dirname, "fixtures", "photos");
+const PROJECT = join(import.meta.dirname, "..");
 const SIZE: Record<Fixture, [number, number]> = {
   warm: [3000, 2000], slate: [3000, 2000], amber: [3000, 2000], moss: [3000, 2000], dusk: [2000, 3000], sand: [3000, 2000],
 };
@@ -48,6 +49,7 @@ export function makeRepo(photos: readonly FakePhoto[]): string {
   mkdirSync(images, { recursive: true });
   mkdirSync(join(repo, "site", "src", "content", "posts"), { recursive: true });
   writeFileSync(join(repo, "README.md"), "e2e\n");
+  cpSync(join(PROJECT, "site", "src", "data", "cameras.json"), join(repo, "site", "src", "data", "cameras.json"));
   git(repo, "init", "-q", "-b", "main");
   git(repo, "config", "user.email", "e2e@example.com");
   git(repo, "config", "user.name", "e2e");
@@ -81,4 +83,11 @@ export function manyPhotos(count: number): FakePhoto[] {
     const id = `${t.slice(0, 10).replaceAll("-", "")}-${t.slice(11).replaceAll(":", "")}-r${String(i).padStart(7, "0")}`;
     return { id, taken: t, fixture: FIXTURES[i % FIXTURES.length] };
   });
+}
+
+export function makeOriginals(): string {
+  mkdirSync(app.tmpRoot, { recursive: true });
+  const dir = mkdtempSync(join(app.tmpRoot, "originals-"));
+  execFileSync("cargo", ["run", "-q", "--manifest-path", join(PROJECT, "src-tauri", "Cargo.toml"), "--features", "bridge", "--example", "make-fixtures", "--", dir], { stdio: "inherit" });
+  return dir;
 }

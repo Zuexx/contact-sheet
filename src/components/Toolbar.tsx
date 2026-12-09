@@ -12,10 +12,12 @@ interface Props {
   repo: string;
   onMode(mode: Mode): void;
   onPick(): Promise<string | null>;
+  onImport(folders: boolean): void;
 }
 
-export function Toolbar({ count, totalBytes, unreadable, mode, canSingle, repo, onMode, onPick }: Props) {
+export function Toolbar({ count, totalBytes, unreadable, mode, canSingle, repo, onMode, onPick, onImport }: Props) {
   const [settings, setSettings] = useState(false);
+  const [importMenu, setImportMenu] = useState(false);
   const [pickError, setPickError] = useState<string | null>(null);
   const pick = async () => {
     const error = await onPick();
@@ -39,6 +41,15 @@ export function Toolbar({ count, totalBytes, unreadable, mode, canSingle, repo, 
         <span className="warn" title={unreadable.join("\n")}>{tr("{n} 個照片檔讀不了", { n: unreadable.length })}</span>
       )}
       <span className="grow" />
+      <div className="import-wrap">
+        <button className="import-btn" onClick={() => setImportMenu(!importMenu)}>{tr("匯入照片…")}</button>
+        {importMenu && (
+          <ul className="import-menu">
+            <li><button onClick={() => { setImportMenu(false); onImport(false); }}>{tr("選檔案…")}</button></li>
+            <li><button onClick={() => { setImportMenu(false); onImport(true); }}>{tr("選資料夾（不含子資料夾）…")}</button></li>
+          </ul>
+        )}
+      </div>
       <div className="settings-wrap">
         <button className="settings-btn" onClick={() => setSettings(!settings)}>{tr("設定")}</button>
         {settings && (
