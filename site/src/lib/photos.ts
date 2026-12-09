@@ -29,7 +29,7 @@ const byId = new Map(photos.map((p) => [p.id, p]));
 
 export function getPhoto(id: string): Photo {
   const p = byId.get(id);
-  if (!p) throw new Error(`找不到照片 "${id}"，先跑 npm run photos，或檢查 id 是否拼錯`);
+  if (!p) throw new Error(`找不到照片 "${id}"，先在 Contact Sheet app 匯入，或檢查 id 是否拼錯`);
   return p;
 }
 
