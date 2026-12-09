@@ -167,7 +167,11 @@ fn every_registered_command_is_reachable_through_the_bridge() {
             "photo_image",
             "scan_import",
             "run_import",
-            "cancel_import"
+            "cancel_import",
+            "publish_state",
+            "publish_commit",
+            "publish_push",
+            "sync_main"
         ]
     );
     let b = Bridge::start();

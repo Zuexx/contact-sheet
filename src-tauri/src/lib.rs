@@ -19,6 +19,8 @@ mod logging_tests;
 #[cfg(test)]
 mod publish_tests;
 #[cfg(test)]
+mod publish_git_tests;
+#[cfg(test)]
 mod settings_tests;
 
 #[cfg(all(feature = "bridge", not(debug_assertions)))]

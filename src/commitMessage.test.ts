@@ -1,0 +1,62 @@
+import { afterEach, describe, expect, it } from "vitest";
+import type { Change } from "./ipc/bindings";
+import { setLocale } from "./i18n";
+import { commitMessage, pendingCount, tally } from "./commitMessage";
+
+const json = (id: string, kind: Change["kind"]): Change => ({ path: `site/src/data/photos/${id}.json`, kind });
+const image = (id: string, size: number, kind: Change["kind"]): Change => ({ path: `site/public/photos/${id}/${size}.webp`, kind });
+const post = (name: string, kind: Change["kind"]): Change => ({ path: `site/src/content/posts/${name}`, kind });
+
+const A = "20261130-164210-a";
+const B = "20261130-165502-b";
+const C = "20261128-093012-c";
+const D = "20261121-183305-d";
+
+afterEach(() => setLocale("zh"));
+
+describe("tally", () => {
+  it("JSON 新增＝新增照片（圖片一起新增不重複算）", () => {
+    expect(tally([json(A, "Added"), image(A, 640, "Added"), image(A, 1280, "Added")])).toEqual({ added: 1, replaced: 0, captions: 0, removed: 0, posts: 0 });
+  });
+  it("圖片改了＝取代（JSON 也改了照樣算取代，不算說明）", () => {
+    expect(tally([json(A, "Modified"), image(A, 640, "Modified"), image(A, 2048, "Modified")])).toEqual({ added: 0, replaced: 1, captions: 0, removed: 0, posts: 0 });
+  });
+  it("只有 JSON 改了＝更新說明", () => {
+    expect(tally([json(A, "Modified"), json(B, "Modified")])).toEqual({ added: 0, replaced: 0, captions: 2, removed: 0, posts: 0 });
+  });
+  it("JSON 刪掉＝移除", () => {
+    expect(tally([json(A, "Deleted"), image(A, 640, "Deleted")])).toEqual({ added: 0, replaced: 0, captions: 0, removed: 1, posts: 0 });
+  });
+  it("文章一個檔算一篇", () => {
+    expect(tally([post("a.md", "Added"), post("2026/b.md", "Modified")])).toEqual({ added: 0, replaced: 0, captions: 0, removed: 0, posts: 2 });
+  });
+  it("混在一起", () => {
+    const changes = [json(A, "Added"), image(A, 640, "Added"), json(B, "Modified"), image(C, 640, "Modified"), json(C, "Modified"), json(D, "Deleted"), post("a.md", "Modified")];
+    expect(tally(changes)).toEqual({ added: 1, replaced: 1, captions: 1, removed: 1, posts: 1 });
+  });
+  it("不是照片 id 的檔案不算", () => {
+    expect(tally([{ path: "site/src/data/photos/.gitkeep", kind: "Added" }])).toEqual({ added: 0, replaced: 0, captions: 0, removed: 0, posts: 0 });
+  });
+});
+
+describe("pendingCount：發布鍵上的數字", () => {
+  it("每一類加起來", () => {
+    expect(pendingCount({ added: 3, replaced: 1, captions: 2, removed: 1, posts: 1 })).toBe(8);
+  });
+});
+
+describe("commitMessage", () => {
+  it("中文照規格的例子", () => {
+    expect(commitMessage({ added: 3, replaced: 0, captions: 2, removed: 1, posts: 0 })).toBe("新增 3 張照片、更新 2 則說明、移除 1 張照片");
+  });
+  it("中文全部種類", () => {
+    expect(commitMessage({ added: 1, replaced: 2, captions: 3, removed: 4, posts: 5 })).toBe("新增 1 張照片、取代 2 張照片、更新 3 則說明、移除 4 張照片、更新 5 篇文章");
+  });
+  it("英文：單複數、開頭大寫", () => {
+    setLocale("en");
+    expect(commitMessage({ added: 1, replaced: 0, captions: 2, removed: 0, posts: 1 })).toBe("Add 1 photo, update 2 captions, update 1 post");
+  });
+  it("沒有分類得到的改動", () => {
+    expect(commitMessage({ added: 0, replaced: 0, captions: 0, removed: 0, posts: 0 })).toBe("更新網站內容");
+  });
+});

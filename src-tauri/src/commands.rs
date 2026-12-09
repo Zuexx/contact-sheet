@@ -10,7 +10,7 @@ use crate::ipc::RawBytes;
 use crate::photo::import::{self, Candidate, ImportJob, ImportSummary, Importing};
 use crate::photo::record::PhotoRecord;
 use crate::photo::store::{self, RemoveError, RepoPaths};
-use crate::publish::{self, Change};
+use crate::publish::{self, Change, PublishState};
 use crate::settings::{self, Settings};
 
 pub fn greet(name: &str) -> Result<String, String> {
@@ -214,4 +214,36 @@ pub async fn run_import<R: Runtime>(
 #[specta::specta]
 pub fn cancel_import(importing: State<'_, Importing>) -> bool {
     importing.cancel()
+}
+
+async fn with_repo<T: Send + 'static>(
+    active: State<'_, ActiveRepo>,
+    work: impl FnOnce(&Path) -> Result<T, String> + Send + 'static,
+) -> Result<T, String> {
+    let repo = active.get()?;
+    tauri::async_runtime::spawn_blocking(move || work(repo.root())).await.map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn publish_state(active: State<'_, ActiveRepo>) -> Result<PublishState, String> {
+    with_repo(active, publish::state).await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn publish_commit(active: State<'_, ActiveRepo>, message: String) -> Result<String, String> {
+    with_repo(active, move |repo| publish::commit(repo, &message)).await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn publish_push(active: State<'_, ActiveRepo>) -> Result<(), String> {
+    with_repo(active, publish::push).await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn sync_main(active: State<'_, ActiveRepo>) -> Result<(), String> {
+    with_repo(active, publish::sync_main).await
 }
