@@ -7,10 +7,11 @@
   },
   "scripts": {
     "dev": "astro dev",
-    "build": "astro build",
+    "build": "node scripts/verify-photos.ts && astro build",
     "preview": "astro preview",
     "astro": "astro",
-    "check": "astro check && astro build"
+    "test": "node --test src/lib/*.test.ts",
+    "check": "npm test && astro check && npm run build"
   },
   "dependencies": {
     "@astrojs/markdown-remark": "^7.3.10",
@@ -19,6 +20,7 @@
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
+    "@types/node": "^24.19.4",
     "typescript": "^6.0.3"
   }
 }

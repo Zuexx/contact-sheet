@@ -17,7 +17,7 @@ const usedIn = (await getPosts()).filter((post) => postPhotos(post).some((x) => 
 ---
 
 <Base title={p.title || `${cam.name} · ${fmtDate(p.taken)}`} description={p.caption || undefined} image={src(p, 1280)} wide>
-  <figure class="single">
+  <figure class="single" style={`--ratio: ${p.width / p.height}`}>
     <div class="finder">
       <img
         src={src(p, 2048)}
@@ -64,12 +64,8 @@ const usedIn = (await getPosts()).filter((post) => postPhotos(post).some((x) => 
 </script>
 
 <style>
-  .single { margin: 0 auto; width: fit-content; max-width: 100%; }
-  .single img {
-    max-height: calc(100dvh - 15rem);
-    width: auto;
-    margin-inline: auto;
-  }
+  .single { margin: 0 auto; width: min(100%, calc((100dvh - 15rem) * var(--ratio))); }
+  .single img { width: 100%; }
   figcaption { margin-top: 1.2rem; max-width: 42rem; }
   figcaption .hud { margin: 0; display: flex; }
   figcaption h1 { margin: 1rem 0 0; font-size: 1.2rem; font-weight: 700; }
