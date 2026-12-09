@@ -120,8 +120,8 @@ pub fn identify<R: BufRead + Seek>(mut source: R, file_name: &str, fallback_time
     Ok(photo_id(&taken(exif.as_ref(), fallback_time), file_name))
 }
 
-pub fn pixels(bytes: &[u8]) -> Result<u64, ProcessError> {
-    let reader = ImageReader::new(Cursor::new(bytes)).with_guessed_format().map_err(|e| ProcessError::Decode(e.to_string()))?;
+pub fn pixels<R: BufRead + Seek>(source: R) -> Result<u64, ProcessError> {
+    let reader = ImageReader::new(source).with_guessed_format().map_err(|e| ProcessError::Decode(e.to_string()))?;
     let (width, height) = reader.into_dimensions().map_err(|e| ProcessError::Decode(e.to_string()))?;
     Ok(u64::from(width) * u64::from(height))
 }

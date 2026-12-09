@@ -8,7 +8,7 @@ use exif::Tag;
 use image::{RgbImage, RgbaImage};
 use tempfile::TempDir;
 
-use super::import::{Budget, Camera, Candidate, ImportEvent, ImportJob, ImportSummary, Importing, run, scan};
+use super::import::{Budget, Camera, Candidate, ImportEvent, ImportJob, ImportSummary, Importing, run, run_with_budget, scan};
 use super::process::process;
 use super::store::{RepoPaths, Write};
 use super::test_images::{ascii, gps_fields, jpeg, png_rgba, solid, tiff_rgb16};
@@ -319,4 +319,82 @@ fn budget_limits_pixels_in_flight() {
         }
     });
     assert!(peak.load(Ordering::SeqCst) <= 100);
+}
+
+fn colored_shot(time: &str, rgb: [u8; 3]) -> Vec<u8> {
+    jpeg(&solid(16, 8, rgb), &[ascii(Tag::DateTimeOriginal, time)], None)
+}
+
+fn unsupported_reason(c: &Candidate) -> &str {
+    match c {
+        Candidate::Unsupported { reason, .. } => reason,
+        other => panic!("expected unsupported: {other:?}"),
+    }
+}
+
+#[test]
+fn different_files_that_share_an_id_in_one_batch_are_not_duplicates() {
+    let r = repo();
+    let cat = r.put("貓.jpg", &colored_shot("2024:05:01 09:30:00", [255, 0, 0]));
+    let dog = r.put("狗.jpg", &colored_shot("2024:05:01 09:30:00", [0, 0, 255]));
+    let found = scan(&r.paths, vec![cat.clone(), dog]);
+    assert_eq!(found[0], Candidate::New { source: source(&cat), id: "20240501-093000-".into() });
+    assert!(unsupported_reason(&found[1]).contains("貓.jpg"), "{found:?}");
+}
+
+#[test]
+fn a_different_file_with_the_id_of_an_imported_photo_is_not_a_duplicate_and_cannot_replace_it() {
+    let r = repo();
+    let cat = r.put("貓.jpg", &colored_shot("2024:05:01 09:30:00", [255, 0, 0]));
+    let dog = r.put("狗.jpg", &colored_shot("2024:05:01 09:30:00", [0, 0, 255]));
+    import(&r, vec![job(&cat, Write::New)]);
+    let json = r.paths.data_dir().join("20240501-093000-.json");
+    let before = fs::read_to_string(&json).expect("json");
+
+    let found = scan(&r.paths, vec![dog.clone()]);
+    assert!(unsupported_reason(&found[0]).contains("貓.jpg"), "{found:?}");
+
+    let (summary, events) = import(&r, vec![job(&dog, Write::Replace)]);
+    assert_eq!((summary.done, summary.failed), (0, 1));
+    assert!(matches!(&events[0], ImportEvent::Failed { reason, .. } if reason.contains("貓.jpg")), "{events:?}");
+    assert_eq!(fs::read_to_string(&json).expect("json"), before);
+}
+
+#[test]
+fn cancel_reaches_photos_waiting_for_the_budget() {
+    let r = repo();
+    let threads = 8;
+    let jobs: Vec<ImportJob> = (0..threads)
+        .map(|i| {
+            let bytes = jpeg(&solid(600, 400, [90, 90, 90]), &[ascii(Tag::DateTimeOriginal, &format!("2024:05:01 09:{i:02}:00"))], None);
+            job(&r.put(&format!("BIG{i}.JPG"), &bytes), Write::New)
+        })
+        .collect();
+    let cancel = AtomicBool::new(false);
+    let budget = Budget::new(1);
+    let pool = rayon::ThreadPoolBuilder::new().num_threads(threads).build().expect("pool");
+    let summary = pool.install(|| run_with_budget(&r.paths, jobs, &cancel, &budget, |_| cancel.store(true, Ordering::SeqCst)));
+    assert!(summary.done <= 3, "{summary:?}");
+    assert_eq!(summary.done + summary.cancelled, threads as u32, "{summary:?}");
+    assert_eq!(r.photo_count(), summary.done as usize);
+}
+
+#[cfg(unix)]
+#[test]
+fn a_picked_fifo_is_unsupported_instead_of_hanging() {
+    let r = repo();
+    fs::create_dir_all(r.originals()).expect("mkdir");
+    let fifo = r.originals().join("pipe.jpg");
+    assert!(std::process::Command::new("mkfifo").arg(&fifo).status().expect("mkfifo").success());
+    let paths = r.paths.clone();
+    let (tx, rx) = std::sync::mpsc::channel();
+    let picked = fifo.clone();
+    std::thread::spawn(move || {
+        let found = scan(&paths, vec![picked.clone()]);
+        let summary = run(&paths, vec![job(&picked, Write::New)], &AtomicBool::new(false), |_| {});
+        let _ = tx.send((found, summary));
+    });
+    let (found, summary) = rx.recv_timeout(std::time::Duration::from_secs(10)).expect("scan and run must not hang on a FIFO");
+    assert!(!unsupported_reason(&found[0]).is_empty());
+    assert_eq!(summary.failed, 1);
 }

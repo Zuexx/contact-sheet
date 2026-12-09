@@ -1,4 +1,4 @@
-use std::collections::{BTreeSet, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 use super::original::Original;
 use super::process::{self, identify, process};
 use super::record::PhotoRecord;
-use super::store::{self, PhotoId, RepoPaths, Write};
+use super::store::{self, PhotoId, RepoPaths, Write, same_original};
 
 const MAX_PIXELS_IN_FLIGHT: u64 = 120_000_000;
 
@@ -66,7 +66,7 @@ pub fn scan(paths: &RepoPaths, picked: Vec<PathBuf>) -> Vec<Candidate> {
     }
 
     let mut seen_files = HashSet::new();
-    let mut seen_ids = HashSet::new();
+    let mut seen_ids = HashMap::new();
     for path in files {
         if seen_files.insert(fs::canonicalize(&path).unwrap_or_else(|_| path.clone())) {
             found.push(candidate(paths, &path, &mut seen_ids));
@@ -88,20 +88,39 @@ fn photos_in(dir: &Path) -> std::io::Result<Vec<PathBuf>> {
     Ok(files)
 }
 
-fn candidate(paths: &RepoPaths, path: &Path, seen_ids: &mut HashSet<String>) -> Candidate {
+fn candidate(paths: &RepoPaths, path: &Path, seen_ids: &mut HashMap<String, String>) -> Candidate {
     let source = shown(path);
     let id = match id_for(path) {
         Ok(id) => id,
         Err(reason) => return Candidate::Unsupported { source, reason },
     };
-    if !seen_ids.insert(id.as_str().to_string()) {
-        return Candidate::DuplicateInBatch { source, id: id.as_str().to_string() };
+    let name = Original::new(path.to_path_buf()).file_name().to_string();
+    let id_text = id.as_str().to_string();
+    if let Some(first) = seen_ids.get(&id_text) {
+        return if same_original(first, &name) {
+            Candidate::DuplicateInBatch { source, id: id_text }
+        } else {
+            Candidate::Unsupported { source, reason: id_taken_in_batch(&id_text, first) }
+        };
     }
-    match store::imported_at(paths, &id) {
-        Ok(None) => Candidate::New { source, id: id.as_str().to_string() },
-        Ok(Some(at)) => Candidate::Duplicate { source, id: id.as_str().to_string(), imported: local_date(at) },
+    seen_ids.insert(id_text.clone(), name.clone());
+    match store::imported(paths, &id) {
+        Ok(None) => Candidate::New { source, id: id_text },
+        Ok(Some(imported)) => match imported.file {
+            Some(file) if !same_original(&file, &name) => {
+                Candidate::Unsupported { source, reason: store::StoreError::OtherPhoto { id: id_text, file }.to_string() }
+            }
+            _ => Candidate::Duplicate { source, id: id_text, imported: local_date(imported.at) },
+        },
         Err(e) => Candidate::Unsupported { source, reason: e.to_string() },
     }
+}
+
+fn id_taken_in_batch(id: &str, first: &str) -> String {
+    trf!(
+        "這批裡的「{first}」也是 id {id}，這是另一張照片；改檔名再匯入",
+        "\"{first}\" in this batch also has id {id} and is a different photo; rename the file and import again"
+    )
 }
 
 fn id_for(path: &Path) -> Result<PhotoId, String> {
@@ -132,15 +151,25 @@ pub fn run(
     cancel: &AtomicBool,
     emit: impl Fn(ImportEvent) + Sync,
 ) -> ImportSummary {
-    let budget = Budget::new(MAX_PIXELS_IN_FLIGHT);
+    run_with_budget(paths, jobs, cancel, &Budget::new(MAX_PIXELS_IN_FLIGHT), emit)
+}
+
+pub(crate) fn run_with_budget(
+    paths: &RepoPaths,
+    jobs: Vec<ImportJob>,
+    cancel: &AtomicBool,
+    budget: &Budget,
+    emit: impl Fn(ImportEvent) + Sync,
+) -> ImportSummary {
     let outcomes: Vec<Outcome> = jobs
         .into_par_iter()
         .map(|job| {
             if cancel.load(Ordering::SeqCst) {
                 return Outcome::Cancelled;
             }
-            match import_one(paths, &job, &budget) {
-                Ok(record) => {
+            match import_one(paths, &job, budget, cancel) {
+                Ok(None) => Outcome::Cancelled,
+                Ok(Some(record)) => {
                     emit(ImportEvent::Done { source: job.source, id: record.id });
                     Outcome::Done(Camera { make: record.make.trim().to_string(), model: record.model.trim().to_string() })
                 }
@@ -174,17 +203,19 @@ pub fn run(
     summary
 }
 
-fn import_one(paths: &RepoPaths, job: &ImportJob, budget: &Budget) -> Result<PhotoRecord, String> {
+fn import_one(paths: &RepoPaths, job: &ImportJob, budget: &Budget, cancel: &AtomicBool) -> Result<Option<PhotoRecord>, String> {
     let original = Original::new(PathBuf::from(&job.source));
-    let bytes = original.read().map_err(|e| e.to_string())?;
-    let modified = original.modified().map_err(|e| e.to_string())?;
-    let pixels = process::pixels(&bytes).map_err(|e| e.to_string())?;
+    let pixels = process::pixels(original.open().map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
     let processed = {
         let _permit = budget.acquire(pixels);
+        if cancel.load(Ordering::SeqCst) {
+            return Ok(None);
+        }
+        let bytes = original.read().map_err(|e| e.to_string())?;
+        let modified = original.modified().map_err(|e| e.to_string())?;
         process(&bytes, original.file_name(), modified).map_err(|e| e.to_string())?
     };
-    drop(bytes);
-    store::commit_photo(paths, processed, job.mode).map_err(|e| e.to_string())
+    store::commit_photo(paths, processed, job.mode).map(Some).map_err(|e| e.to_string())
 }
 
 fn known_cameras(paths: &RepoPaths) -> Option<HashSet<String>> {

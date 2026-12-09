@@ -13,11 +13,21 @@ impl Original {
     }
 
     pub fn read(&self) -> io::Result<Vec<u8>> {
+        self.must_be_a_file()?;
         std::fs::read(&self.path)
     }
 
     pub fn open(&self) -> io::Result<BufReader<File>> {
+        self.must_be_a_file()?;
         Ok(BufReader::new(File::open(&self.path)?))
+    }
+
+    fn must_be_a_file(&self) -> io::Result<()> {
+        if std::fs::metadata(&self.path)?.is_file() {
+            Ok(())
+        } else {
+            Err(io::Error::new(io::ErrorKind::InvalidInput, tr!("不是一般的檔案", "Not a regular file")))
+        }
     }
 
     pub fn file_name(&self) -> &str {
