@@ -56,6 +56,8 @@ app 匯入時遇到不認得的機型會列出 EXIF 的 Model 字串（DJI 通�
 | `src/data/site.json` | 網站網址（`astro.config.mjs` 和 app 共用） |
 | `src/content/posts/` | 文章 |
 | `src/lib/rehype-photos.mjs` | 把 `photo:<id>` 轉成 `<figure>` |
+| `scripts/verify-photos.ts` | `npm run build` 第一步：照片圖檔只能是乾淨的 WebP（沒有 EXIF／XMP／ICC）、JSON 只有已知欄位、圖和 JSON 對得上；不過就建置失敗，Cloudflare 不會部署 |
+| `src/lib/photo-audit.ts` | 上面那個檢查的判斷（測試 `npm test`，用 Node 內建的 `node:test`） |
 | `src/pages/` | `/` 印樣首頁、`/posts/`、`/photos/` 單張、`/cameras/` 依機身、`/rss.xml` |
 
 ## 部署（一次性設定，2026-12-09 已設好）

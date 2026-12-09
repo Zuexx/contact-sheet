@@ -34,6 +34,7 @@ zuexx 的照片與文字。一個 repo 兩個部分：
 - 2026-12-09 單位 5 `ui-library` 實作完（分支 `feat/ui-library`）：主畫面格狀 A（依拍攝日分組、虛擬捲動、右側編輯欄、紅點、張數與總大小、3,000 張提醒）和單張 C（大圖、照片條、← →），Enter／雙擊／Esc 和工具列切換、目前這張共用；第一次開啟選 repo、設定裡換資料夾（Rust 指令 `pick_folder`）。vitest `library.test.ts` 22 個；e2e `first-run`、`edit`、`modes`、`many`（1,000 張開啟 614 ms）
 - 2026-12-09 單位 6 `ui-import` 實作完（分支 `feat/ui-import`）：匯入視窗 D（每張新增／略過／取代、同批重複、不支援、「匯入 N 張」）和 E（逐張 ✓／✗、進度、取消、不認得的機型），工具列「匯入照片…」選檔案或資料夾（Rust 指令 `pick_import`）；`cargo run --example make-fixtures` 產生測試圖。vitest `importPlan.test.ts` 12 個；e2e `import`
 - 2026-12-09 單位 10 `drop-node-photos`（分支 `feat/drop-node-photos`）：刪 `site/scripts/photos.mjs`、`npm run photos`、sharp、exifr；網站 README 日常流程改成用 app。1,000 張假資料 `astro build` 11.1 秒
+- 2026-12-10 發布前把關（分支 `feat/publish-guard`）：網站 `npm run build` 先跑 `site/scripts/verify-photos.ts`，照片有 metadata、JSON 有不認得的欄位（例如 GPS）、圖和 JSON 對不上時建置失敗，Cloudflare 不部署。app 已經會移除 metadata，這是部署這一端的第二道關。實測：1,000 張 0.5 秒；用 `cwebp -metadata all` 做一張帶 GPS 的 WebP 放進去，`npm run build` 失敗；app 真的匯入的照片通過。`site/` 的測試 `npm test`（`node:test`，`npm run check` 會跑）
 
 ## 待辦
 - 照片超過 3,000 張前，把 `public/photos/` 搬到 Cloudflare R2（Pages 一次部署上限 20,000 檔、GitHub repo 建議 1–5 GB）

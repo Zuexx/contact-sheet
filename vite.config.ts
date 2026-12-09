@@ -30,7 +30,7 @@ export default defineConfig(() => ({
   },
   test: {
     projects: [
-      { extends: true, test: { name: "node", exclude: [...configDefaults.exclude, DOM_TESTS] } },
+      { extends: true, test: { name: "node", exclude: [...configDefaults.exclude, DOM_TESTS, "site/**"] } },
       { extends: true, test: { name: "dom", environment: "jsdom", include: [DOM_TESTS] } },
     ],
   },
