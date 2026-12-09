@@ -83,6 +83,16 @@ pub fn get_settings<R: Runtime>(app: AppHandle<R>) -> Result<Settings, String> {
 
 #[tauri::command]
 #[specta::specta]
+pub async fn pick_folder<R: Runtime>(app: AppHandle<R>) -> Result<Option<String>, String> {
+    use tauri_plugin_dialog::DialogExt;
+    let picked = tauri::async_runtime::spawn_blocking(move || app.dialog().file().blocking_pick_folder())
+        .await
+        .map_err(|e| e.to_string())?;
+    picked.map(|p| p.into_path().map(|p| p.to_string_lossy().into_owned()).map_err(|e| e.to_string())).transpose()
+}
+
+#[tauri::command]
+#[specta::specta]
 pub async fn choose_repo<R: Runtime>(app: AppHandle<R>, active: State<'_, ActiveRepo>, path: String) -> Result<Settings, String> {
     let repo = settings::validate_repo(Path::new(&path))?;
     let saved = Settings { repo: Some(path) };

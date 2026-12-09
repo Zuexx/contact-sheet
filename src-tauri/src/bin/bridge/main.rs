@@ -3,7 +3,7 @@ mod server;
 fn main() {
     server::run(server::App {
         identifier: "dev.zuexx.contactsheet.bridge",
-        native_only: &[],
+        native_only: &["pick_folder"],
         events: contact_sheet_lib::events::ALL,
         trace_env: "E2E_BRIDGE_TRACE",
         context: contact_sheet_lib::context,
