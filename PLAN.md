@@ -10,12 +10,12 @@ zuexx 的照片與文字。一個 repo 兩個部分：
 - 實測：Mac、Windows 都能跑 `pnpm e2e:browser`（瀏覽器＋真的 Rust 後端）；`pnpm e2e`（真的 app）只能在 Windows 跑。說明見 README「e2e」
 - 根目錄用 pnpm，`site/` 用 npm（自己的 package-lock.json，Cloudflare 照它安裝）。根目錄的 `pnpm lint` 也檢查 `site/` 的 TS（不寫註解、不用 any）
 - app 和網站的介面：`site/src/data/photos/<id>.json`、`site/public/photos/<id>/`、`site/src/content/posts/*.md` 的 frontmatter、`photo:<id>` 語法。改格式時 app 和網站在同一個 PR 一起改
-- grill-me 額外分支：原圖絕對不能被弄壞或弄丟（`site/inbox/` 不進 git）；GPS 等 metadata 一定要移除；有沒提交的改動、push 失敗、沒網路；照片很多（上千張）時的速度和網站建置時間；同一張照片重複匯入；Cloudflare／GitHub 免費額度
+- grill-me 額外分支：原圖絕對不能被弄壞或弄丟（app 只讀原圖）；GPS 等 metadata 一定要移除；有沒提交的改動、push 失敗、沒網路；照片很多（上千張）時的速度和網站建置時間；同一張照片重複匯入；Cloudflare／GitHub 免費額度
 
 ## 技術路線
 - app：Tauri 2（Rust 後端）＋ React + TypeScript ＋ Vite ＋ pnpm。介面文字一律 `tr("中文")`，英文放 `src/locales/en.ts`；後端訊息用 `tr!`／`trf!`
 - 網站：Astro 7、TypeScript strict
-- 照片處理目前在 `site/scripts/photos.mjs`（sharp ＋ exifr：640／1280／2048 px WebP、移除 metadata、記拍攝參數、模糊佔位圖）
+- 照片處理在 app 的 Rust（`src-tauri/src/photo/`：640／1280／2048 px WebP、移除 metadata、記拍攝參數、模糊佔位圖）；2026-12-09 拿掉 `site/scripts/photos.mjs`
 
 ## 功能範圍（app）
 - 第一版（2026-12-09 定案，規格 `docs/specs/2026-12-09-app-v1-design.md`）：匯入照片（Rust 處理，取代 `photos.mjs`）、標題／說明編輯、從網站移除、發布（commit ＋ push）、複製 `photo:<id>` 語法。只做 Mac
@@ -32,6 +32,7 @@ zuexx 的照片與文字。一個 repo 兩個部分：
 - 2026-12-09 單位 3 `photo-store` 實作完（分支 `feat/photo-store`）：`photo/store.rs`（原子寫入、當掉後收拾、改標題、移除擋下）、`settings.rs`、`publish.rs` 的待發布清單、6 個指令；相機表搬到 `site/src/data/cameras.json`。獨立審查 7 條發現全修（`.decisions/audit-photo-store.md`）：store 的寫入同一時間只跑一個（同時改標題不再報錯、Replace 不蓋掉剛改的標題）；照片沒有圖片資料夾時 Replace 失敗不留新圖；整數照 JS 寫成 `28`；不刪不認得的 `.tmp-*`；`AD` 不算待發布；照片或文章資料夾不存在時當成空的。store 41、publish 8、settings 8 個測試
 - 2026-12-09 單位 4 `photo-import` 實作完（分支 `feat/photo-import`）：`photo/import.rs`（scan 只讀檔頭和 EXIF 算 id，列出新照片／已匯入／同批重複／不支援；run 用 rayon 並行、可取消、逐張事件、列出不認得的機型；同時處理的像素總數限 1.2 億），指令 `scan_import`／`run_import`／`cancel_import`。獨立審查 3 條發現全修（`.decisions/audit-photo-import.md`）：同 id 不同檔名的照片不算重複、Replace 不會蓋掉別張；取消也擋住在等額度的照片，原檔拿到額度才讀；選到 FIFO 不再卡住。import 18 個測試
 - 2026-12-09 單位 5 `ui-library` 實作完（分支 `feat/ui-library`）：主畫面格狀 A（依拍攝日分組、虛擬捲動、右側編輯欄、紅點、張數與總大小、3,000 張提醒）和單張 C（大圖、照片條、← →），Enter／雙擊／Esc 和工具列切換、目前這張共用；第一次開啟選 repo、設定裡換資料夾（Rust 指令 `pick_folder`）。vitest `library.test.ts` 22 個；e2e `first-run`、`edit`、`modes`、`many`（1,000 張開啟 614 ms）
+- 2026-12-09 單位 10 `drop-node-photos`（分支 `feat/drop-node-photos`）：刪 `site/scripts/photos.mjs`、`npm run photos`、sharp、exifr；網站 README 日常流程改成用 app。1,000 張假資料 `astro build` 11.1 秒
 
 ## 待辦
 - 照片超過 3,000 張前，把 `public/photos/` 搬到 Cloudflare R2（Pages 一次部署上限 20,000 檔、GitHub repo 建議 1–5 GB）

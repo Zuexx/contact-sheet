@@ -4,19 +4,19 @@ zuexx 的照片與文字。Astro 靜態網站，部署在 Cloudflare Pages（免
 
 ## 日常流程
 
-```sh
-# 1. 把相機匯出的 JPG / TIFF 丟進 inbox/
-# 2. 處理照片（縮圖、轉 WebP、移除 GPS 等所有 metadata、記下拍攝參數）
-npm run photos
-#    → 終端機會印出 ![](photo:<id>)，直接貼進文章
-# 3. 在 src/content/posts/ 新增一篇 .md（格式見 docs/post-template.md）
-# 4. 本機預覽
-npm run dev
-# 5. 上線
-git add -A && git commit -m "新文章" && git push
-```
+照片用桌面 app「Contact Sheet」（repo 根目錄）處理和發布，不需要 Node：
 
-處理完的原圖會移到 `inbox/done/`。`inbox/` 不進 git，**原圖請另外備份**。
+1. **匯入照片**：選檔案或資料夾。app 縮圖、轉 WebP、移除 GPS 等所有 metadata、記下拍攝參數，寫進 `public/photos/` 和 `src/data/photos/`。原圖只讀，不搬、不改、不刪，**原圖請另外備份**。
+2. **寫標題和說明**：在 app 的編輯欄打字就存。按「複製 `![](photo:<id>)`」貼進文章。
+3. **寫文章**：在 `src/content/posts/` 新增一篇 .md（格式見 `docs/post-template.md`）。
+4. **發布**：app 的「發布」只提交照片和文章三個資料夾，push 到 `content` 分支，CI 過了自動合併進 main，Cloudflare 部署。
+
+本機預覽網站（要 Node）：
+
+```sh
+npm install
+npm run dev
+```
 
 ## 文章寫法
 
@@ -35,11 +35,11 @@ draft: false             # true 只在 npm run dev 看得到
 ![照片說明](photo:20261130-164210-r0001201)
 ```
 
-想幫單張照片加標題或說明，可以編輯 `src/data/photos/<id>.json` 裡的 `title`、`caption`。
+單張照片的標題和說明在 app 裡改（存在 `src/data/photos/<id>.json` 的 `title`、`caption`）。
 
 ## 新相機
 
-`npm run photos` 遇到不認得的機型會印出 EXIF 的 Model 字串（DJI 通常是 `FC` 開頭的代號）。
+app 匯入時遇到不認得的機型會列出 EXIF 的 Model 字串（DJI 通常是 `FC` 開頭的代號）。
 把它加進 `src/data/cameras.json`（key 是 EXIF 的 Model，值是顯示名稱 `name`、網址用的 `slug`、品牌 `brand`）就會顯示成好讀的名稱。照片 JSON 存的是原始 make/model，所以這不用重新處理照片。對照不到的機型會用 make 的第一個字當品牌、model 去掉品牌當名稱。
 
 ## 調整外觀
@@ -50,9 +50,10 @@ draft: false             # true 只在 npm run dev 看得到
 
 | 路徑 | 內容 |
 |---|---|
-| `scripts/photos.mjs` | 照片處理 |
 | `public/photos/<id>/` | 640 / 1280 / 2048 px WebP |
-| `src/data/photos/<id>.json` | 拍攝參數、尺寸、模糊佔位圖 |
+| `src/data/photos/<id>.json` | 拍攝參數、尺寸、模糊佔位圖（app 寫的） |
+| `src/data/cameras.json` | 機型對照表（app 和網站共用） |
+| `src/data/site.json` | 網站網址（`astro.config.mjs` 和 app 共用） |
 | `src/content/posts/` | 文章 |
 | `src/lib/rehype-photos.mjs` | 把 `photo:<id>` 轉成 `<figure>` |
 | `src/pages/` | `/` 印樣首頁、`/posts/`、`/photos/` 單張、`/cameras/` 依機身、`/rss.xml` |

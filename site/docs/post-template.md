@@ -10,7 +10,7 @@ photos:                              # 文末以印樣排列的照片（內文�
 draft: false
 ---
 
-照片用 `![說明](photo:照片id)` 插入，id 是 `npm run photos` 印出來的那串。
+照片用 `![說明](photo:照片id)` 插入，id 在 Contact Sheet app 的編輯欄按「複製」就拿得到。
 
 ![傍晚的路口](photo:20261130-164210-r0001201)
 
