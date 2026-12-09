@@ -1,6 +1,41 @@
 # Contact Sheet 交接
 
 ## 下一個 session（2026-12-09，模型：opus）
+- 目標：獨立審查 app 第一版單位 3 `photo-store`（寫入、相簿、設定：照片寫進 repo 的原子性、當掉後收拾、改標題、移除擋下、待發布清單、選 repo、縮圖回原始 bytes）。你沒看過實作過程，照 Home `.claude/skills/pstack/SKILL.md`「拷問改動」做：試著弄壞、每個發現用實際執行證明，只報不改。
+- 重點：
+  - 反目標「匯入到一半當掉，留下只做一半的照片」：`commit_photo_with` 每一步之間當掉（不只測試注入的點，也想想 rename 本身失敗、Windows 上 rename 資料夾、磁碟滿）後，`clean_leftovers` 能不能永遠回到「全舊」或「全新」；`recover` 的判斷（`.tmp-<id>.json` 在＝還沒提交）有沒有猜錯的情況。
+  - 路徑安全：前端傳的 `id`、`size` 能不能逃出 `site/public/photos/`、`site/src/data/photos/`（`PhotoId::parse`）。`clean_leftovers` 會刪 `.tmp-*`，會不會刪到不該刪的。
+  - `remove_photo` 擋下：id 字串比對的邊界、子資料夾、非 `.md` 檔、符號連結。
+  - `pending()`：`git status` 解析（-z、中文檔名、staged＋unstaged、rename、submodule、不是 git repo、git 不在 PATH）。
+  - `validate_repo`：符號連結、子資料夾、worktree（`.git` 是檔案）、Windows 路徑。
+  - `update_text`：其他欄位的位元組是否完全不變（`float_roundtrip`）、同時改同一張。
+  - 相機表搬到 `site/src/data/cameras.json`：網站行為不變（`cd site && npm run check`；worktree 沒有 `site/node_modules`，可以 `ln -s ../../../../site/node_modules site/node_modules`，用完刪掉）。
+- 現況：worktree `contact-sheet/.claude/worktrees/photo-store`，分支 `feat/photo-store`（還沒 push、沒開 PR），從 `feat/photo-process` 的 `af488cc` 長出來（**不含**單位 2 修審查的 `8b233eb`），比它多三個 commit：HANDOFF、實作 `0989354`、這份交接（`git log` 最上面）。沒有沒提交的改動。本機 `pnpm build`、`pnpm test`（vitest 91 過）、`pnpm test:rust`（lib 75、bridge 14、bindings 1、panic_log 1、bridge bin 7 全過；store 32、publish 7、settings 8 是新的）、`pnpm lint`、`pnpm lint:rust`（clippy 無警告）、`pnpm deny`、`cd site && npm run check` 全過；commit 時 pre-commit 的 `pnpm check` 也過。store 測試做過改壞檢查（拿掉倒回、收拾時刪舊圖、拿掉 id 邊界、跳過 metadata 檢查，各自有測試變紅）。
+- 範圍：`git diff af488cc..feat/photo-store`。新檔 `src-tauri/src/photo/store.rs`、`store_tests.rs`、`src-tauri/src/publish.rs`、`publish_tests.rs`、`src-tauri/src/settings.rs`、`settings_tests.rs`、`site/src/data/cameras.json`；改 `commands.rs`（`ActiveRepo` 和 6 個指令）、`ipc.rs`（`RawBytes`）、`lib.rs`（啟動時讀設定、`clean_leftovers`）、`tests/bridge.rs`、`src/ipc/bindings.ts`、`site/src/lib/cameras.mjs`、`Cargo.toml`（dev 加 tempfile；serde_json 開 float_roundtrip）。規格 `contact-sheet/docs/specs/2026-12-09-app-v1-design.md`，計畫 `contact-sheet/docs/plans/2026-12-09-app-v1.md`「資料形狀／後端」「單位 3」（單位 3 底下有「實作完和上面寫的不一樣的地方」）。
+- 下一步：審查，報告寫 `contact-sheet/.decisions/audit-photo-store.md`（目標、發現附重現方式、捨棄的懷疑），寫完用 `/next-session --repo contact-sheet --task fix --name "photo-store 修審查"` 交棒（寫交接前先看 `contact-sheet/HANDOFF.md` 下面那段 photo-process 是不是還有人要用，要的話照樣保留）。修審查的 session：修完 → 等單位 2 合進 main → `feat/photo-store` rebase 到 main（會和單位 2 修審查的 `process.rs` 改動接上，`process()` 簽名有變要跟著改）→ 全部測試 → push、`gh pr create`（附測試數字）→ CI 全過 → `gh pr merge --merge`（單獨一行、帶 `--repo Zuexx/contact-sheet`）→ 清 worktree → 下一個單位 4 `photo-import`。
+- 已定案（user 2026-12-09，不要再問）：規格全部；相機表搬 `site/src/data/cameras.json`；移除照片時文章裡出現 id 字串就擋；單位 3 和單位 2 的審查／修正平行做。
+- agent 決定、user 沒逐項確認：計畫「實作完和上面寫的不一樣的地方」那幾條（JSON 先暫存當「還沒提交」記號、repo 放 app state 不讓前端傳路徑、`Library` 直接用 `PhotoRecord`＋`unreadable`、id 比對用 ASCII 邊界、指令都是 async）。
+- 注意：
+  - 不要改 `src-tauri/src/photo/process.rs`、`process_tests.rs`、`test_images.rs`（單位 2 修審查已改，在另一個分支）。
+  - 不要自己推 `content` 分支（對外動作，留到單位 9）。
+  - `cargo fmt --check` 本來就不過（repo 沒套 rustfmt），不算發現。
+  - repo 是 public。
+
+## 2026-12-09 單位 3 開始實作時的紀錄
+- 目標：實作 app 第一版單位 3 `photo-store`（寫入、相簿、設定），照 `contact-sheet/docs/plans/2026-12-09-app-v1.md`「單位 3」和規格 `contact-sheet/docs/specs/2026-12-09-app-v1-design.md`。user 2026-12-09 要求和單位 2 的審查**平行**做（額度 12/11 重置前用完）。
+- 現況：worktree `contact-sheet/.claude/worktrees/photo-store` 已開好，分支 `feat/photo-store`，從 `feat/photo-process`（單位 2，還沒合進 main）長出來，沒有新 commit。另一個 session 同時在 `contact-sheet/.claude/worktrees/photo-process` 審查單位 2，之後會有修審查的 session 改 `src-tauri/src/photo/process.rs`、`process_tests.rs`。
+- 下一步：
+  1. 先把這段交接複製進 `feat/photo-store` 分支的 `HANDOFF.md`（main 工作目錄這份之後會被審查 session 覆蓋成「修審查」的交接）。
+  2. 照計畫單位 3：第一步驗 `tauri::ipc::Response` 進 specta binding，結果寫回計畫；TDD；`pnpm build && pnpm test && pnpm test:rust && pnpm lint && pnpm lint:rust` 全過。
+  3. 單位 3 標「審查」：做完用 `/next-session --repo contact-sheet --task review --name "photo-store 審查"` 交給獨立審查 session（寫交接前先看 main 工作目錄的 `HANDOFF.md` 最上面是不是別的 session 還要用的，是的話把兩段都保留、標清楚哪段給誰）。
+- 已定案（user 2026-12-09，不要再問）：規格全部；相機表搬 `site/src/data/cameras.json`；移除照片時文章裡出現 id 字串就擋；單位 3 和單位 2 審查平行做。
+- 注意：
+  - 不要改 `src-tauri/src/photo/process.rs`、`process_tests.rs`、`test_images.rs`（修審查的 session 會改，避免衝突）。要用 `process()` 就照現在的簽名 `process(bytes, file_name, fallback_time) -> Result<Processed, ProcessError>`。
+  - 單位 2 合進 main 後，`feat/photo-store` rebase 到 main（或 merge main）再開 PR；PR 要等單位 2 先合。
+  - 不要自己推 `content` 分支（對外動作，留到單位 9）。合 PR 的指令單獨一行、帶 `--repo Zuexx/contact-sheet`。
+  - repo 是 public。
+
+## 2026-12-09 單位 2 交給審查時的紀錄
 - 目標：獨立審查 app 第一版單位 2 `photo-process`（Rust 照片處理核心：bytes 進 → `PhotoRecord`＋640／1280／2048 WebP 出，不碰檔案系統）。你沒看過實作過程，照 Home `.claude/skills/pstack/SKILL.md`「拷問改動」做：試著弄壞、每個發現用實際執行證明，只報不改。重點：輸出有沒有可能帶 metadata（GPS、序號、ICC）、色彩轉換、轉正、id 和 JSON 跟 `site/scripts/photos.mjs` 是否一致、怪檔案（16-bit TIFF、PNG 透明、CMYK JPEG、灰階 ICC、超大圖、壞掉的 EXIF）會不會 panic。
 - 現況：worktree `contact-sheet/.claude/worktrees/photo-process`，分支 `feat/photo-process`（還沒 push、沒開 PR），比 main 多一個實作 commit 加一個 HANDOFF commit，沒有沒提交的改動。本機 `pnpm build`、`pnpm lint`、`pnpm test`（vitest 91 過）、`pnpm lint:rust`（clippy 無警告）、`pnpm test:rust`（lib 28 過，其中 photo 19 個）、`pnpm deny`（licenses、bans、sources ok）全過；commit 時 pre-commit 的 `pnpm check` 也過。
 - 範圍：`git diff main...feat/photo-process`。新檔 `src-tauri/src/photo/{mod,record,original,process,process_tests,test_images}.rs`；`src-tauri/src/lib.rs` 加 `pub mod photo`（pub 是為了不讓還沒被指令用到的函式出 dead_code 警告）；`Cargo.toml` 加 image（jpeg/png/tiff/webp）、kamadak-exif、fast_image_resize、webp、lcms2、chrono（只開 clock）、base64，dev 加 img-parts。規格 `docs/specs/2026-12-09-app-v1-design.md`「照片處理」，計畫 `docs/plans/2026-12-09-app-v1.md`「資料形狀／後端」和「單位 2」。

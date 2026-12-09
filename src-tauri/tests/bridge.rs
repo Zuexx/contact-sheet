@@ -51,6 +51,7 @@ struct Response {
     code: u16,
     head: String,
     body: String,
+    raw: Vec<u8>,
 }
 
 impl Response {
@@ -97,11 +98,13 @@ impl Bridge {
         let mut s = self.connect();
         let auth = token.map(|t| format!("x-bridge-token: {t}\r\n")).unwrap_or_default();
         write!(s, "{method} {path} HTTP/1.1\r\nHost: x\r\n{auth}Content-Length: {}\r\n\r\n{body}", body.len()).unwrap();
-        let mut raw = String::new();
-        s.read_to_string(&mut raw).unwrap();
-        let (head, body) = raw.split_once("\r\n\r\n").unwrap_or((&raw, ""));
+        let mut all = Vec::new();
+        s.read_to_end(&mut all).unwrap();
+        let split = all.windows(4).position(|w| w == b"\r\n\r\n").map_or(all.len(), |at| at + 4);
+        let head = String::from_utf8_lossy(&all[..split]).trim_end().to_string();
+        let raw = all[split..].to_vec();
         let code = head.split(' ').nth(1).and_then(|c| c.parse().ok()).unwrap_or(0);
-        Response { code, head: head.to_ascii_lowercase(), body: body.to_string() }
+        Response { code, head: head.to_ascii_lowercase(), body: String::from_utf8_lossy(&raw).into_owned(), raw }
     }
 
     fn invoke(&self, cmd: &str, args: serde_json::Value) -> Response {
@@ -148,7 +151,20 @@ fn registered_commands() -> Vec<String> {
 #[test]
 fn every_registered_command_is_reachable_through_the_bridge() {
     let names = registered_commands();
-    assert_eq!(names, ["set_locale", "hello", "report_frontend_error"]);
+    assert_eq!(
+        names,
+        [
+            "set_locale",
+            "hello",
+            "report_frontend_error",
+            "get_settings",
+            "choose_repo",
+            "list_photos",
+            "update_text",
+            "remove_photo",
+            "photo_image"
+        ]
+    );
     let b = Bridge::start();
     for name in &names {
         let res = b.invoke(name, serde_json::json!({}));
@@ -252,6 +268,73 @@ fn app_data_stays_inside_the_given_home() {
     let dir = PathBuf::from(res.json().as_str().unwrap());
     assert!(dir.starts_with(&b.home.0) || dir.starts_with(b.home.0.canonicalize().unwrap()), "{}", dir.display());
     assert!(dir.ends_with("dev.zuexx.contactsheet.bridge"), "{}", dir.display());
+}
+
+fn contact_sheet_repo(id: &str, webp: &[u8]) -> Tmp {
+    let repo = Tmp::new("repo");
+    let ok = Command::new("git").args(["init", "-q"]).current_dir(&repo.0).status().unwrap().success();
+    assert!(ok);
+    let data = repo.0.join("site/src/data/photos");
+    let images = repo.0.join("site/public/photos").join(id);
+    std::fs::create_dir_all(&data).unwrap();
+    std::fs::create_dir_all(&images).unwrap();
+    std::fs::create_dir_all(repo.0.join("site/src/content/posts")).unwrap();
+    std::fs::write(images.join("640.webp"), webp).unwrap();
+    let record = serde_json::json!({
+        "id": id, "file": "a.jpg", "taken": "2024-05-01T09:30:00", "width": 4, "height": 4, "sizes": [640],
+        "placeholder": "", "color": "rgb(0 0 0)", "make": "", "model": "", "lens": null, "focal": null,
+        "focal35": null, "aperture": null, "shutter": null, "iso": null, "ev": null, "title": "", "caption": ""
+    });
+    std::fs::write(data.join(format!("{id}.json")), serde_json::to_string_pretty(&record).unwrap() + "\n").unwrap();
+    repo
+}
+
+#[test]
+fn photo_commands_work_through_the_bridge_and_images_come_back_as_raw_bytes() {
+    let id = "20240501-093000-a";
+    let webp: Vec<u8> = (0..=255u8).chain(0..=255u8).collect();
+    let repo = contact_sheet_repo(id, &webp);
+    let b = Bridge::start();
+
+    let none = b.invoke("list_photos", serde_json::json!({}));
+    assert_eq!(none.code, 500, "{}", none.body);
+    assert_eq!(b.invoke("get_settings", serde_json::json!({})).json(), serde_json::json!({ "repo": null }));
+
+    let path = repo.0.to_string_lossy().into_owned();
+    let chosen = b.invoke("choose_repo", serde_json::json!({ "path": path }));
+    assert_eq!(chosen.code, 200, "{}", chosen.body);
+    assert_eq!(b.invoke("get_settings", serde_json::json!({})).json(), serde_json::json!({ "repo": path }));
+
+    let library = b.invoke("list_photos", serde_json::json!({})).json();
+    assert_eq!(library["photos"][0]["id"], id, "{library}");
+    assert_eq!(library["total_bytes"], webp.len());
+    assert_eq!(library["unpublished"], serde_json::json!([id]));
+
+    let image = b.invoke("photo_image", serde_json::json!({ "id": id, "size": 640 }));
+    assert_eq!(image.code, 200, "{}", image.body);
+    assert!(image.head.contains("content-type: application/octet-stream"), "{}", image.head);
+    assert_eq!(image.raw, webp);
+    assert_eq!(b.invoke("photo_image", serde_json::json!({ "id": "../../x", "size": 640 })).code, 500);
+
+    let edited = b.invoke("update_text", serde_json::json!({ "id": id, "title": "標題", "caption": "說明" }));
+    assert_eq!(edited.json()["title"], "標題", "{}", edited.body);
+
+    std::fs::write(repo.0.join("site/src/content/posts/a.md"), format!("![](photo:{id})\n")).unwrap();
+    let blocked = b.invoke("remove_photo", serde_json::json!({ "id": id }));
+    assert_eq!(blocked.code, 500);
+    assert_eq!(blocked.json(), serde_json::json!({ "kind": "Blocked", "posts": ["a.md"] }));
+    std::fs::remove_file(repo.0.join("site/src/content/posts/a.md")).unwrap();
+    assert_eq!(b.invoke("remove_photo", serde_json::json!({ "id": id })).code, 200);
+    assert!(!repo.0.join("site/public/photos").join(id).exists());
+}
+
+#[test]
+fn choose_repo_refuses_a_folder_without_photos() {
+    let b = Bridge::start();
+    let empty = Tmp::new("empty");
+    let res = b.invoke("choose_repo", serde_json::json!({ "path": empty.0.to_string_lossy() }));
+    assert_eq!(res.code, 500, "{}", res.body);
+    assert_eq!(b.invoke("get_settings", serde_json::json!({})).json(), serde_json::json!({ "repo": null }));
 }
 
 #[test]

@@ -140,6 +140,6 @@ if (added.length) {
 }
 
 if (unknown.size) {
-  console.log('\n以下機型尚未列在 src/lib/cameras.mjs，可以補上顯示名稱：');
+  console.log('\n以下機型尚未列在 src/data/cameras.json，可以補上顯示名稱：');
   for (const u of unknown) console.log(`   ${u}`);
 }

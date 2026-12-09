@@ -10,6 +10,12 @@ export const commands = {
 	setLocale: (locale: string, options?: InvokeOptions) => __TAURI_INVOKE<void>("set_locale", { locale }, options),
 	hello: (name: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("hello", { name }, options),
 	reportFrontendError: (report: string, options?: InvokeOptions) => __TAURI_INVOKE<void>("report_frontend_error", { report }, options),
+	getSettings: (options?: InvokeOptions) => __TAURI_INVOKE<Settings_Serialize>("get_settings", undefined, options),
+	chooseRepo: (path: string, options?: InvokeOptions) => __TAURI_INVOKE<Settings_Serialize>("choose_repo", { path }, options),
+	listPhotos: (options?: InvokeOptions) => __TAURI_INVOKE<Library_Serialize>("list_photos", undefined, options),
+	updateText: (id: string, title: string, caption: string, options?: InvokeOptions) => __TAURI_INVOKE<PhotoRecord_Serialize>("update_text", { id, title, caption }, options),
+	removePhoto: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("remove_photo", { id }, options),
+	photoImage: (id: string, size: number, options?: InvokeOptions) => __TAURI_INVOKE<ArrayBuffer>("photo_image", { id, size }, options),
 };
 
 /** Events */
@@ -18,7 +24,90 @@ export const events = {
 };
 
 /* Types */
+export type Change = {
+	path: string,
+	kind: ChangeKind,
+};
+
+export type ChangeKind = "Added" | "Modified" | "Deleted";
+
 export type Greeted = string;
+
+export type Library = Library_Serialize | Library_Deserialize;
+
+export type Library_Deserialize = {
+	photos: PhotoRecord_Deserialize[],
+	unreadable: string[],
+	total_bytes: number,
+	unpublished: string[],
+	pending: Change[],
+};
+
+export type Library_Serialize = {
+	photos: PhotoRecord_Serialize[],
+	unreadable: string[],
+	total_bytes: number,
+	unpublished: string[],
+	pending: Change[],
+};
+
+export type PhotoRecord = PhotoRecord_Serialize | PhotoRecord_Deserialize;
+
+export type PhotoRecord_Deserialize = {
+	id: string,
+	file: string,
+	taken: string,
+	width: number,
+	height: number,
+	sizes: number[],
+	placeholder: string,
+	color: string,
+	make: string,
+	model: string,
+	lens?: string | null,
+	focal?: number | null,
+	focal35?: number | null,
+	aperture?: number | null,
+	shutter?: string | null,
+	iso?: number | null,
+	ev?: number | null,
+	title: string,
+	caption: string,
+};
+
+export type PhotoRecord_Serialize = {
+	id: string,
+	file: string,
+	taken: string,
+	width: number,
+	height: number,
+	sizes: number[],
+	placeholder: string,
+	color: string,
+	make: string,
+	model: string,
+	lens: string | null,
+	focal: number | null,
+	focal35: number | null,
+	aperture: number | null,
+	shutter: string | null,
+	iso: number | null,
+	ev: number | null,
+	title: string,
+	caption: string,
+};
+
+export type RemoveFailure = { kind: "Blocked"; posts: string[] } | { kind: "Failed"; message: string };
+
+export type Settings = Settings_Serialize | Settings_Deserialize;
+
+export type Settings_Deserialize = {
+	repo?: string | null,
+};
+
+export type Settings_Serialize = {
+	repo: string | null,
+};
 
 /* Tauri Specta runtime */
 type EventEmit<T> = [T] extends [null] ? () => Promise<void> : (payload: T) => Promise<void>;
