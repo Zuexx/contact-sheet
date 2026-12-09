@@ -1,0 +1,103 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import { auditPhotos, webpIsClean, type PhotoFiles } from "./photo-audit.ts";
+
+function chunk(tag: string, data: number[]): number[] {
+  const body = [...data, ...(data.length % 2 ? [0] : [])];
+  const len = data.length;
+  return [...tag].map((c) => c.charCodeAt(0)).concat([len & 255, (len >> 8) & 255, (len >> 16) & 255, len >>> 24], body);
+}
+
+function webp(...chunks: number[][]): Uint8Array {
+  const payload = [..."WEBP"].map((c) => c.charCodeAt(0)).concat(...chunks);
+  const len = payload.length;
+  return new Uint8Array([..."RIFF"].map((c) => c.charCodeAt(0)).concat([len & 255, (len >> 8) & 255, (len >> 16) & 255, len >>> 24], payload));
+}
+
+const CLEAN = webp(chunk("VP8 ", [1, 2, 3, 4]));
+const WITH_EXIF = webp(chunk("VP8X", [0x08, 0, 0, 0, 0, 0, 0, 0, 0, 0]), chunk("VP8 ", [1, 2]), chunk("EXIF", [9, 9, 9]));
+const DATA_URL = `data:image/webp;base64,${Buffer.from(CLEAN).toString("base64")}`;
+
+function record(id: string, extra: Record<string, unknown> = {}): string {
+  return JSON.stringify({
+    id, file: "R0001201.JPG", taken: "2026-11-30T16:42:10", width: 3000, height: 2000, sizes: [640, 1280],
+    placeholder: DATA_URL, color: "#333333", make: "RICOH", model: "RICOH GR III", lens: null, focal: 18.3, focal35: 28,
+    aperture: 5.6, shutter: "1/500", iso: 200, ev: null, title: "", caption: "", ...extra,
+  });
+}
+
+const ID = "20261130-164210-r0001201";
+
+function library(over: Partial<PhotoFiles> = {}): PhotoFiles {
+  return {
+    records: { [`${ID}.json`]: record(ID) },
+    images: { [ID]: { "640.webp": CLEAN, "1280.webp": CLEAN } },
+    ...over,
+  };
+}
+
+describe("webpIsClean", () => {
+  it("accepts plain lossy, lossless and alpha-only extended files", () => {
+    assert.equal(webpIsClean(CLEAN), true);
+    assert.equal(webpIsClean(webp(chunk("VP8L", [1, 2, 3]))), true);
+    assert.equal(webpIsClean(webp(chunk("VP8X", [0x10, 0, 0, 0, 0, 0, 0, 0, 0, 0]), chunk("ALPH", [1]), chunk("VP8 ", [1, 2]))), true);
+  });
+
+  it("rejects EXIF, XMP and ICC chunks and their VP8X flags", () => {
+    assert.equal(webpIsClean(WITH_EXIF), false);
+    assert.equal(webpIsClean(webp(chunk("VP8 ", [1, 2]), chunk("XMP ", [1]))), false);
+    assert.equal(webpIsClean(webp(chunk("VP8X", [0x20, 0, 0, 0, 0, 0, 0, 0, 0, 0]), chunk("VP8 ", [1, 2]))), false);
+  });
+
+  it("rejects files that are not a well-formed WebP", () => {
+    assert.equal(webpIsClean(new Uint8Array([0xff, 0xd8, 0xff, 0xe1])), false);
+    assert.equal(webpIsClean(CLEAN.slice(0, CLEAN.length - 2)), false);
+    assert.equal(webpIsClean(webp()), false);
+  });
+});
+
+describe("auditPhotos", () => {
+  it("passes a library the app wrote", () => {
+    assert.deepEqual(auditPhotos(library()), []);
+  });
+
+  it("passes an empty library", () => {
+    assert.deepEqual(auditPhotos({ records: {}, images: {} }), []);
+  });
+
+  it("flags an image carrying metadata", () => {
+    const problems = auditPhotos(library({ images: { [ID]: { "640.webp": CLEAN, "1280.webp": WITH_EXIF } } }));
+    assert.deepEqual(problems, [`${ID}/1280.webp: not a clean WebP`]);
+  });
+
+  it("flags a placeholder carrying metadata", () => {
+    const bad = `data:image/webp;base64,${Buffer.from(WITH_EXIF).toString("base64")}`;
+    const problems = auditPhotos(library({ records: { [`${ID}.json`]: record(ID, { placeholder: bad }) } }));
+    assert.deepEqual(problems, [`${ID}.json: placeholder is not a clean WebP`]);
+  });
+
+  it("flags fields the site does not know, such as GPS", () => {
+    const problems = auditPhotos(library({ records: { [`${ID}.json`]: record(ID, { gps: [35.6, 139.7] }) } }));
+    assert.deepEqual(problems, [`${ID}.json: unknown field gps`]);
+  });
+
+  it("flags missing fields and unreadable JSON", () => {
+    const { caption: _caption, ...rest } = JSON.parse(record(ID)) as Record<string, unknown>;
+    assert.deepEqual(auditPhotos(library({ records: { [`${ID}.json`]: JSON.stringify(rest) } })), [`${ID}.json: missing field caption`]);
+    assert.deepEqual(auditPhotos(library({ records: { [`${ID}.json`]: "{" } })), [`${ID}.json: not JSON`]);
+  });
+
+  it("flags a record whose id does not match its file name", () => {
+    const problems = auditPhotos(library({ records: { [`${ID}.json`]: record("20261130-164210-other") } }));
+    assert.deepEqual(problems, [`${ID}.json: id is 20261130-164210-other`]);
+  });
+
+  it("flags images without a record, records without images, and stray files", () => {
+    assert.deepEqual(auditPhotos(library({ records: {} })), [`${ID}/: no record`]);
+    assert.deepEqual(auditPhotos(library({ images: {} })), [`${ID}.json: no images`]);
+    assert.deepEqual(auditPhotos(library({ images: { [ID]: { "640.webp": CLEAN } } })), [`${ID}/1280.webp: missing`]);
+    assert.deepEqual(auditPhotos(library({ images: { [ID]: { "640.webp": CLEAN, "1280.webp": CLEAN, "IMG_0001.JPG": CLEAN } } })), [
+      `${ID}/IMG_0001.JPG: not a published size`,
+    ]);
+  });
+});
