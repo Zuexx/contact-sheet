@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Contact Sheet app 主畫面</title>
+<style>
+:root{--bg:#0d0d0c;--bg-2:#161615;--bg-3:#1e1e1c;--line:#2a2a28;--fg:#e9e6df;--dim:#8c8a84;--accent:#e5532d;--ok:#7fae6a;--warn:#d9a441;
+--sans:'Helvetica Neue','PingFang TC',system-ui,sans-serif;--mono:'SF Mono',ui-monospace,monospace;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:#050505;color:var(--fg);font:14px/1.6 var(--sans);padding:24px}
+h1{font-size:18px;margin:0 0 4px}
+h2{font-size:15px;margin:40px 0 4px}
+p.note{color:var(--dim);margin:0 0 12px;max-width:60rem}
+.mono{font-family:var(--mono);font-size:11px;letter-spacing:.02em}
+.dim{color:var(--dim)}
+.win{background:var(--bg);border:1px solid var(--line);border-radius:10px;overflow:hidden;width:1100px;max-width:100%;height:680px;display:flex;flex-direction:column;position:relative}
+.bar{display:flex;align-items:center;gap:12px;padding:10px 14px;border-bottom:1px solid var(--line);background:var(--bg-2)}
+.dots{display:flex;gap:6px;margin-right:8px}.dots i{width:11px;height:11px;border-radius:50%;background:#3a3a37;display:block}
+.bar .grow{flex:1}
+button{font:inherit;color:var(--fg);background:var(--bg-3);border:1px solid var(--line);border-radius:6px;padding:5px 12px;cursor:pointer}
+button.primary{background:var(--accent);border-color:var(--accent);color:#120804;font-weight:600}
+.badge{display:inline-block;min-width:18px;padding:0 5px;border-radius:9px;background:#120804;color:var(--accent);font-size:11px;margin-left:6px;text-align:center}
+.count{color:var(--dim)}
+.ph{border-radius:2px;position:relative}
+.sel{outline:2px solid var(--accent);outline-offset:2px}
+.new::after{content:'';position:absolute;top:5px;right:5px;width:7px;height:7px;border-radius:50%;background:var(--accent)}
+label{display:block;color:var(--dim);font-size:12px;margin:12px 0 4px}
+input,textarea{width:100%;font:inherit;color:var(--fg);background:var(--bg-2);border:1px solid var(--line);border-radius:5px;padding:6px 8px}
+textarea{resize:none;height:84px}
+.copy{margin-top:14px;width:100%;font-family:var(--mono);font-size:11px}
+/* A */
+.a-body{flex:1;display:flex;min-height:0}
+.a-grid{flex:1;overflow:auto;padding:18px;display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:14px;align-content:start}
+.a-grid .cell .ph{aspect-ratio:3/2}
+.a-grid .cell .ph.v{aspect-ratio:2/3}
+.a-grid .cell .mono{margin-top:5px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.a-side{width:300px;border-left:1px solid var(--line);padding:16px;overflow:auto;background:var(--bg-2)}
+.a-side .ph{aspect-ratio:3/2;margin-bottom:10px}
+.lcd{font-family:var(--mono);font-size:11px;color:var(--dim);line-height:1.8}
+.day{grid-column:1/-1;font-family:var(--mono);font-size:11px;color:var(--dim);border-bottom:1px solid var(--line);padding-bottom:4px;margin-top:6px}
+/* B */
+.b-list{flex:1;overflow:auto}
+.b-row{display:grid;grid-template-columns:150px 200px 1fr 1.4fr 90px;gap:16px;padding:12px 18px;border-bottom:1px solid var(--line);align-items:start}
+.b-row .ph{aspect-ratio:3/2}
+.b-row.head{position:sticky;top:0;background:var(--bg-2);color:var(--dim);font-size:12px;padding:8px 18px;z-index:1}
+.b-row textarea{height:60px}
+.b-row.dirty{background:#1a1310}
+/* C */
+.c-main{flex:1;display:flex;min-height:0}
+.c-view{flex:1;display:flex;align-items:center;justify-content:center;padding:24px}
+.c-view .ph{width:100%;max-width:620px;aspect-ratio:3/2}
+.c-form{width:320px;padding:18px;border-left:1px solid var(--line);background:var(--bg-2)}
+.c-strip{height:96px;border-top:1px solid var(--line);display:flex;gap:6px;padding:10px 14px;overflow:auto;background:var(--bg-2)}
+.c-strip .ph{flex:0 0 auto;height:74px;aspect-ratio:3/2}
+.c-strip .ph.v{aspect-ratio:2/3}
+/* dialogs */
+.scrim{position:absolute;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center}
+.dlg{background:var(--bg-2);border:1px solid var(--line);border-radius:10px;width:560px;padding:20px}
+.dlg h3{margin:0 0 6px;font-size:15px}
+.dlg .row{display:flex;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid var(--line)}
+.dlg .row .ph{width:72px;aspect-ratio:3/2;flex:0 0 auto}
+.dlg .row .grow{flex:1;min-width:0}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.seg span{padding:3px 10px;font-size:12px;cursor:pointer}
+.seg span.on{background:var(--bg-3);color:var(--fg)}
+.seg span:not(.on){color:var(--dim)}
+.actions{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
+.ok{color:var(--ok)}.warn{color:var(--warn)}.err{color:var(--accent)}
+.prog{height:4px;background:var(--line);border-radius:2px;overflow:hidden;margin:10px 0}.prog i{display:block;height:100%;width:62%;background:var(--accent)}
+ul.files{margin:6px 0;padding-left:18px;font-family:var(--mono);font-size:11px;color:var(--dim)}
+.tag{font-size:11px;padding:1px 6px;border:1px solid var(--line);border-radius:4px;color:var(--dim)}
+</style>
+</head>
+<body>
+<h1>Contact Sheet app：主畫面三種方案</h1>
+<p class="note">第一版只做：匯入照片、編輯標題和說明、發布。選一種主畫面（A／B／C）；最下面的匯入和發布視窗三種方案共用。圖用色塊代替照片。</p>
+
+<script>
+const P=[
+ ['20261130-164210-r0001201','GR III','28mm f/5.6 1/500 ISO200','2026-11-30 16:42','#6b5a48','#2c2620','南京三條巷口','',0,1],
+ ['20261130-165502-r0001208','GR III','28mm f/4 1/250 ISO400','2026-11-30 16:55','#3d4a52','#1b2126','','',0,1],
+ ['20261130-171944-r0001215','GR III','28mm f/2.8 1/125 ISO800','2026-11-30 17:19','#8a6a3a','#2a1d10','','',1,1],
+ ['20261128-093012-dsc04411','α7C II','35mm f/8 1/320 ISO100','2026-11-28 09:30','#5c6a4c','#20261a','霧裡的稜線','天亮前出發，到山頂時霧還沒散。',0,0],
+ ['20261128-101533-dsc04430','α7C II','35mm f/5.6 1/640 ISO100','2026-11-28 10:15','#7f8a8f','#2b3134','','',0,0],
+ ['20261128-112007-dsc04452','α7C II','90mm f/4 1/800 ISO100','2026-11-28 11:20','#4d5c6e','#1b2028','','',0,0],
+ ['20261121-183305-dji0042','Mini 4 Pro','24mm f/1.7 1/60 ISO100','2026-11-21 18:33','#6e4f5c','#261a20','河口黃昏','',0,0],
+ ['20261121-184120-dji0045','Mini 4 Pro','24mm f/1.7 1/50 ISO200','2026-11-21 18:41','#9a6748','#2e1d12','','',0,0],
+ ['20261115-142211-r0000981','GR III','28mm f/8 1/1000 ISO100','2026-11-15 14:22','#a39a86','#3a362c','','',0,0],
+];
+const ph=(p,cls='')=>`<div class="ph ${cls} ${p[9]?'new':''}" style="background:linear-gradient(150deg,${p[4]},${p[5]})"></div>`;
+const bar=(extra='')=>`<div class="bar"><span class="dots"><i></i><i></i><i></i></span><b>Contact Sheet</b><span class="count mono">128 張 · 214 MB</span>${extra}<span class="grow"></span><button>匯入照片…</button><button class="primary">發布<span class="badge">5</span></button></div>`;
+</script>
+
+<h2>A：格狀印樣＋右側編輯欄</h2>
+<p class="note">像看印樣一樣看全部照片，依拍攝日分組；點一張在右邊改標題和說明。紅點是還沒發布的新照片，發布鍵上的數字是待發布的改動數。照片多的時候最好找。</p>
+<div class="win" id="A"></div>
+<script>
+{const p=P[0];let g='';let last='';
+for(const x of P){const d=x[3].slice(0,10);if(d!==last){g+=`<div class="day">${d}</div>`;last=d}
+g+=`<div class="cell">${ph(x,(x===p?'sel':''))}<div class="mono">${x[1]} · ${x[6]||'—'}</div></div>`}
+document.getElementById('A').innerHTML=bar()+`<div class="a-body"><div class="a-grid">${g}</div><div class="a-side">${ph(p)}
+<div class="lcd">${p[1]} · ${p[2]}<br>${p[3]}<br>${p[0]}</div>
+<label>標題</label><input value="${p[6]}"><label>說明</label><textarea placeholder="（選填）"></textarea>
+<button class="copy">複製 ![](photo:${p[0].slice(0,15)}…)</button></div></div>`}
+</script>
+
+<h2>B：清單，一列一張</h2>
+<p class="note">每列直接打字，不用先點選；適合一次替一批新照片補標題說明。改過但還沒發布的列底色偏暖。看全部照片時比 A 費力。</p>
+<div class="win" id="B"></div>
+<script>
+{let r=`<div class="b-row head"><span>照片</span><span>拍攝</span><span>標題</span><span>說明</span><span></span></div>`;
+for(const x of P.slice(0,6))r+=`<div class="b-row ${x[9]?'dirty':''}">${ph(x)}<div class="lcd">${x[3]}<br>${x[1]}<br>${x[2]}</div><input value="${x[6]}" placeholder="標題"><textarea placeholder="說明">${x[7]}</textarea><button class="mono">複製語法</button></div>`;
+document.getElementById('B').innerHTML=bar()+`<div class="b-list">${r}</div>`}
+</script>
+
+<h2>C：大圖＋底片條</h2>
+<p class="note">一次看一張大圖，邊看邊寫說明；用 ← → 換張。看細節最清楚，但很難一眼看到全部照片。</p>
+<div class="win" id="C"></div>
+<script>
+{const p=P[3];let s='';for(const x of P)s+=ph(x,(x===p?'sel ':'')+(x[1]==='x'?'v':''));
+document.getElementById('C').innerHTML=bar()+`<div class="c-main"><div class="c-view">${ph(p)}</div><div class="c-form">
+<div class="lcd">${p[1]} · ${p[2]}<br>${p[3]}<br>${p[0]}</div>
+<label>標題</label><input value="${p[6]}"><label>說明</label><textarea>${p[7]}</textarea>
+<button class="copy">複製 ![](photo:…)</button><p class="dim" style="font-size:12px;margin-top:16px">← → 換張</p></div></div><div class="c-strip">${s}</div>`}
+</script>
+
+<h2>共用：匯入，id 已存在（Q6）</h2>
+<p class="note">選了 4 張，其中 2 張的 id 已經存在。預設全部「略過」；「取代」會重新產生圖片，但保留標題和說明。原圖只讀，不會被搬走或刪掉。</p>
+<div class="win" style="height:430px" id="D"></div>
+<script>
+{const rows=[[P[0],1],[P[1],1],[P[6],0],[P[7],0]].map(([x,dup])=>`<div class="row">${ph(x)}<div class="grow"><div class="mono">${x[0]}</div><div class="dim" style="font-size:12px">${dup?'已經匯入過（2026-12-01）':'新照片'}</div></div>${dup?'<span class="seg"><span class="on">略過</span><span>取代</span></span>':'<span class="tag">新增</span>'}</div>`).join('');
+document.getElementById('D').innerHTML=bar()+`<div class="scrim"><div class="dlg"><h3>匯入 4 張照片</h3><div class="dim" style="font-size:12px">來源：~/Pictures/Export/2026-11 · 原圖不會被移動或修改</div>${rows}<div class="actions"><button>取消</button><button class="primary">匯入 2 張</button></div></div></div>`}
+</script>
+
+<h2>共用：匯入中</h2>
+<div class="win" style="height:300px" id="E"></div>
+<script>
+document.getElementById('E').innerHTML=bar()+`<div class="scrim"><div class="dlg"><h3>處理中 5／8</h3><div class="prog"><i></i></div>
+<div class="mono ok">✓ 20261121-183305-dji0042 · 已移除 metadata</div><div class="mono ok">✓ 20261121-184120-dji0045 · 已移除 metadata</div>
+<div class="mono err">✗ IMG_2231.HEIC · 不支援的格式（只收 JPG、TIFF、PNG、WebP）</div><div class="mono dim">… 20261115-142211-r0000981</div>
+<div class="dim" style="font-size:12px;margin-top:10px">不認得的機型：FC8482（Make: DJI）→ 補在 site/src/lib/cameras.mjs</div></div></div>`;
+</script>
+
+<h2>共用：發布（Q8）</h2>
+<p class="note">只提交照片和文章三個資料夾。其他沒提交的檔案只列出來，不會動到。push 失敗時 commit 留在本機，可以重試。</p>
+<div class="win" style="height:470px" id="F"></div>
+<script>
+document.getElementById('F').innerHTML=bar()+`<div class="scrim"><div class="dlg"><h3>發布</h3>
+<div class="mono" style="margin:8px 0">新增 3 張照片、更新 2 則說明</div>
+<ul class="files"><li>+ site/src/data/photos/20261130-164210-r0001201.json</li><li>+ site/public/photos/20261130-164210-r0001201/ (3 檔)</li><li>…另外 2 張</li><li>~ site/src/data/photos/20261128-093012-dsc04411.json</li><li>~ site/src/data/photos/20261121-183305-dji0042.json</li></ul>
+<div class="warn" style="font-size:12px;margin-top:12px">另外有 2 個沒提交的檔案不在發布範圍，不會被提交：</div>
+<ul class="files"><li>src/App.tsx</li><li>site/src/styles/global.css</li></ul>
+<div class="err" style="font-size:12px;margin-top:12px">上次 push 失敗：沒有網路連線。commit「新增 1 張照片」還在本機。</div>
+<div class="actions"><button>取消</button><button>只重試 push</button><button class="primary">提交並 push</button></div></div></div>`;
+</script>
+</body>
+</html>
