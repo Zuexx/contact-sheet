@@ -25,7 +25,7 @@ zuexx 的照片與文字。一個 repo 兩個部分：
 ## 目前進度
 - 2026-12-09 網站骨架：印樣首頁、文章、單張照片、機身頁、RSS、照片處理腳本。還沒有文章和照片
 - 2026-12-09 合併成一個 repo：網站搬進 `site/`，根目錄用 tauri-template 產生（Contact Sheet，`dev.zuexx.contactsheet`），CI 加 `site` job
-- 2026-12-09 app 第一版 grill-me 定案（規格、小樣，PR #1）；GitHub public repo、main 分支保護（管理員也不能略過）、auto-merge 已開。Cloudflare 還沒連
+- 2026-12-09 app 第一版 grill-me 定案（規格、小樣，PR #1）；GitHub public repo、main 分支保護（管理員也不能略過）、auto-merge 已開。Cloudflare Pages 已連（`https://zuexx.pages.dev`，設定見 `site/README.md`「部署」）
 - 2026-12-09 app 第一版實作計畫 `docs/plans/2026-12-09-app-v1.md`：10 個單位、一個單位一個 PR，從 1 `ci-content` 開始
 - 2026-12-09 單位 1 `ci-content` 實作完（分支 `feat/ci-content`）：`.github/content-paths`、`scripts/changes.ts`、CI `changes` job＋step 層 if、`content-pr.yml`、pre-commit 略過純內容。獨立審查一條發現（main 連續 push 被取消時漏測）已修：push main 一律全測，比較範圍改由 `changes.ts` 的 `diffScope` 決定
 - 2026-12-09 單位 2 `photo-process` 實作完（分支 `feat/photo-process`）：`src-tauri/src/photo/`（`record.rs`、`original.rs`、`process.rs`，測試 `process_tests.rs`、測試圖產生器 `test_images.rs`），獨立審查 6 條發現：修了 4 條（透明 PNG／WebP 保留 alpha、主色不算透明像素；壞掉的 RGB ICC 改成忽略；像素上限改成跟 sharp 一樣 2.68 億、記憶體上限跟著放寬，16-bit GFX100 TIFF 讀得了；libvips 寫的 `Exif\0\0` 開頭的 WebP EXIF 讀得到），縮放不再複製整張原圖。23 個測試＋1 個 `--release` 才跑的大圖測試
