@@ -136,3 +136,11 @@ button.primary { background: var(--accent); border-color: var(--accent); color: 
 .dlg-note { font-size: 12px; margin-top: 10px; color: var(--dim); }
 .dlg-note.warn { color: var(--warn); }
 .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+
+.remove { margin-top: 28px; padding-top: 14px; border-top: 1px solid var(--line); }
+.remove-btn { background: none; border: 0; padding: 0; color: var(--dim); font-size: 12px; }
+.remove-btn:hover { color: var(--accent); }
+.remove-confirm p { font-size: 12px; color: var(--fg); margin: 0; }
+.remove-confirm .actions { margin-top: 10px; }
+button.danger { background: var(--accent); border-color: var(--accent); color: #120804; font-weight: 600; }
+.remove-blocked ul { margin: 6px 0 0; padding-left: 18px; font: 11px/1.8 var(--mono); color: var(--fg); }

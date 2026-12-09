@@ -47,4 +47,9 @@ export const EN: Record<string, string> = {
   "讀取 {source}…": "Reading {source}…",
   "匯入失敗": "Import failed",
   "關閉": "Close",
+  "從網站移除這張照片？網站上的圖片和 JSON 會刪掉，原圖不會動。發布後才會從網站上消失。": "Remove this photo from the site? Its images and JSON on the site are deleted; the original is untouched. It disappears from the site after you publish.",
+  "移除": "Remove",
+  "從網站移除…": "Remove from site…",
+  "這張照片被下面的文章用到，先從文章裡拿掉才能移除：": "These posts use this photo. Take it out of them before removing:",
+  "移除失敗：{error}": "Couldn't remove: {error}",
 };

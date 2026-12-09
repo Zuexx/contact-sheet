@@ -54,7 +54,7 @@ pnpm tauri dev
 - `pnpm e2e` 要 `cargo install tauri-driver --locked`，再把和 WebView2 **同版本**的 `msedgedriver.exe` 放到 `e2e/.bin/`。測試版用另一個 identifier（`tauri.e2e.conf.json`）編到 `src-tauri/target/e2e`。
 - 原生的東西（選單、檔案對話框、視窗）瀏覽器模式碰不到：bridge 的 `native_only` 列的指令會直接回錯，對話框和 opener 由瀏覽器端假裝。
 - `ctx.fake(指令, 值)` 讓某個指令回假資料（`{ $reject: 錯誤 }` 讓它失敗），只在瀏覽器模式有效，真 app 模式會自動跳過那個流程。等 git 或檔案變化用 `ctx.untilGit`，等畫面用 `s.wait`。
-- 流程：`smoke`、`edit`、`modes`、`many`（兩種模式，用 `ctx.openRepo` 打開 `e2e/repo.ts` 做的暫存 repo）、`first-run`、`import`（只有瀏覽器模式：`ctx.fake` 換掉 `get_settings`、`pick_folder`、`pick_import`；`import` 開頭用 `cargo run --example make-fixtures <資料夾>` 產生帶 EXIF 的測試圖）。假照片的圖在 `e2e/fixtures/photos/`（cwebp 產生的漸層，每種 640／1280／2048）。
+- 流程：`smoke`、`edit`、`modes`、`many`、`remove`（兩種模式，用 `ctx.openRepo` 打開 `e2e/repo.ts` 做的暫存 repo）、`first-run`、`import`（只有瀏覽器模式：`ctx.fake` 換掉 `get_settings`、`pick_folder`、`pick_import`；`import` 開頭用 `cargo run --example make-fixtures <資料夾>` 產生帶 EXIF 的測試圖）。假照片的圖在 `e2e/fixtures/photos/`（cwebp 產生的漸層，每種 640／1280／2048）。
 - 檔案對話框包在 Rust 指令 `pick_folder`、`pick_import` 裡（bridge 的 `native_only`），因為 shim 會先攔掉 `plugin:dialog|*`，`ctx.fake` 接不到。
 - `e2e/` 裡帶 `@generated` 檔頭的檔案和 `src-tauri/src/bin/bridge/server.rs`、`server_tests.rs` 從 Home 的 `e2e-harness/` 同步過來，不要直接改；`e2e/app.ts`、`e2e/flows/`、`bridge/main.rs` 是這個專案自己的。
 - `feature = "bridge"` 只給 e2e 用，`lib.rs` 的 `compile_error!` 擋住它進正式版。
