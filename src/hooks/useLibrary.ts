@@ -1,11 +1,11 @@
-import { useCallback, useEffect, useState } from "react";
-import { commands, type PhotoRecord_Serialize } from "../ipc/bindings";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { commands, type Change, type PhotoRecord_Serialize } from "../ipc/bindings";
 import type { Photo } from "../library";
 
 export type LibraryState =
   | { kind: "loading" }
   | { kind: "choose"; error: string | null }
-  | { kind: "ready"; repo: string; photos: Photo[]; unpublished: ReadonlySet<string>; totalBytes: number; unreadable: string[] };
+  | { kind: "ready"; repo: string; photos: Photo[]; unpublished: ReadonlySet<string>; pending: Change[]; totalBytes: number; unreadable: string[] };
 
 export interface LibraryApi {
   state: LibraryState;
@@ -18,7 +18,7 @@ const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 async function open(repo: string): Promise<LibraryState> {
   const lib = await commands.listPhotos();
-  return { kind: "ready", repo, photos: lib.photos, unpublished: new Set(lib.unpublished), totalBytes: lib.total_bytes, unreadable: lib.unreadable };
+  return { kind: "ready", repo, photos: lib.photos, unpublished: new Set(lib.unpublished), pending: lib.pending, totalBytes: lib.total_bytes, unreadable: lib.unreadable };
 }
 
 async function start(): Promise<LibraryState> {
@@ -32,6 +32,10 @@ async function start(): Promise<LibraryState> {
 
 export function useLibrary(): LibraryApi {
   const [state, setState] = useState<LibraryState>({ kind: "loading" });
+  const repo = useRef<string | null>(null);
+  useEffect(() => {
+    repo.current = state.kind === "ready" ? state.repo : null;
+  }, [state]);
 
   useEffect(() => {
     let alive = true;
@@ -62,14 +66,14 @@ export function useLibrary(): LibraryApi {
   }, []);
 
   const reload = useCallback(async () => {
-    const repo = state.kind === "ready" ? state.repo : null;
-    if (repo === null) return;
+    const current = repo.current;
+    if (current === null) return;
     try {
-      setState(await open(repo));
+      setState(await open(current));
     } catch (e) {
       setState({ kind: "choose", error: message(e) });
     }
-  }, [state]);
+  }, []);
 
   return { state, pick, saved, reload };
 }

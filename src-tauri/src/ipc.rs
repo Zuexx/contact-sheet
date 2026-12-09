@@ -48,6 +48,7 @@ macro_rules! specta_runtime {
                             crate::commands::publish_commit,
                             crate::commands::publish_push,
                             crate::commands::sync_main,
+                            crate::commands::publish_progress,
                         ])
                         .events(crate::events::collect())
                         .error_handling(ErrorHandlingMode::Throw)

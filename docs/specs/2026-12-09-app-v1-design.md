@@ -69,7 +69,7 @@
 - 其他沒提交的檔案只列出來，不會被提交。
 - commit 訊息自動產生，例如「新增 3 張照片、更新 2 則說明、移除 1 張照片」。
 - commit 在本機 main 上，push 到遠端的 `content` 分支（`git push origin main:content`），不直接推 main。GitHub Actions 收到 `content` 的 push 後跑 CI，開 `content` → `main` 的 PR 並設自動合併（merge commit），CI 全過就自動合進 main，Cloudflare 再部署。
-- 發布視窗顯示「等 CI（約 N 分鐘）→ 已合併 → 已上線」的狀態；下次開啟或發布前，本機 main 先 `git pull --ff-only`（merge commit 的父節點是本機那個 commit，所以一定能快轉）。
+- 發布視窗顯示「等 CI（約 N 分鐘）→ 已合併 → 已上線」的狀態（已上線＝網站 `/version.txt` 的 commit 包含這次發布，2026-12-09 實作時改的：Cloudflare 沒回報到 GitHub）；下次開啟或發布前，本機 main 先 `git pull --ff-only`（merge commit 的父節點是本機那個 commit，所以一定能快轉）。
 - push 失敗（沒網路、被拒）時，commit 留在本機，顯示原因，並提供「只重試 push」。
 - 本機比遠端新時，下次打開發布視窗會提醒。
 - 發布前不跑 `astro build`，由 Cloudflare 建置，建置失敗時線上保留舊版。

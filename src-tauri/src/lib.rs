@@ -6,6 +6,7 @@ pub mod ipc;
 mod logging;
 pub mod photo;
 pub mod publish;
+pub mod progress;
 pub mod settings;
 
 pub use ipc::SpectaRuntime;
@@ -18,6 +19,8 @@ mod commands_tests;
 mod logging_tests;
 #[cfg(test)]
 mod publish_tests;
+#[cfg(test)]
+mod progress_tests;
 #[cfg(test)]
 mod publish_git_tests;
 #[cfg(test)]
@@ -54,6 +57,7 @@ pub fn setup_with<R: SpectaRuntime>(app: &tauri::AppHandle<R>, placement: LogPla
     };
     app.manage(commands::ActiveRepo::new(repo));
     app.manage(photo::import::Importing::default());
+    app.manage(std::sync::Arc::new(progress::ApiCache::default()));
     Ok(())
 }
 

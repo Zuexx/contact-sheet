@@ -3,9 +3,12 @@ import { FirstRun } from "./components/FirstRun";
 import { Grid } from "./components/Grid";
 import { EditPanel } from "./components/EditPanel";
 import { ImportDialog } from "./components/ImportDialog";
+import { PublishDialog } from "./components/PublishDialog";
 import { Single } from "./components/Single";
 import { Toolbar } from "./components/Toolbar";
 import { useImport } from "./hooks/useImport";
+import { usePublish } from "./hooks/usePublish";
+import { pendingCount, tally } from "./commitMessage";
 import { useLibrary } from "./hooks/useLibrary";
 import { useLibraryKeys } from "./hooks/useLibraryKeys";
 import { tr } from "./i18n";
@@ -17,6 +20,7 @@ export default function App() {
   const { state } = library;
   const [view, setView] = useState<View>({ mode: "grid", current: null });
   const importer = useImport(library.reload);
+  const publisher = usePublish(library.reload, state.kind === "ready");
 
   const photos = useMemo(() => (state.kind === "ready" ? newestFirst(state.photos) : []), [state]);
   const order = useMemo(() => photos.map((p) => p.id), [photos]);
@@ -29,7 +33,7 @@ export default function App() {
     const next = neighbor(order, v.current ?? order[0] ?? null, delta);
     return next === null ? v : select(v, next);
   }), [order]);
-  useLibraryKeys({ mode: shown.mode, enter, back, step, paused: importer.state.kind !== "closed" });
+  useLibraryKeys({ mode: shown.mode, enter, back, step, paused: importer.state.kind !== "closed" || publisher.open });
 
   if (state.kind === "loading") return <main className="loading" />;
   if (state.kind === "choose") return <FirstRun error={state.error} onPick={() => void library.pick()} />;
@@ -55,6 +59,10 @@ export default function App() {
         onMode={pickMode}
         onPick={library.pick}
         onImport={(folders) => void importer.pick(folders)}
+        pendingCount={pendingCount(tally(state.pending))}
+        phase={publisher.phase}
+        progress={publisher.progress}
+        onPublish={() => void publisher.show()}
       />
       {shown.mode === "single" && current !== null ? (
         <Single photos={photos} photo={current} unpublished={state.unpublished} onSelect={choose} onSaved={library.saved} onRemoved={removed} />
@@ -67,6 +75,7 @@ export default function App() {
         </div>
       )}
       <ImportDialog api={importer} />
+      <PublishDialog api={publisher} />
     </div>
   );
 }

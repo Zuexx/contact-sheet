@@ -25,6 +25,7 @@ export const commands = {
 	publishCommit: (message: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("publish_commit", { message }, options),
 	publishPush: (options?: InvokeOptions) => __TAURI_INVOKE<null>("publish_push", undefined, options),
 	syncMain: (options?: InvokeOptions) => __TAURI_INVOKE<null>("sync_main", undefined, options),
+	publishProgress: (options?: InvokeOptions) => __TAURI_INVOKE<Progress>("publish_progress", undefined, options),
 };
 
 /** Events */
@@ -47,6 +48,8 @@ export type Change = {
 };
 
 export type ChangeKind = "Added" | "Modified" | "Deleted";
+
+export type Checks = { kind: "Unknown" } | { kind: "Pending" } | { kind: "Failed"; url: string } | { kind: "Passed" };
 
 export type Greeted = string;
 
@@ -126,6 +129,11 @@ export type PhotoRecord_Serialize = {
 	ev: number | null,
 	title: string,
 	caption: string,
+};
+
+export type Progress = {
+	remote: Remote,
+	checks: Checks,
 };
 
 export type PublishState = {

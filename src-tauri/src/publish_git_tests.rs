@@ -243,6 +243,17 @@ fn pre_commit_hook_skips_pnpm_for_content_only_commits() {
 }
 
 #[test]
+fn an_empty_posts_folder_does_not_break_the_commit() {
+    let f = fixture();
+    run(&f.repo, &["rm", "-q", "-r", "site/src/content/posts"]);
+    run(&f.repo, &["commit", "-q", "-m", "no posts yet"]);
+    std::fs::create_dir_all(f.repo.join("site/src/content/posts")).expect("mkdir");
+    add_photo_b(&f.repo);
+    publish::commit(&f.repo, "新增 1 張照片").expect("commit with an empty posts folder");
+    assert_eq!(files_in_head(&f.repo).len(), 2);
+}
+
+#[test]
 fn code_commits_on_local_main_block_publishing_instead_of_being_pushed() {
     let f = fixture();
     write(&f.repo, "src/app.ts", "code\n");

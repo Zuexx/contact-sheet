@@ -147,6 +147,27 @@ fn outside(repo: &Path) -> Result<Vec<String>, String> {
     Ok(paths)
 }
 
+pub fn remote(repo: &Path) -> Result<Remote, String> {
+    let head = text(repo, &["rev-parse", "HEAD"])?;
+    let main = remote_ref(repo, PUBLISH_BRANCH);
+    let content = remote_ref(repo, CONTENT_BRANCH);
+    Ok(if main.as_deref().is_some_and(|m| contains(repo, &head, m)) {
+        Remote::Merged { sha: head }
+    } else if content.as_deref().is_some_and(|c| contains(repo, &head, c)) {
+        Remote::Pushed { sha: head }
+    } else {
+        Remote::NotPushed
+    })
+}
+
+pub fn contains_commit(repo: &Path, ancestor: &str, descendant: &str) -> bool {
+    contains(repo, ancestor, descendant)
+}
+
+pub fn fetch(repo: &Path) -> Result<(), String> {
+    git(repo, &["fetch", "-q", "origin"]).map(|_| ())
+}
+
 struct LocalCommit {
     subject: String,
     content_only: bool,
@@ -193,18 +214,8 @@ fn refuse_blocked(repo: &Path) -> Result<(), String> {
 }
 
 pub fn state(repo: &Path) -> Result<PublishState, String> {
-    let head = text(repo, &["rev-parse", "HEAD"])?;
-    let main = remote_ref(repo, PUBLISH_BRANCH);
-    let content = remote_ref(repo, CONTENT_BRANCH);
     let (unpushed, blocked) = split_local(local_commits(repo)?);
-    let remote = if main.as_deref().is_some_and(|m| contains(repo, &head, m)) {
-        Remote::Merged { sha: head }
-    } else if content.as_deref().is_some_and(|c| contains(repo, &head, c)) {
-        Remote::Pushed { sha: head }
-    } else {
-        Remote::NotPushed
-    };
-    Ok(PublishState { branch: branch(repo)?, changes: pending(repo)?, outside: outside(repo)?, unpushed, blocked, remote })
+    Ok(PublishState { branch: branch(repo)?, changes: pending(repo)?, outside: outside(repo)?, unpushed, blocked, remote: remote(repo)? })
 }
 
 fn present_content_paths(repo: &Path) -> Result<Vec<&'static str>, String> {
@@ -215,6 +226,18 @@ fn present_content_paths(repo: &Path) -> Result<Vec<&'static str>, String> {
         }
     }
     Ok(present)
+}
+
+fn commit_staged_content(repo: &Path, message: &str) -> Result<Vec<u8>, String> {
+    let mut staged = Vec::new();
+    for path in CONTENT_PATHS {
+        if !git(repo, &["diff", "--cached", "--name-only", "--", path])?.is_empty() {
+            staged.push(path);
+        }
+    }
+    let mut commit = vec!["commit", "-q", "-m", message, "--only", "--"];
+    commit.extend(&staged);
+    git(repo, &commit)
 }
 
 fn refuse_mid_operation(repo: &Path) -> Result<(), String> {
@@ -238,12 +261,9 @@ pub fn commit(repo: &Path, message: &str) -> Result<String, String> {
         return Err(tr!("沒有要發布的改動", "Nothing to publish").into());
     }
     let index = text(repo, &["write-tree"])?;
-    let paths = present_content_paths(repo)?;
     let mut add = vec!["add", "-A", "--"];
-    add.extend(&paths);
-    let mut commit = vec!["commit", "-q", "-m", message, "--only", "--"];
-    commit.extend(&paths);
-    if let Err(e) = git(repo, &add).and_then(|_| git(repo, &commit)) {
+    add.extend(present_content_paths(repo)?);
+    if let Err(e) = git(repo, &add).and_then(|_| commit_staged_content(repo, message)) {
         let _ = git(repo, &["read-tree", &index]);
         return Err(e);
     }
@@ -277,7 +297,7 @@ pub fn push(repo: &Path) -> Result<(), String> {
 
 pub fn sync_main(repo: &Path) -> Result<(), String> {
     on_main(repo)?;
-    git(repo, &["fetch", "-q", "origin"])?;
+    fetch(repo)?;
     let Some(main) = remote_ref(repo, PUBLISH_BRANCH) else { return Ok(()) };
     git(repo, &["merge", "-q", "--ff-only", &main]).map(|_| ())
 }
