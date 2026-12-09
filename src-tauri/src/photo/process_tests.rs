@@ -1,0 +1,290 @@
+use std::time::{Duration, SystemTime};
+
+use base64::Engine;
+use exif::Tag;
+use image::{GenericImageView, RgbImage};
+
+use super::process::{Processed, photo_id, process, round_focal, shutter, webp_has_metadata};
+use super::test_images::{adobe_rgb_icc, ascii, gps_fields, jpeg, rational, short, solid, srational};
+
+const NO_FILE_TIME: SystemTime = SystemTime::UNIX_EPOCH;
+
+fn run(bytes: &[u8]) -> Processed {
+    process(bytes, "DSC_0012.JPG", NO_FILE_TIME).expect("process")
+}
+
+fn decode(webp: &[u8]) -> image::DynamicImage {
+    image::load_from_memory_with_format(webp, image::ImageFormat::WebP).expect("decode webp")
+}
+
+fn image_of(p: &Processed, size: u32) -> image::DynamicImage {
+    let (_, bytes) = p.images.iter().find(|(s, _)| *s == size).expect("size present");
+    decode(bytes)
+}
+
+#[test]
+fn id_from_date_time_original() {
+    let src = jpeg(
+        &solid(16, 8, [90, 90, 90]),
+        &[ascii(Tag::DateTimeOriginal, "2024:05:01 13:45:09"), ascii(Tag::DateTimeDigitized, "2023:01:01 00:00:00")],
+        None,
+    );
+    let p = run(&src);
+    assert_eq!(p.record.taken, "2024-05-01T13:45:09");
+    assert_eq!(p.record.id, "20240501-134509-dsc0012");
+}
+
+#[test]
+fn id_from_create_date_when_no_original() {
+    let src = jpeg(&solid(16, 8, [90, 90, 90]), &[ascii(Tag::DateTimeDigitized, "2023:12:31 23:59:58")], None);
+    assert_eq!(run(&src).record.id, "20231231-235958-dsc0012");
+}
+
+#[test]
+fn id_from_file_time_when_no_exif_time() {
+    let src = jpeg(&solid(16, 8, [90, 90, 90]), &[], None);
+    let file_time = SystemTime::UNIX_EPOCH + Duration::from_secs(1_700_000_000);
+    let p = process(&src, "IMG_1.jpg", file_time).expect("process");
+    let local = chrono::DateTime::<chrono::Local>::from(file_time).format("%Y-%m-%dT%H:%M:%S").to_string();
+    assert_eq!(p.record.taken, local);
+    assert_eq!(p.record.id, photo_id(&local, "IMG_1.jpg"));
+}
+
+#[test]
+fn invalid_exif_time_falls_through() {
+    let src = jpeg(
+        &solid(16, 8, [90, 90, 90]),
+        &[ascii(Tag::DateTimeOriginal, "0000:00:00 00:00:00"), ascii(Tag::DateTimeDigitized, "2022:02:02 02:02:02")],
+        None,
+    );
+    assert_eq!(run(&src).record.taken, "2022-02-02T02:02:02");
+}
+
+#[test]
+fn photo_id_matches_photos_mjs() {
+    assert_eq!(photo_id("2024-05-01T13:45:09", "DSC_0012.JPG"), "20240501-134509-dsc0012");
+    assert_eq!(photo_id("2024-05-01T13:45:09", "旅行 Photo-01.jpeg"), "20240501-134509-photo01");
+    assert_eq!(photo_id("2024-05-01T13:45:09", "a.b.tif"), "20240501-134509-ab");
+}
+
+#[test]
+fn three_sizes_for_large_photo() {
+    let p = run(&jpeg(&solid(2100, 1000, [120, 60, 30]), &[], None));
+    assert_eq!(p.record.sizes, vec![640, 1280, 2048]);
+    assert_eq!((p.record.width, p.record.height), (2100, 1000));
+    assert_eq!(image_of(&p, 640).dimensions(), (640, 305));
+    assert_eq!(image_of(&p, 1280).dimensions(), (1280, 610));
+    assert_eq!(image_of(&p, 2048).dimensions(), (2048, 975));
+}
+
+#[test]
+fn small_photo_is_not_enlarged() {
+    let p = run(&jpeg(&solid(800, 600, [120, 60, 30]), &[], None));
+    assert_eq!(p.record.sizes, vec![640]);
+    assert_eq!(image_of(&p, 640).dimensions(), (640, 480));
+
+    let tiny = run(&jpeg(&solid(500, 300, [120, 60, 30]), &[], None));
+    assert_eq!(tiny.record.sizes, vec![640]);
+    assert_eq!(image_of(&tiny, 640).dimensions(), (500, 300));
+}
+
+#[test]
+fn outputs_carry_no_metadata_even_with_gps_input() {
+    let mut fields = gps_fields();
+    fields.push(ascii(Tag::BodySerialNumber, "SN-123456"));
+    fields.push(ascii(Tag::DateTimeOriginal, "2024:05:01 13:45:09"));
+    let p = run(&jpeg(&solid(1400, 900, [10, 200, 90]), &fields, Some(adobe_rgb_icc())));
+    assert_eq!(p.images.len(), 2);
+    for (size, bytes) in &p.images {
+        assert!(!webp_has_metadata(bytes), "{size}.webp has metadata");
+        assert!(exif::Reader::new().read_from_container(&mut std::io::Cursor::new(bytes)).is_err());
+        assert!(!bytes.windows(9).any(|w| w == b"SN-123456"));
+    }
+    let placeholder = base64::engine::general_purpose::STANDARD
+        .decode(p.record.placeholder.trim_start_matches("data:image/webp;base64,"))
+        .expect("base64");
+    assert!(!webp_has_metadata(&placeholder));
+}
+
+fn riff(chunks: &[(&[u8; 4], Vec<u8>)]) -> Vec<u8> {
+    let mut body = b"WEBP".to_vec();
+    for (tag, data) in chunks {
+        body.extend_from_slice(*tag);
+        body.extend_from_slice(&u32::try_from(data.len()).expect("len").to_le_bytes());
+        body.extend_from_slice(data);
+        if data.len() % 2 == 1 {
+            body.push(0);
+        }
+    }
+    let mut out = b"RIFF".to_vec();
+    out.extend_from_slice(&u32::try_from(body.len()).expect("len").to_le_bytes());
+    out.extend(body);
+    out
+}
+
+fn vp8_payload(webp: &[u8]) -> Vec<u8> {
+    assert_eq!(&webp[12..16], b"VP8 ", "encoder output is a simple VP8 file");
+    let len = u32::from_le_bytes(webp[16..20].try_into().expect("len")) as usize;
+    webp[20..20 + len].to_vec()
+}
+
+fn vp8x(flags: u8) -> Vec<u8> {
+    vec![flags, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+}
+
+#[test]
+fn metadata_check_catches_injected_chunks() {
+    let p = run(&jpeg(&solid(700, 400, [10, 20, 30]), &[], None));
+    let vp8 = vp8_payload(&p.images[0].1);
+    assert!(!webp_has_metadata(&riff(&[(b"VP8 ", vp8.clone())])));
+    assert!(!webp_has_metadata(&riff(&[(b"VP8X", vp8x(0)), (b"VP8 ", vp8.clone())])));
+    assert!(!webp_has_metadata(&riff(&[(b"VP8X", vp8x(0x10)), (b"ALPH", vec![0; 3]), (b"VP8 ", vp8.clone())])));
+
+    assert!(webp_has_metadata(&riff(&[(b"VP8X", vp8x(0x08)), (b"VP8 ", vp8.clone()), (b"EXIF", b"II*\0".to_vec())])));
+    assert!(webp_has_metadata(&riff(&[(b"VP8X", vp8x(0)), (b"VP8 ", vp8.clone()), (b"EXIF", b"II*\0".to_vec())])));
+    assert!(webp_has_metadata(&riff(&[(b"VP8X", vp8x(0x04)), (b"VP8 ", vp8.clone()), (b"XMP ", b"<x/>".to_vec())])));
+    assert!(webp_has_metadata(&riff(&[(b"VP8X", vp8x(0x20)), (b"ICCP", vec![0; 4]), (b"VP8 ", vp8.clone())])));
+    assert!(webp_has_metadata(&riff(&[(b"VP8 ", vp8.clone()), (b"zzzz", vec![1])])));
+    assert!(webp_has_metadata(b"not a webp"));
+    let mut truncated = riff(&[(b"VP8 ", vp8)]);
+    truncated.truncate(truncated.len() - 5);
+    assert!(webp_has_metadata(&truncated));
+}
+
+fn center(img: &image::DynamicImage) -> [u8; 3] {
+    let px = img.to_rgb8().get_pixel(img.width() / 2, img.height() / 2).0;
+    [px[0], px[1], px[2]]
+}
+
+#[test]
+fn adobe_rgb_is_converted_to_srgb() {
+    let color = [200, 100, 100];
+    let tagged = run(&jpeg(&solid(700, 400, color), &[], Some(adobe_rgb_icc())));
+    let untagged = run(&jpeg(&solid(700, 400, color), &[], None));
+    let [tr, _, _] = center(&image_of(&tagged, 640));
+    let [ur, ug, _] = center(&image_of(&untagged, 640));
+    assert!(ur.abs_diff(200) <= 3 && ug.abs_diff(100) <= 3, "untagged stays put: {ur} {ug}");
+    assert!(tr >= ur + 15, "wider-gamut red becomes more saturated in sRGB: {tr} vs {ur}");
+}
+
+#[test]
+fn srgb_profile_is_left_as_is() {
+    let srgb = lcms2::Profile::new_srgb().icc().expect("srgb icc");
+    let p = run(&jpeg(&solid(700, 400, [200, 100, 100]), &[], Some(srgb)));
+    let [r, g, b] = center(&image_of(&p, 640));
+    assert!(r.abs_diff(200) <= 3 && g.abs_diff(100) <= 3 && b.abs_diff(100) <= 3, "{r} {g} {b}");
+}
+
+#[test]
+fn orientation_six_rotates_clockwise() {
+    let img = RgbImage::from_fn(40, 20, |x, _| if x < 20 { image::Rgb([255, 0, 0]) } else { image::Rgb([0, 0, 255]) });
+    let p = run(&jpeg(&img, &[short(Tag::Orientation, 6)], None));
+    assert_eq!((p.record.width, p.record.height), (20, 40));
+    let out = image_of(&p, 640).to_rgb8();
+    assert_eq!(out.dimensions(), (20, 40));
+    let top = out.get_pixel(10, 5).0;
+    let bottom = out.get_pixel(10, 35).0;
+    assert!(top[0] > 200 && top[2] < 60, "top is red: {top:?}");
+    assert!(bottom[2] > 200 && bottom[0] < 60, "bottom is blue: {bottom:?}");
+}
+
+#[test]
+fn shooting_data_is_recorded() {
+    let fields = [
+        ascii(Tag::Make, "FUJIFILM"),
+        ascii(Tag::Model, "X100V  "),
+        ascii(Tag::LensModel, "23mm F2"),
+        rational(Tag::FocalLength, 230, 10),
+        short(Tag::FocalLengthIn35mmFilm, 35),
+        rational(Tag::FNumber, 28, 10),
+        rational(Tag::ExposureTime, 1, 250),
+        short(Tag::PhotographicSensitivity, 400),
+        srational(Tag::ExposureBiasValue, -1, 3),
+    ];
+    let r = run(&jpeg(&solid(64, 48, [50, 50, 50]), &fields, None)).record;
+    assert_eq!(r.file, "DSC_0012.JPG");
+    assert_eq!((r.make.as_str(), r.model.as_str()), ("FUJIFILM", "X100V"));
+    assert_eq!(r.lens.as_deref(), Some("23mm F2"));
+    assert_eq!(r.focal, Some(23.0));
+    assert_eq!(r.focal35, Some(35));
+    assert_eq!(r.aperture, Some(2.8));
+    assert_eq!(r.shutter.as_deref(), Some("1/250"));
+    assert_eq!(r.iso, Some(400));
+    assert_eq!(r.ev, Some(-1.0 / 3.0));
+    assert_eq!((r.title.as_str(), r.caption.as_str()), ("", ""));
+}
+
+#[test]
+fn missing_shooting_data_is_null() {
+    let r = run(&jpeg(&solid(64, 48, [50, 50, 50]), &[], None)).record;
+    assert_eq!((r.make.as_str(), r.model.as_str()), ("", ""));
+    assert_eq!((r.lens, r.focal, r.focal35, r.aperture), (None, None, None, None));
+    assert_eq!((r.shutter, r.iso, r.ev), (None, None, None));
+}
+
+#[test]
+fn shutter_matches_photos_mjs() {
+    let cases = [
+        (1.0 / 8000.0, "1/8000"),
+        (1.0 / 250.0, "1/250"),
+        (0.004, "1/250"),
+        (1.0 / 60.0, "1/60"),
+        (0.25, "1/4"),
+        (0.3, "0.3s"),
+        (1.0 / 3.0, "0.3s"),
+        (0.5, "0.5s"),
+        (1.0, "1s"),
+        (1.3, "1.3s"),
+        (2.0, "2s"),
+        (30.0, "30s"),
+    ];
+    for (t, want) in cases {
+        assert_eq!(shutter(t), want, "{t}");
+    }
+}
+
+#[test]
+fn focal_rounds_to_one_decimal() {
+    assert_eq!(round_focal(23.0), 23.0);
+    assert_eq!(round_focal(4.25), 4.3);
+    assert_eq!(round_focal(18.04), 18.0);
+    assert_eq!(round_focal(55.66), 55.7);
+}
+
+#[test]
+fn placeholder_and_color_describe_the_photo() {
+    let r = run(&jpeg(&solid(300, 200, [40, 120, 200]), &[], None)).record;
+    let b64 = r.placeholder.strip_prefix("data:image/webp;base64,").expect("data uri");
+    let tiny = decode(&base64::engine::general_purpose::STANDARD.decode(b64).expect("base64"));
+    assert_eq!(tiny.dimensions(), (24, 16));
+    let rgb: Vec<u8> = r
+        .color
+        .strip_prefix("rgb(")
+        .and_then(|s| s.strip_suffix(')'))
+        .expect("rgb()")
+        .split(' ')
+        .map(|n| n.parse().expect("channel"))
+        .collect();
+    assert!(rgb[0].abs_diff(40) <= 8 && rgb[1].abs_diff(120) <= 8 && rgb[2].abs_diff(200) <= 8, "{rgb:?}");
+}
+
+#[test]
+fn rejects_non_images() {
+    assert!(process(b"hello", "notes.txt", NO_FILE_TIME).is_err());
+}
+
+#[test]
+fn record_fields_match_site_photo_type() {
+    let ts = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../site/src/lib/photos.ts")).expect("photos.ts");
+    let body = ts.split("export interface Photo {").nth(1).and_then(|s| s.split('}').next()).expect("Photo interface");
+    let site: Vec<&str> = body.lines().filter_map(|l| l.trim().split_once(':')).map(|(name, _)| name).collect();
+
+    let record = run(&jpeg(&solid(16, 8, [1, 2, 3]), &[], None)).record;
+    let json = serde_json::to_string(&record).expect("json");
+    let value: serde_json::Value = serde_json::from_str(&json).expect("parse");
+    let mut keys: Vec<(usize, &str)> =
+        value.as_object().expect("object").keys().map(|k| (json.find(&format!("\"{k}\":")).expect("key"), k.as_str())).collect();
+    keys.sort();
+    let rust: Vec<&str> = keys.into_iter().map(|(_, k)| k).collect();
+    assert_eq!(rust, site);
+}

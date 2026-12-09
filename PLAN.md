@@ -28,6 +28,7 @@ zuexx 的照片與文字。一個 repo 兩個部分：
 - 2026-12-09 app 第一版 grill-me 定案（規格、小樣，PR #1）；GitHub public repo、main 分支保護（管理員也不能略過）、auto-merge 已開。Cloudflare 還沒連
 - 2026-12-09 app 第一版實作計畫 `docs/plans/2026-12-09-app-v1.md`：10 個單位、一個單位一個 PR，從 1 `ci-content` 開始
 - 2026-12-09 單位 1 `ci-content` 實作完（分支 `feat/ci-content`）：`.github/content-paths`、`scripts/changes.ts`、CI `changes` job＋step 層 if、`content-pr.yml`、pre-commit 略過純內容。獨立審查一條發現（main 連續 push 被取消時漏測）已修：push main 一律全測，比較範圍改由 `changes.ts` 的 `diffScope` 決定
+- 2026-12-09 單位 2 `photo-process` 實作完（分支 `feat/photo-process`）：`src-tauri/src/photo/`（`record.rs`、`original.rs`、`process.rs`，測試 `process_tests.rs`、測試圖產生器 `test_images.rs`），19 個測試。等獨立審查
 
 ## 待辦
 - 照片超過 3,000 張前，把 `public/photos/` 搬到 Cloudflare R2（Pages 一次部署上限 20,000 檔、GitHub repo 建議 1–5 GB）
