@@ -1,3 +1,3 @@
 @PLAN.md
 @HANDOFF.md
-@AGENTS.md
+@site/AGENTS.md

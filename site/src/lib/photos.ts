@@ -24,7 +24,6 @@ export interface Photo {
 
 const modules = import.meta.glob<Photo>('../data/photos/*.json', { eager: true, import: 'default' });
 
-/** 所有照片，新到舊 */
 export const photos: Photo[] = Object.values(modules).sort((a, b) => b.taken.localeCompare(a.taken));
 const byId = new Map(photos.map((p) => [p.id, p]));
 
@@ -43,7 +42,6 @@ export const src = (p: Photo, w = 1280) => {
 
 export const srcset = (p: Photo) => p.sizes.map((s) => `/photos/${p.id}/${s}.webp ${s}w`).join(', ');
 
-/** 取景器風格的參數列：28mm  F2.8  1/500  ISO200  +0.3 */
 export function hud(p: Photo): string[] {
   const out: string[] = [];
   const f = p.focal35 ?? p.focal;

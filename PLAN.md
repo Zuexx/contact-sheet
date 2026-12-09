@@ -1,21 +1,28 @@
-# contact-sheet
+# Contact Sheet
 
-zuexx 的照片與文字網站。Astro 靜態網站，GitHub ＋ Cloudflare Pages（push 到 main 自動部署）。日常流程和結構見 README.md。
+zuexx 的照片與文字。一個 repo 兩個部分：
+- 根目錄：本機桌面工具（Tauri，從 tauri-template 開），在本機管理照片和文章，產出 `site/` 裡的檔案。
+- `site/`：網站（Astro 靜態網站，用 npm），push 到 main 由 Cloudflare Pages 自動部署（Root directory 設 `site`）。日常流程見 `site/README.md`。
 
 ## 開發規則
-共用的流程與規則見 Home（`../`）的 `docs/workflow.md` 和 `docs/coding-standards.md`，session 從 Home 開。這裡只寫本專案專屬的：
-- 用 npm，不是 pnpm。
-- 檢查：`npm run check`（`astro check` 型別＋`astro build`）。
-- 本機桌面工具是 `../contact-sheet-studio`（Tauri）。照片 JSON、`public/photos/<id>/`、文章 frontmatter、`photo:<id>` 語法是兩邊的介面，改格式時兩邊一起改，規格放 studio 的 `docs/specs/`。
-- 不是 Tauri 專案，不在 Home 的 `lint/sync.ts` 同步清單裡。
-- grill-me 額外分支：原圖和 GPS 不能外流；Cloudflare／GitHub 免費額度；照片多（上千張）時的建置時間。
+共用的流程與規則（最高原則、grill-me → pstack、TDD、worktree、PR、實測、不寫註解）見 Home（`../`）的 `docs/workflow.md` 和 `docs/coding-standards.md`。skills 在 Home 的 `.claude/skills/`，session 從 Home 開。這裡只寫本專案專屬的：
+- 測試：後端 `pnpm test:rust`（src-tauri/src/commands_tests.rs、bridge 測試 src-tauri/tests/bridge.rs）；前端純邏輯 `pnpm test`（vitest，`*.test.ts`）；網站 `cd site && npm run check`（`astro check`＋`astro build`）
+- 實測：Mac、Windows 都能跑 `pnpm e2e:browser`（瀏覽器＋真的 Rust 後端）；`pnpm e2e`（真的 app）只能在 Windows 跑。說明見 README「e2e」
+- 根目錄用 pnpm，`site/` 用 npm（自己的 package-lock.json，Cloudflare 照它安裝）。根目錄的 `pnpm lint` 也檢查 `site/` 的 TS（不寫註解、不用 any）
+- app 和網站的介面：`site/src/data/photos/<id>.json`、`site/public/photos/<id>/`、`site/src/content/posts/*.md` 的 frontmatter、`photo:<id>` 語法。改格式時 app 和網站在同一個 PR 一起改
+- grill-me 額外分支：原圖絕對不能被弄壞或弄丟（`site/inbox/` 不進 git）；GPS 等 metadata 一定要移除；有沒提交的改動、push 失敗、沒網路；照片很多（上千張）時的速度和網站建置時間；同一張照片重複匯入；Cloudflare／GitHub 免費額度
 
 ## 技術路線
-- Astro 7、TypeScript strict、sharp ＋ exifr 處理照片（`scripts/photos.mjs`）
+- app：Tauri 2（Rust 後端）＋ React + TypeScript ＋ Vite ＋ pnpm。介面文字一律 `tr("中文")`，英文放 `src/locales/en.ts`；後端訊息用 `tr!`／`trf!`
+- 網站：Astro 7、TypeScript strict
+- 照片處理目前在 `site/scripts/photos.mjs`（sharp ＋ exifr：640／1280／2048 px WebP、移除 metadata、記拍攝參數、模糊佔位圖）
+
+## 功能範圍（app，未定案，等 grill-me）
+候選：匯入照片（取代 `npm run photos`）、照片標題／說明編輯、寫文章與插入照片、本機預覽、發布（commit ＋ push）。
 
 ## 目前進度
-- 2026-12-09 網站骨架提交：印樣首頁、文章、單張照片、機身頁、RSS、照片處理腳本。還沒有文章和照片，沒有 GitHub 遠端，沒部署。
+- 2026-12-09 網站骨架：印樣首頁、文章、單張照片、機身頁、RSS、照片處理腳本。還沒有文章和照片
+- 2026-12-09 合併成一個 repo：網站搬進 `site/`，根目錄用 tauri-template 產生（Contact Sheet，`dev.zuexx.contactsheet`），CI 加 `site` job。沒有 GitHub 遠端，沒部署
 
 ## 待辦
-- 程式裡還有註解（`global.css`、`cameras.mjs`、`rehype-photos.mjs`、`content.config.ts`），不符合 Home「不寫註解」，之後改成名稱或移到 README。
-- GitHub 遠端建好後加 CI（`npm run check`）和 main 分支保護。
+- `site/` 裡 lint 沒查到的註解（`global.css`、`cameras.mjs`、`rehype-photos.mjs`、`astro.config.mjs`）不符合「不寫註解」，改成名稱或移到 `site/README.md`

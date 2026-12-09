@@ -1,0 +1,123 @@
+# 推到 main 或開 PR 時，在 Windows 與 Mac 跑前端、後端測試和瀏覽器 e2e（pnpm e2e:browser）；
+# 另在 Windows 用真的 app 跑 WebDriver e2e（pnpm e2e），msedgedriver 由 msedgedriver-tool 抓和 WebView2 同版本的。
+name: 測試
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main, chore/home-repo]
+
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - run: pnpm install --frozen-lockfile
+      # 型別檢查＋產生 dist（Rust 編譯時 tauri 需要 dist 資料夾存在）
+      - run: pnpm build
+      - run: pnpm lint
+        if: runner.os == 'macOS'
+      - run: pnpm lint:rust
+      - run: pnpm test
+      - run: pnpm test:rust
+      - run: pnpm exec playwright-core install chromium-headless-shell
+      - run: pnpm e2e:browser
+        env:
+          E2E_BRIDGE_TRACE: "1"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: e2e-browser-${{ matrix.os }}
+          path: e2e/out-browser
+          if-no-files-found: ignore
+      - name: release build 編不進 bridge
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          if cargo check --manifest-path src-tauri/Cargo.toml --release --features bridge --lib 2> check.log; then
+            echo "release build 竟然編得過 bridge"; exit 1
+          fi
+          grep -q "must never be in a release build" check.log
+
+  e2e-app:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+          cache-directories: src-tauri/target/e2e
+      - run: pnpm install --frozen-lockfile
+      - run: cargo install tauri-driver --locked
+      - run: cargo install --git https://github.com/chippers/msedgedriver-tool --locked
+      - name: msedgedriver 對上 WebView2 版本
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force e2e/.bin | Out-Null
+          Push-Location e2e/.bin
+          & "$env:USERPROFILE/.cargo/bin/msedgedriver-tool.exe"
+          Pop-Location
+          if (-not (Test-Path e2e/.bin/msedgedriver.exe)) { throw "msedgedriver.exe 沒下載到 e2e/.bin" }
+      - run: pnpm e2e
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: e2e-app-windows
+          path: e2e/out
+          if-no-files-found: ignore
+
+  site:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: site
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: site/package-lock.json
+      - run: npm ci
+      - run: npm run check
+
+  deny:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: EmbarkStudios/cargo-deny-action@v2
+        with:
+          manifest-path: src-tauri/Cargo.toml
+          command: check licenses bans sources

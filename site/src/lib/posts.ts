@@ -8,7 +8,6 @@ export async function getPosts(): Promise<Post[]> {
   return all.sort((a, b) => b.data.date.getTime() - a.data.date.getTime());
 }
 
-/** 內文裡 ![](photo:id) 引用的照片 id，依出現順序 */
 export const inlineIds = (post: Post) => [...(post.body ?? '').matchAll(/\]\(photo:([\w-]+)\)/g)].map((m) => m[1]);
 
 export function postPhotos(post: Post): Photo[] {
