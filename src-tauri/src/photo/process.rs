@@ -4,7 +4,6 @@ use std::io::Cursor;
 use std::time::SystemTime;
 
 use base64::Engine;
-use chrono::{DateTime, Local, NaiveDateTime};
 use exif::{Exif, In, Tag, Value};
 use fast_image_resize::{FilterType, ResizeAlg, ResizeOptions, Resizer};
 use image::metadata::Orientation;
@@ -278,9 +277,10 @@ fn taken(exif: Option<&Exif>, fallback: SystemTime) -> String {
         .into_iter()
         .find_map(|tag| {
             let text = ascii(exif?, tag)?;
-            NaiveDateTime::parse_from_str(&text, "%Y:%m:%d %H:%M:%S").ok()
+            jiff::civil::DateTime::strptime("%Y:%m:%d %H:%M:%S", &text).ok()
         })
-        .map_or_else(|| DateTime::<Local>::from(fallback).format(STAMP).to_string(), |t| t.format(STAMP).to_string())
+        .or_else(|| jiff::Zoned::try_from(fallback).ok().map(|z| z.datetime()))
+        .map_or_else(String::new, |t| t.strftime(STAMP).to_string())
 }
 
 fn ascii(exif: &Exif, tag: Tag) -> Option<String> {

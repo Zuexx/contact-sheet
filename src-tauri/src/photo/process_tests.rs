@@ -48,7 +48,7 @@ fn id_from_file_time_when_no_exif_time() {
     let src = jpeg(&solid(16, 8, [90, 90, 90]), &[], None);
     let file_time = SystemTime::UNIX_EPOCH + Duration::from_secs(1_700_000_000);
     let p = process(&src, "IMG_1.jpg", file_time).expect("process");
-    let local = chrono::DateTime::<chrono::Local>::from(file_time).format("%Y-%m-%dT%H:%M:%S").to_string();
+    let local = jiff::Zoned::try_from(file_time).expect("zoned").strftime("%Y-%m-%dT%H:%M:%S").to_string();
     assert_eq!(p.record.taken, local);
     assert_eq!(p.record.id, photo_id(&local, "IMG_1.jpg"));
 }
