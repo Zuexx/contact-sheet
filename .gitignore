@@ -30,3 +30,7 @@ e2e/out/
 e2e/out-browser/
 
 .claude/worktrees/
+
+# app 匯入照片時的暫存資料夾
+site/public/photos/.tmp-*/
+site/src/data/photos/.tmp-*.json

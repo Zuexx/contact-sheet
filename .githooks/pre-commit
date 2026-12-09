@@ -1,4 +1,28 @@
 #!/bin/sh
 set -e
+
+content_only() {
+  top=$(git rev-parse --show-toplevel 2>/dev/null) || return 1
+  paths_file="$top/.github/content-paths"
+  [ -f "$paths_file" ] || return 1
+  staged=$(git -c core.quotePath=false diff --cached --name-only --no-renames 2>/dev/null) || return 1
+  [ -n "$staged" ] || return 1
+  printf '%s\n' "$staged" | while IFS= read -r file; do
+    matched=no
+    while IFS= read -r dir; do
+      dir=${dir%/}
+      [ -n "$dir" ] || continue
+      case "$file" in
+        "$dir"/*) matched=yes; break ;;
+      esac
+    done < "$paths_file"
+    [ "$matched" = yes ] || exit 1
+  done
+}
+
+if content_only; then
+  exit 0
+fi
+
 unset $(git rev-parse --local-env-vars)
 pnpm check

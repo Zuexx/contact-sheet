@@ -1,25 +1,103 @@
-import { execFileSync } from "node:child_process";
-import { chmodSync, mkdtempSync, writeFileSync } from "node:fs";
+import { execFileSync, spawnSync } from "node:child_process";
+import { chmodSync, cpSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
-const HOOK = resolve(__dirname, "../.githooks/pre-commit");
+const ROOT = resolve(__dirname, "..");
+const HOOK = resolve(ROOT, ".githooks/pre-commit");
+
+function fakePnpmBin(script: string): string {
+  const bin = mkdtempSync(join(tmpdir(), "githooks-bin-"));
+  writeFileSync(join(bin, "pnpm"), `#!/bin/sh\n${script}\n`);
+  chmodSync(join(bin, "pnpm"), 0o755);
+  return bin;
+}
 
 function runHookWithFakePnpm(env: Record<string, string>) {
-  const bin = mkdtempSync(join(tmpdir(), "githooks-bin-"));
-  writeFileSync(join(bin, "pnpm"), '#!/bin/sh\nenv | grep "^GIT_" || true\n');
-  chmodSync(join(bin, "pnpm"), 0o755);
+  const bin = fakePnpmBin('env | grep "^GIT_" || true');
   return execFileSync("sh", [HOOK], {
-    cwd: resolve(__dirname, ".."),
+    cwd: ROOT,
     encoding: "utf8",
     env: { PATH: `${bin}:${process.env.PATH ?? ""}`, ...env },
   });
+}
+
+function envWithoutGit(): NodeJS.ProcessEnv {
+  return Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith("GIT_")));
+}
+
+function repoWithHook() {
+  const repo = mkdtempSync(join(tmpdir(), "githooks-repo-"));
+  const bin = fakePnpmBin('echo "pnpm check 跑了" >&2; exit 1');
+  const env = {
+    ...envWithoutGit(),
+    PATH: `${bin}:${process.env.PATH ?? ""}`,
+    GIT_AUTHOR_NAME: "t",
+    GIT_AUTHOR_EMAIL: "t@example.com",
+    GIT_COMMITTER_NAME: "t",
+    GIT_COMMITTER_EMAIL: "t@example.com",
+  };
+  const git = (...args: string[]) => spawnSync("git", args, { cwd: repo, env, encoding: "utf8" });
+  const write = (path: string, text: string) => {
+    mkdirSync(dirname(join(repo, path)), { recursive: true });
+    writeFileSync(join(repo, path), text);
+  };
+  git("init", "-q", "-b", "main");
+  cpSync(resolve(ROOT, ".githooks"), join(repo, ".githooks"), { recursive: true });
+  cpSync(resolve(ROOT, ".github/content-paths"), join(repo, ".github/content-paths"));
+  write("src/App.tsx", "export {};\n");
+  git("add", "-A");
+  git("commit", "-q", "--no-verify", "-m", "init");
+  git("config", "core.hooksPath", ".githooks");
+  return { git, write };
 }
 
 describe("pre-commit", () => {
   it("不把 git 給 hook 的 repo 變數傳給 pnpm check，測試裡的 git 才不會打到這個 repo", () => {
     const out = runHookWithFakePnpm({ GIT_DIR: "/somewhere/.git", GIT_INDEX_FILE: "/somewhere/.git/index", GIT_WORK_TREE: "/somewhere" });
     expect(out).not.toMatch(/^GIT_(DIR|INDEX_FILE|WORK_TREE)=/m);
+  });
+
+  it("只有照片和文章的 commit 不跑 pnpm check（app 發布時沒有 Node）", () => {
+    const { git, write } = repoWithHook();
+    write("site/src/data/photos/a.json", "{}\n");
+    write("site/public/photos/a/640.webp", "x");
+    write("site/src/content/posts/東京.md", "---\n---\n");
+    git("add", "-A");
+    const result = git("commit", "-m", "新增 1 張照片");
+    expect(result.stderr).not.toContain("pnpm check 跑了");
+    expect(result.status).toBe(0);
+  });
+
+  it("混到其他檔案就照舊跑 pnpm check", () => {
+    const { git, write } = repoWithHook();
+    write("site/src/content/posts/a.md", "---\n---\n");
+    write("src/App.tsx", "export const a = 1;\n");
+    git("add", "-A");
+    const result = git("commit", "-m", "混在一起");
+    expect(result.stderr).toContain("pnpm check 跑了");
+    expect(result.status).not.toBe(0);
+  });
+
+  it("把程式檔搬進內容資料夾也算動到程式", () => {
+    const { git, write } = repoWithHook();
+    write("site/src/content/posts/a.md", "---\n---\n");
+    git("add", "-A");
+    git("commit", "-q", "--no-verify", "-m", "文章");
+    expect(git("mv", "src/App.tsx", "site/src/content/posts/App.md").status).toBe(0);
+    const result = git("commit", "-m", "搬檔");
+    expect(result.stderr).toContain("pnpm check 跑了");
+  });
+
+  it("事先 stage 了別的檔案時，commit --only 內容資料夾照樣不跑 pnpm check", () => {
+    const { git, write } = repoWithHook();
+    write("src/App.tsx", "export const a = 1;\n");
+    write("site/src/content/posts/a.md", "---\n---\n");
+    git("add", "-A");
+    const result = git("commit", "-m", "發布", "--only", "--", "site/src/content/posts");
+    expect(result.stderr).not.toContain("pnpm check 跑了");
+    expect(result.status).toBe(0);
+    expect(git("diff", "--cached", "--name-only").stdout.trim()).toBe("src/App.tsx");
   });
 });
