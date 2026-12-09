@@ -36,8 +36,11 @@ zuexx 的照片與文字。一個 repo 兩個部分：
 - 2026-12-09 單位 7 `ui-remove` 實作完（分支 `feat/ui-remove`）：編輯欄「從網站移除…」→ 確認 → `remove_photo`；被文章用到時擋下並列出文章；移除後停在下一張。vitest `removal.test.ts` 7 個；e2e `remove`
 - 2026-12-09 單位 8 `publish-git` 實作完（分支 `feat/publish-git`，待審查）：`publish.rs` 的 `state`／`commit`（`--only` 只提交三個資料夾）／`push`（`main:content`）／`sync_main`（只快轉），指令 `publish_state`／`publish_commit`／`publish_push`／`sync_main`；`src/commitMessage.ts`。Rust publish_git 10 個、vitest commitMessage 12 個
 - 2026-12-09 單位 10 `drop-node-photos`（分支 `feat/drop-node-photos`）：刪 `site/scripts/photos.mjs`、`npm run photos`、sharp、exifr；網站 README 日常流程改成用 app。1,000 張假資料 `astro build` 11.1 秒
+- 2026-12-10 發布前把關（分支 `feat/publish-guard`）：網站 `npm run build` 先跑 `site/scripts/verify-photos.ts`，照片有 metadata、JSON 有不認得的欄位（例如 GPS）、圖和 JSON 對不上時建置失敗，Cloudflare 不部署。app 已經會移除 metadata，這是部署這一端的第二道關。實測：1,000 張 0.5 秒；用 `cwebp -metadata all` 做一張帶 GPS 的 WebP 放進去，`npm run build` 失敗；app 真的匯入的照片通過。`site/` 的測試 `npm test`（`node:test`，`npm run check` 會跑）
+- 2026-12-10 單張照片頁版面跳動修好（分支 `feat/site-speed`）：圖還沒載入時 `<figure>` 量不到寬度，載入後撐開。改用 `--ratio` 先算好寬度。實測（1,000 張、慢速 4G 手機、各 3 次取中位數）：直幅照片 CLS 0.519 → 0；載入後的版面 3 種視窗×橫直幅 6 種情況和原本完全一樣。試過首頁／機身頁／文章第一張 `fetchpriority=high` 和減少 eager，LCP 沒有變好（機身頁反而 2.17 → 2.69 秒），沒有採用
 
 ## 待辦
+- 手機首頁 LCP 約 4 秒（慢速 4G，Google 的「差」是 > 4 秒）：手機 3 倍螢幕每格都載 1280 px（約 100–140 KB），9 張搶頻寬。可以加 960 px 尺寸或手機格子改用 640 px（畫質取捨，等 user 決定）。量法見 `docs/measurements/2026-12-10-site-and-image-quality.md`
 - 照片超過 3,000 張前，把 `public/photos/` 搬到 Cloudflare R2（Pages 一次部署上限 20,000 檔、GitHub repo 建議 1–5 GB）
 - `site/` 裡 lint 沒查到的註解（`global.css`、`rehype-photos.mjs`、`astro.config.mjs`；`cameras.mjs` 已清）不符合「不寫註解」，改成名稱或移到 `site/README.md`
 - CMYK JPEG 的內嵌描述檔被忽略，顏色偏掉（image crate 用簡單公式轉 RGB）；JPEG 壓縮（YCbCr）的 TIFF 讀不了。相機不會輸出這兩種，遇到再做（審查 `.decisions/audit-photo-process.md` 第 4、6 條）
