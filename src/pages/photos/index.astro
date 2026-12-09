@@ -1,0 +1,23 @@
+---
+import Base from '../../layouts/Base.astro';
+import Cell from '../../components/Cell.astro';
+import { photos, camera, fmtDate } from '../../lib/photos';
+---
+
+<Base title="Frames">
+  <header class="page-head">
+    <h1>Frames</h1>
+    <p class="mono">{photos.length} frames · 新到舊</p>
+  </header>
+  <section class="sheet dense">
+    {photos.map((p, i) => (
+      <Cell
+        href={`/photos/${p.id}/`}
+        photo={p}
+        frame={String(photos.length - i).padStart(4, '0')}
+        meta={`${fmtDate(p.taken)} · ${camera(p).name}`}
+        eager={i < 12}
+      />
+    ))}
+  </section>
+</Base>

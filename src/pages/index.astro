@@ -1,16 +1,34 @@
 ---
+import Base from '../layouts/Base.astro';
+import Cell from '../components/Cell.astro';
+import { getPosts, coverOf, camerasOf } from '../lib/posts';
+import { fmtDate } from '../lib/photos';
+
+const posts = await getPosts();
+const n = posts.length;
 ---
 
-<html lang="en">
-	<head>
-		<meta charset="utf-8" />
-		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-		<link rel="icon" href="/favicon.ico" />
-		<meta name="viewport" content="width=device-width" />
-		<meta name="generator" content={Astro.generator} />
-		<title>Astro</title>
-	</head>
-	<body>
-		<h1>Astro</h1>
-	</body>
-</html>
+<Base>
+  <header class="page-head">
+    <p class="mono">Contact sheet · {String(n).padStart(2, '0')} rolls</p>
+  </header>
+
+  {n === 0 ? (
+    <p class="empty">
+      還沒有文章。把照片放進 <code>inbox/</code>，跑 <code>npm run photos</code>，再到 <code>src/content/posts/</code> 寫一篇。
+    </p>
+  ) : (
+    <section class="sheet">
+      {posts.map((post, i) => (
+        <Cell
+          href={`/posts/${post.id}/`}
+          photo={coverOf(post)}
+          frame={String(n - i).padStart(2, '0') + 'A'}
+          meta={`${fmtDate(post.data.date.toISOString())} · ${camerasOf(post).join(' / ')}`}
+          title={post.data.title + (post.data.draft ? '（草稿）' : '')}
+          eager={i < 6}
+        />
+      ))}
+    </section>
+  )}
+</Base>

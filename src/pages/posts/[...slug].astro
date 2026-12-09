@@ -1,0 +1,65 @@
+---
+import { render } from 'astro:content';
+import Base from '../../layouts/Base.astro';
+import Cell from '../../components/Cell.astro';
+import { getPosts, coverOf, camerasOf, inlineIds, type Post } from '../../lib/posts';
+import { getPhoto, fmtDate, src, camera } from '../../lib/photos';
+
+export async function getStaticPaths() {
+  const posts = await getPosts();
+  return posts.map((post, i) => ({
+    params: { slug: post.id },
+    props: { post, newer: posts[i - 1], older: posts[i + 1] },
+  }));
+}
+
+interface Props { post: Post; newer?: Post; older?: Post }
+const { post, newer, older } = Astro.props;
+const { Content } = await render(post);
+const cover = coverOf(post);
+const inline = new Set(inlineIds(post));
+const sheet = post.data.photos.filter((id) => !inline.has(id)).map(getPhoto);
+---
+
+<Base title={post.data.title} description={post.data.description} image={cover && src(cover, 1280)}>
+  <article>
+    <header class="prose post-head">
+      <p class="mono">{fmtDate(post.data.date.toISOString())} · {camerasOf(post).join(' / ')}</p>
+      <h1>{post.data.title}</h1>
+      {post.data.description && <p class="lede">{post.data.description}</p>}
+    </header>
+
+    <div class="prose">
+      <Content />
+    </div>
+
+    {sheet.length > 0 && (
+      <section class="sheet dense post-sheet" aria-label="印樣">
+        {sheet.map((p, i) => (
+          <Cell href={`/photos/${p.id}/`} photo={p} frame={String(i + 1).padStart(2, '0')} meta={camera(p).name} />
+        ))}
+      </section>
+    )}
+  </article>
+
+  <nav class="pager mono">
+    {older ? <a href={`/posts/${older.id}/`}>← {older.data.title}</a> : <span></span>}
+    {newer ? <a href={`/posts/${newer.id}/`}>{newer.data.title} →</a> : <span></span>}
+  </nav>
+</Base>
+
+<style>
+  .post-head { margin-bottom: 3rem; }
+  .post-head h1 { margin: 0.4rem 0 0; font-size: clamp(1.7rem, 4.5vw, 2.8rem); font-weight: 800; letter-spacing: -0.03em; line-height: 1.15; }
+  .lede { color: var(--fg-dim); margin-top: 1rem; }
+  .post-sheet { margin-top: 4rem; }
+  .pager {
+    max-width: var(--page);
+    margin: 5rem auto 0;
+    display: flex;
+    justify-content: space-between;
+    gap: 2rem;
+    text-transform: none;
+  }
+  .pager a { text-decoration: none; }
+</style>

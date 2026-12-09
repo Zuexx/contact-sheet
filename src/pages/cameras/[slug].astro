@@ -1,0 +1,30 @@
+---
+import Base from '../../layouts/Base.astro';
+import Cell from '../../components/Cell.astro';
+import { photos, camera, fmtDate, type Photo } from '../../lib/photos';
+
+export function getStaticPaths() {
+  const groups = new Map<string, Photo[]>();
+  for (const p of photos) {
+    const slug = camera(p).slug;
+    groups.set(slug, [...(groups.get(slug) ?? []), p]);
+  }
+  return [...groups].map(([slug, list]) => ({ params: { slug }, props: { list } }));
+}
+
+const { list } = Astro.props as { list: Photo[] };
+const cam = camera(list[0]);
+---
+
+<Base title={cam.name}>
+  <header class="page-head">
+    <p class="mono">{cam.brand}</p>
+    <h1>{cam.name}</h1>
+    <p class="mono">{list.length} frames</p>
+  </header>
+  <section class="sheet dense">
+    {list.map((p, i) => (
+      <Cell href={`/photos/${p.id}/`} photo={p} frame={String(list.length - i).padStart(4, '0')} meta={fmtDate(p.taken)} eager={i < 12} />
+    ))}
+  </section>
+</Base>

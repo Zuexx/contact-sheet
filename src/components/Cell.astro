@@ -1,0 +1,32 @@
+---
+import { src, type Photo } from '../lib/photos';
+
+interface Props {
+  href: string;
+  photo?: Photo;
+  frame: string;
+  meta?: string;
+  title?: string;
+  eager?: boolean;
+}
+const { href, photo, frame, meta = '', title, eager = false } = Astro.props;
+---
+
+<a class="cell" href={href}>
+  <div class="shot" style={photo ? `background:${photo.color} url(${photo.placeholder}) center/cover` : undefined}>
+    {photo && (
+      <img
+        src={src(photo, 640)}
+        srcset={photo.sizes.filter((s) => s <= 1280).map((s) => `/photos/${photo.id}/${s}.webp ${s}w`).join(', ')}
+        sizes="(min-width: 1100px) 340px, (min-width: 600px) 45vw, 100vw"
+        width={photo.width}
+        height={photo.height}
+        alt={photo.title || title || ''}
+        loading={eager ? 'eager' : 'lazy'}
+        decoding="async"
+      />
+    )}
+  </div>
+  <p class="edge"><span>▸ {frame}</span><span>{meta}</span></p>
+  {title && <h2>{title}</h2>}
+</a>

@@ -1,0 +1,59 @@
+---
+import '../styles/global.css';
+import { photos, camera } from '../lib/photos';
+
+interface Props {
+  title?: string;
+  description?: string;
+  image?: string;
+  wide?: boolean;
+}
+const { title, description = 'zuexx — 隨身相機的日常紀錄', image, wide = false } = Astro.props;
+const fullTitle = title ? `${title} — zuexx` : 'zuexx';
+const cameraCount = new Set(photos.map((p) => camera(p).slug)).size;
+const path = Astro.url.pathname;
+const nav = [
+  { href: '/', label: 'Sheet' },
+  { href: '/photos/', label: 'Frames' },
+  { href: '/cameras/', label: 'Bodies' },
+  { href: '/about/', label: 'About' },
+];
+const active = (href: string) => (href === '/' ? path === '/' : path.startsWith(href));
+---
+
+<!doctype html>
+<html lang="zh-Hant-TW">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>{fullTitle}</title>
+    <meta name="description" content={description} />
+    <meta property="og:title" content={fullTitle} />
+    <meta property="og:description" content={description} />
+    {image && <meta property="og:image" content={new URL(image, Astro.site)} />}
+    <link rel="alternate" type="application/rss+xml" title="zuexx" href="/rss.xml" />
+    <meta name="theme-color" content="#0d0d0c" />
+  </head>
+  <body>
+    <header class="top">
+      <a class="mark" href="/" aria-label="zuexx 首頁">zuexx</a>
+      <nav>
+        {nav.map((n) => <a href={n.href} aria-current={active(n.href) ? 'page' : undefined}>{n.label}</a>)}
+      </nav>
+      <p class="status mono" aria-hidden="true">
+        <span class="rec"></span>{String(photos.length).padStart(4, '0')} FR · {cameraCount} BODY
+      </p>
+    </header>
+
+    <main class:list={[{ wide }]}>
+      <slot />
+    </main>
+
+    <footer class="bottom mono">
+      <span>© {new Date().getFullYear()} zuexx</span>
+      <span>No feeds. No likes. Just frames.</span>
+      <a href="/rss.xml">RSS</a>
+    </footer>
+  </body>
+</html>

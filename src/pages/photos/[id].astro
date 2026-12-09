@@ -1,0 +1,86 @@
+---
+import Base from '../../layouts/Base.astro';
+import { photos, camera, hud, src, srcset, fmtDate, type Photo } from '../../lib/photos';
+import { getPosts, postPhotos } from '../../lib/posts';
+
+export async function getStaticPaths() {
+  return photos.map((photo, i) => ({
+    params: { id: photo.id },
+    props: { photo, newer: photos[i - 1], older: photos[i + 1], index: photos.length - i },
+  }));
+}
+
+interface Props { photo: Photo; newer?: Photo; older?: Photo; index: number }
+const { photo: p, newer, older, index } = Astro.props;
+const cam = camera(p);
+const usedIn = (await getPosts()).filter((post) => postPhotos(post).some((x) => x.id === p.id));
+---
+
+<Base title={p.title || `${cam.name} · ${fmtDate(p.taken)}`} description={p.caption || undefined} image={src(p, 1280)} wide>
+  <figure class="single">
+    <div class="finder">
+      <img
+        src={src(p, 2048)}
+        srcset={srcset(p)}
+        sizes="(min-width: 1400px) 1300px, 94vw"
+        width={p.width}
+        height={p.height}
+        alt={p.title || p.caption || ''}
+        style={`background:${p.color} url(${p.placeholder}) center/cover`}
+      />
+    </div>
+    <figcaption>
+      <p class="hud">
+        <b>{cam.brand} {cam.name}</b>
+        {hud(p).map((x) => <span>{x}</span>)}
+      </p>
+      <p class="hud">
+        <span>{p.taken.replace('T', ' ').replaceAll('-', '.')}</span>
+        <span>No.{String(index).padStart(4, '0')}</span>
+      </p>
+      {p.lens && <p class="hud"><span>{p.lens}</span></p>}
+      {p.title && <h1>{p.title}</h1>}
+      {p.caption && <p class="caption">{p.caption}</p>}
+      {usedIn.length > 0 && (
+        <p class="mono used">出現在：{usedIn.map((post, i) => <>{i > 0 && ' / '}<a href={`/posts/${post.id}/`}>{post.data.title}</a></>)}</p>
+      )}
+    </figcaption>
+  </figure>
+
+  <nav class="pager mono">
+    {older ? <a href={`/photos/${older.id}/`} data-key="ArrowLeft">← older</a> : <span></span>}
+    <a href={`/cameras/${cam.slug}/`}>{cam.name}</a>
+    {newer ? <a href={`/photos/${newer.id}/`} data-key="ArrowRight">newer →</a> : <span></span>}
+  </nav>
+</Base>
+
+<script>
+  // ← / → 切換照片
+  document.addEventListener('keydown', (e) => {
+    if (e.metaKey || e.ctrlKey || e.altKey || (e.target as HTMLElement).closest('input, textarea')) return;
+    const a = document.querySelector<HTMLAnchorElement>(`[data-key="${e.key}"]`);
+    if (a) location.href = a.href;
+  });
+</script>
+
+<style>
+  .single { margin: 0 auto; width: fit-content; max-width: 100%; }
+  .single img {
+    max-height: calc(100dvh - 15rem);
+    width: auto;
+    margin-inline: auto;
+  }
+  figcaption { margin-top: 1.2rem; max-width: 42rem; }
+  figcaption .hud { margin: 0; display: flex; }
+  figcaption h1 { margin: 1rem 0 0; font-size: 1.2rem; font-weight: 700; }
+  .caption { margin: 0.5rem 0 0; color: var(--fg-dim); }
+  .used { margin-top: 1rem; text-transform: none; }
+  .pager {
+    max-width: var(--page);
+    margin: 3rem auto 0;
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+  }
+  .pager a { text-decoration: none; }
+</style>

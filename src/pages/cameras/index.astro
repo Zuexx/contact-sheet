@@ -1,0 +1,26 @@
+---
+import Base from '../../layouts/Base.astro';
+import Cell from '../../components/Cell.astro';
+import { photos, camera } from '../../lib/photos';
+
+const bodies = new Map<string, { name: string; brand: string; count: number; cover: (typeof photos)[number] }>();
+for (const p of photos) {
+  const c = camera(p);
+  const b = bodies.get(c.slug);
+  if (b) b.count++;
+  else bodies.set(c.slug, { name: c.name, brand: c.brand, count: 1, cover: p });
+}
+const list = [...bodies.entries()].sort((a, b) => b[1].count - a[1].count);
+---
+
+<Base title="Bodies">
+  <header class="page-head">
+    <h1>Bodies</h1>
+    <p class="mono">{list.length} cameras</p>
+  </header>
+  <section class="sheet">
+    {list.map(([slug, b]) => (
+      <Cell href={`/cameras/${slug}/`} photo={b.cover} frame={b.brand.toUpperCase()} meta={`${b.count} FR`} title={b.name} />
+    ))}
+  </section>
+</Base>
