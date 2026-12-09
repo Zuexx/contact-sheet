@@ -57,12 +57,15 @@ draft: false             # true 只在 npm run dev 看得到
 | `src/lib/rehype-photos.mjs` | 把 `photo:<id>` 轉成 `<figure>` |
 | `src/pages/` | `/` 印樣首頁、`/posts/`、`/photos/` 單張、`/cameras/` 依機身、`/rss.xml` |
 
-## 部署（一次性設定）
+## 部署（一次性設定，2026-12-09 已設好）
 
-1. 在 GitHub 建一個 repo，把這個資料夾推上去
-2. Cloudflare Dashboard → Workers & Pages → Create → Pages → Connect to Git → 選這個 repo
-3. Framework preset 選 **Astro**，Build command 填 `npm run build`，Output 填 `dist`
-4. Root directory 填 `site`。專案名稱填 `zuexx`，網址就是 `https://zuexx.pages.dev`（名稱被用掉的話，記得改 `astro.config.mjs` 裡的 `site`）
+網址：https://zuexx.pages.dev（Cloudflare Pages 專案 `zuexx`，接 GitHub `Zuexx/contact-sheet`）。重設時照這樣填：
+
+1. Cloudflare Dashboard → Workers & Pages → Create → **Pages** 分頁 → Connect to Git → 選 repo（出現 Deploy command 欄位代表走到 Workers，要退回去選 Pages）
+2. Production branch `main`；Framework preset **Astro**；Build command `npm run build`（`site/` 用 npm）；Output `dist`；Root directory `site`
+3. 環境變數 `NODE_VERSION` = `24`（`package.json` 要求 Node ≥ 22.23.4，Cloudflare 預設版本不一定夠）
+4. Settings → Builds → Build watch paths 填 `site/*`（只改 app 的 commit 不重建）；Branch deployments 的 Preview 關掉（app 發布推的 `content` 分支不必多建一次）
+5. 專案名稱被用掉時，改 `astro.config.mjs` 的 `site`
 
 之後每次 `git push` 都會自動部署。
 
