@@ -28,7 +28,10 @@ zuexx 的照片與文字。一個 repo 兩個部分：
 - 2026-12-09 app 第一版 grill-me 定案（規格、小樣，PR #1）；GitHub public repo、main 分支保護（管理員也不能略過）、auto-merge 已開。Cloudflare 還沒連
 - 2026-12-09 app 第一版實作計畫 `docs/plans/2026-12-09-app-v1.md`：10 個單位、一個單位一個 PR，從 1 `ci-content` 開始
 - 2026-12-09 單位 1 `ci-content` 實作完（分支 `feat/ci-content`）：`.github/content-paths`、`scripts/changes.ts`、CI `changes` job＋step 層 if、`content-pr.yml`、pre-commit 略過純內容。獨立審查一條發現（main 連續 push 被取消時漏測）已修：push main 一律全測，比較範圍改由 `changes.ts` 的 `diffScope` 決定
+- 2026-12-09 單位 2 `photo-process` 實作完（分支 `feat/photo-process`）：`src-tauri/src/photo/`（`record.rs`、`original.rs`、`process.rs`，測試 `process_tests.rs`、測試圖產生器 `test_images.rs`），獨立審查 6 條發現：修了 4 條（透明 PNG／WebP 保留 alpha、主色不算透明像素；壞掉的 RGB ICC 改成忽略；像素上限改成跟 sharp 一樣 2.68 億、記憶體上限跟著放寬，16-bit GFX100 TIFF 讀得了；libvips 寫的 `Exif\0\0` 開頭的 WebP EXIF 讀得到），縮放不再複製整張原圖。23 個測試＋1 個 `--release` 才跑的大圖測試
 
 ## 待辦
 - 照片超過 3,000 張前，把 `public/photos/` 搬到 Cloudflare R2（Pages 一次部署上限 20,000 檔、GitHub repo 建議 1–5 GB）
 - `site/` 裡 lint 沒查到的註解（`global.css`、`cameras.mjs`、`rehype-photos.mjs`、`astro.config.mjs`）不符合「不寫註解」，改成名稱或移到 `site/README.md`
+- CMYK JPEG 的內嵌描述檔被忽略，顏色偏掉（image crate 用簡單公式轉 RGB）；JPEG 壓縮（YCbCr）的 TIFF 讀不了。相機不會輸出這兩種，遇到再做（審查 `.decisions/audit-photo-process.md` 第 4、6 條）
+- 單位 4 用 rayon 平行處理時要限制同時處理的大圖數：一張 1 億像素 16-bit TIFF 解碼峰值約 1–2 GB

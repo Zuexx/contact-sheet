@@ -1,13 +1,25 @@
 # Contact Sheet 交接
 
 ## 下一個 session（2026-12-09，模型：opus）
-- 目標：做單位 2 `photo-process`（照片處理核心，Rust），計畫 `docs/plans/2026-12-09-app-v1.md`「2. photo-process」。標「審查」：做完開獨立審查 session。
-- 現況：單位 1 `ci-content` 已合進 main（含審查發現的修正：push main 一律全測，比較範圍由 `scripts/changes.ts` 的 `diffScope` 決定，CI step 只跑 `node scripts/changes.ts`）。PR 的 Windows CI 抓到審查捨棄的 CRLF 問題（autocrlf 讓 `.github/content-paths` 變 CRLF，hook 認不得），hook 已去掉 `\r` 並補測試。
-- 下一步：開 worktree `contact-sheet/.claude/worktrees/photo-process`、分支 `feat/photo-process` → 照計畫先寫失敗的測試（`process_tests.rs`）→ 實作 → `pnpm build && pnpm lint && pnpm test && pnpm test:rust && pnpm deny` 全過 → 交給獨立審查 session。
+- 目標：獨立審查 app 第一版單位 2 `photo-process`（Rust 照片處理核心：bytes 進 → `PhotoRecord`＋640／1280／2048 WebP 出，不碰檔案系統）。你沒看過實作過程，照 Home `.claude/skills/pstack/SKILL.md`「拷問改動」做：試著弄壞、每個發現用實際執行證明，只報不改。重點：輸出有沒有可能帶 metadata（GPS、序號、ICC）、色彩轉換、轉正、id 和 JSON 跟 `site/scripts/photos.mjs` 是否一致、怪檔案（16-bit TIFF、PNG 透明、CMYK JPEG、灰階 ICC、超大圖、壞掉的 EXIF）會不會 panic。
+- 現況：worktree `contact-sheet/.claude/worktrees/photo-process`，分支 `feat/photo-process`（還沒 push、沒開 PR），比 main 多一個實作 commit 加一個 HANDOFF commit，沒有沒提交的改動。本機 `pnpm build`、`pnpm lint`、`pnpm test`（vitest 91 過）、`pnpm lint:rust`（clippy 無警告）、`pnpm test:rust`（lib 28 過，其中 photo 19 個）、`pnpm deny`（licenses、bans、sources ok）全過；commit 時 pre-commit 的 `pnpm check` 也過。
+- 範圍：`git diff main...feat/photo-process`。新檔 `src-tauri/src/photo/{mod,record,original,process,process_tests,test_images}.rs`；`src-tauri/src/lib.rs` 加 `pub mod photo`（pub 是為了不讓還沒被指令用到的函式出 dead_code 警告）；`Cargo.toml` 加 image（jpeg/png/tiff/webp）、kamadak-exif、fast_image_resize、webp、lcms2、chrono（只開 clock）、base64，dev 加 img-parts。規格 `docs/specs/2026-12-09-app-v1-design.md`「照片處理」，計畫 `docs/plans/2026-12-09-app-v1.md`「資料形狀／後端」和「單位 2」。
+- 下一步：審查，報告寫 `contact-sheet/.decisions/audit-photo-process.md`（目標、發現附重現方式、捨棄的懷疑），寫完用 `/next-session --repo contact-sheet --task fix --name "photo-process 修審查"` 交棒。修審查的 session 修完站得住的發現 → push 分支、`gh pr create`（附測試數字）→ CI 全過 → `gh pr merge --merge`（單獨一行、帶 `--repo Zuexx/contact-sheet`）→ 清 worktree → 接單位 3 `photo-store`。
 - 已定案（user 2026-12-09，不要再問）：規格全部；相機表搬 `site/src/data/cameras.json`；移除照片時文章裡出現 id 字串就擋。
-- agent 決定、user 沒逐項確認：計畫裡的做法比較（縮圖走指令回傳 bytes、git 用 CLI、待發布從 git status 算、發布進度從 git＋GitHub API 推）；單位 1 的 push main 一律全測（審查發現的兩個修法之一，選它因為 main 不在必要檢查路徑上、全測只多花 CI 時間）。
+- agent 決定、user 沒逐項確認：計畫裡的做法比較（縮圖走指令回傳 bytes、git 用 CLI、待發布從 git status 算、發布進度從 git＋GitHub API 推）；單位 1 的 push main 一律全測。單位 2 實作時的小決定：
+  - 一律轉成 RGB8 再處理（透明度丟掉、16-bit 降成 8-bit）：輸出只有 `VP8 ` chunk。`webp_has_metadata` 只放行 `VP8 `／`VP8L`／`ALPH`，以及 flags 只有 alpha 位元的 `VP8X`；解析不了、RIFF 長度不符、有其他 chunk 都算「有 metadata」。
+  - ICC：解析得了而且是 RGB 描述檔才轉（Perceptual），sRGB 也照轉（實測誤差 ≤3）；CMYK、灰階描述檔直接忽略（`image` 已經轉成 RGB）；解析不了的 ICC 也忽略。
+  - 時間：`DateTimeOriginal` → `DateTimeDigitized`（exifr 的 CreateDate；計畫原本寫 `DateTime` 是錯的，已改）→ 原圖修改時間（本機時區）；EXIF 時間格式不對（例如 `0000:00:00`）時往下一個找。
+  - 焦距、光圈、快門 0 或負數當成沒有（exifr 的 `FocalLength ?` 也是）；`focal35` 0 當沒有（exifr 會留 0，網站顯示不受影響）。
+  - 佔位圖：64 px（可放大，和 sharp 一樣）→ 24 px，WebP 品質 40；主色從 64 px 那張算。
+  - Adobe RGB 測試：計畫原本寫「純紅 R 降低」不成立（紅、藍原色兩者相同，純紅超出 sRGB 被截在 255），改成 (200,100,100) 的 R 升高、無 ICC 的對照不變，計畫已改。
+  - `Original::new(path)` 是唯一建構方式，只有 `read`、`file_name`、`modified`；單位 4 才會用到。
+  - `ProcessError` 的訊息用 `trf!`（Decode／Color／Resize）。
 - 注意：
-  - `content` 分支真的跑一次是對外動作，留到單位 9 user 第一次發布時一起驗，不要自己推 `content`。`gh pr merge --auto` 時機、純內容 5 分鐘內全綠也在那時驗。
+  - `ImageReader` 用預設記憶體上限（512 MB），超大圖會回 Decode 錯誤，沒測。
+  - debug 測試要約 7 秒（2100 px 的圖在 debug 縮放）。
+  - `content` 分支真的跑一次是對外動作，留到單位 9 user 第一次發布時一起驗，不要自己推 `content`。
   - actionlint 沒跑過（安裝被 auto mode 擋）。
   - 等 user：Cloudflare Pages 連 repo，Root directory 填 `site`（`site/README.md`「部署」）。單位 9 前要好。
   - repo 是 public：草稿文章（`draft: true`）在 repo 看得到；commit 作者 email 公開。
+  - main 工作目錄的 `contact-sheet/HANDOFF.md` 是這段交接的未提交副本（分支上有同樣內容的 commit）；之後 `git pull` main 前先 `git checkout HANDOFF.md`。
