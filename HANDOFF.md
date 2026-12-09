@@ -1,6 +1,20 @@
 # Contact Sheet 交接
 
 ## 下一個 session（2026-12-09，模型：opus）
+- 目標：實作 app 第一版單位 3 `photo-store`（寫入、相簿、設定），照 `contact-sheet/docs/plans/2026-12-09-app-v1.md`「單位 3」和規格 `contact-sheet/docs/specs/2026-12-09-app-v1-design.md`。user 2026-12-09 要求和單位 2 的審查**平行**做（額度 12/11 重置前用完）。
+- 現況：worktree `contact-sheet/.claude/worktrees/photo-store` 已開好，分支 `feat/photo-store`，從 `feat/photo-process`（單位 2，還沒合進 main）長出來，沒有新 commit。另一個 session 同時在 `contact-sheet/.claude/worktrees/photo-process` 審查單位 2，之後會有修審查的 session 改 `src-tauri/src/photo/process.rs`、`process_tests.rs`。
+- 下一步：
+  1. 先把這段交接複製進 `feat/photo-store` 分支的 `HANDOFF.md`（main 工作目錄這份之後會被審查 session 覆蓋成「修審查」的交接）。
+  2. 照計畫單位 3：第一步驗 `tauri::ipc::Response` 進 specta binding，結果寫回計畫；TDD；`pnpm build && pnpm test && pnpm test:rust && pnpm lint && pnpm lint:rust` 全過。
+  3. 單位 3 標「審查」：做完用 `/next-session --repo contact-sheet --task review --name "photo-store 審查"` 交給獨立審查 session（寫交接前先看 main 工作目錄的 `HANDOFF.md` 最上面是不是別的 session 還要用的，是的話把兩段都保留、標清楚哪段給誰）。
+- 已定案（user 2026-12-09，不要再問）：規格全部；相機表搬 `site/src/data/cameras.json`；移除照片時文章裡出現 id 字串就擋；單位 3 和單位 2 審查平行做。
+- 注意：
+  - 不要改 `src-tauri/src/photo/process.rs`、`process_tests.rs`、`test_images.rs`（修審查的 session 會改，避免衝突）。要用 `process()` 就照現在的簽名 `process(bytes, file_name, fallback_time) -> Result<Processed, ProcessError>`。
+  - 單位 2 合進 main 後，`feat/photo-store` rebase 到 main（或 merge main）再開 PR；PR 要等單位 2 先合。
+  - 不要自己推 `content` 分支（對外動作，留到單位 9）。合 PR 的指令單獨一行、帶 `--repo Zuexx/contact-sheet`。
+  - repo 是 public。
+
+## 2026-12-09 單位 2 交給審查時的紀錄
 - 目標：獨立審查 app 第一版單位 2 `photo-process`（Rust 照片處理核心：bytes 進 → `PhotoRecord`＋640／1280／2048 WebP 出，不碰檔案系統）。你沒看過實作過程，照 Home `.claude/skills/pstack/SKILL.md`「拷問改動」做：試著弄壞、每個發現用實際執行證明，只報不改。重點：輸出有沒有可能帶 metadata（GPS、序號、ICC）、色彩轉換、轉正、id 和 JSON 跟 `site/scripts/photos.mjs` 是否一致、怪檔案（16-bit TIFF、PNG 透明、CMYK JPEG、灰階 ICC、超大圖、壞掉的 EXIF）會不會 panic。
 - 現況：worktree `contact-sheet/.claude/worktrees/photo-process`，分支 `feat/photo-process`（還沒 push、沒開 PR），比 main 多一個實作 commit 加一個 HANDOFF commit，沒有沒提交的改動。本機 `pnpm build`、`pnpm lint`、`pnpm test`（vitest 91 過）、`pnpm lint:rust`（clippy 無警告）、`pnpm test:rust`（lib 28 過，其中 photo 19 個）、`pnpm deny`（licenses、bans、sources ok）全過；commit 時 pre-commit 的 `pnpm check` 也過。
 - 範圍：`git diff main...feat/photo-process`。新檔 `src-tauri/src/photo/{mod,record,original,process,process_tests,test_images}.rs`；`src-tauri/src/lib.rs` 加 `pub mod photo`（pub 是為了不讓還沒被指令用到的函式出 dead_code 警告）；`Cargo.toml` 加 image（jpeg/png/tiff/webp）、kamadak-exif、fast_image_resize、webp、lcms2、chrono（只開 clock）、base64，dev 加 img-parts。規格 `docs/specs/2026-12-09-app-v1-design.md`「照片處理」，計畫 `docs/plans/2026-12-09-app-v1.md`「資料形狀／後端」和「單位 2」。
