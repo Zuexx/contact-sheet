@@ -29,22 +29,10 @@ jobs:
         env:
           EVENT: ${{ github.event_name }}
           REF: ${{ github.ref }}
-          BEFORE: ${{ github.event.before }}
-          AFTER: ${{ github.sha }}
+          SHA: ${{ github.sha }}
           PR_BASE: ${{ github.event.pull_request.base.sha }}
           PR_HEAD: ${{ github.event.pull_request.head.sha }}
-        run: |
-          set -euo pipefail
-          if [ "$EVENT" = pull_request ]; then
-            range="$PR_BASE...$PR_HEAD"
-          elif [ "$REF" = refs/heads/content ]; then
-            range="origin/main...$AFTER"
-          elif [ -n "$BEFORE" ] && [ "$BEFORE" != 0000000000000000000000000000000000000000 ]; then
-            range="$BEFORE..$AFTER"
-          else
-            echo "code=true" >> "$GITHUB_OUTPUT"; exit 0
-          fi
-          git -c core.quotePath=false diff --name-only --no-renames "$range" | node scripts/changes.ts | tee -a "$GITHUB_OUTPUT"
+        run: node scripts/changes.ts | tee -a "$GITHUB_OUTPUT"
 
   test:
     needs: changes
