@@ -133,6 +133,7 @@ export type PublishState = {
 	changes: Change[],
 	outside: string[],
 	unpushed: string[],
+	blocked: string[],
 	remote: Remote,
 };
 

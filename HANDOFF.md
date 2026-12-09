@@ -1,6 +1,62 @@
 # Contact Sheet 交接
 
-## 下一個 session（2026-12-09，模型：opus）
+## 下一個 session（2026-12-10，模型：opus）
+- 目標：修 app 第一版單位 8 `publish-git`、單位 9 `ui-publish` 的審查發現，然後兩個都合進 main。
+- 現況：
+  - 審查報告：`contact-sheet/.decisions/audit-publish.md`（gitignored）。實驗程式 `contact-sheet/.decisions/audit-publish-tests.rs`（E1–E8，用法寫在報告「重現方式」）；狀態機和 hook 的實驗寫在各條發現裡。審查 session 沒有改程式，兩個 worktree 都沒有沒提交的改動。
+  - 四條發現：
+    1. （重要，8＋9）本機 main 有不在 `origin/main` 的程式 commit 時，`push`（`main:content`）會把它一起推出去、被自動合併；畫面把它說成「上次 push 失敗」並給「只重試 push」。push 完又多一個本機 commit 時，`remote()` 回 `NotPushed`，狀態永遠停在 `waitingCi`。
+    2. （低，8）`commit` 失敗（merge 衝突中、pre-commit hook 失敗）時剛 add 的內容檔留在 index；hook 沒輸出時錯誤是空字串。
+    3. （低，8）`content` 上有別的 clone 推的、還沒合併的 commit 時 push 永遠被拒，錯誤是 git 原文叫你 `git pull`。
+    4. （低，9）app 重開時已合併、還沒上線 → `idle`，看不到「已合併，部署中」。
+  - 分支和 worktree：單位 8 `contact-sheet/.claude/worktrees/publish-git`（`feat/publish-git`，已 push、沒開 PR）；單位 9 `contact-sheet/.claude/worktrees/ui-publish`（`feat/ui-publish` 在 `d7e235e`，疊在 8 上，已 push、沒開 PR）。兩個都還沒 merge 最新 main（#12、#13 之後），PLAN.md「目前進度」會衝突，兩邊的行都留。
+  - 上次全測（`feat/ui-publish`）：vitest 164、cargo lib 131（另 1 個 `--release`）、bridge 15、bridge bin 7、bindings 1、panic_log 1，build、lint、clippy、deny、`cd site && npm run check`、`pnpm e2e:browser` 11 個流程全過。
+- 下一步：照 pstack「新的實作 session 收到報告後」逐條判斷 → 在 `feat/publish-git` 修 1（後端部分）、2、3，在 `feat/ui-publish` 修 1（狀態機／視窗）、4（`feat/ui-publish` 先 merge `feat/publish-git`）；先寫會紅的測試 → `pnpm build && pnpm test && pnpm test:rust && pnpm lint && pnpm lint:rust && pnpm deny` 全過、`pnpm e2e:browser` → 更新 PLAN.md 進度（附審查結果）和計畫單位 8、9「不一樣的地方」→ 兩個分支 merge main → 單位 8 開 PR（`gh pr create` 附測試數字）→ CI 全過 → `gh pr merge <n> --merge --repo Zuexx/contact-sheet`（單獨一行）→ 單位 9 merge main 後開 PR → 同樣合併 → 清 worktree。不成立或不修的發現寫明理由（例如 3、4 判斷不值得就寫進計畫的「不一樣的地方」）。
+- 已定案（user 2026-12-09，不要再問）：規格全部；畫面照 `design/app-main.html`；相機表在 `site/src/data/cameras.json`；移除照片時文章裡出現 id 字串就擋。
+- agent 決定、user 沒逐項確認：「已上線」看網站 `/version.txt`（Cloudflare 沒回報到 GitHub）；HTTP 用系統 `curl`；計畫單位 8、9 底下「實作完和上面寫的不一樣的地方」。
+- 還沒問 user（不是這次範圍）：兩張不同照片算出同一個 id 時現在是擋下要改檔名；要改 id 規則就另開 PR 改 `src-tauri/src/photo/process.rs` 的 `photo_id`。
+- 注意：
+  - **不要自己推 `content` 分支**，也不要對真的 GitHub repo 跑發布：e2e 用本機 bare repo。第一次真的發布由 user 做，到時驗 CI、auto-merge、`https://zuexx.pages.dev/version.txt` 有 commit。
+  - GitHub 的 macOS runner 常常排不到（等滿 15 分鐘被取消、沒有步驟跑過），`gh run rerun <id> --failed` 重跑就好。
+  - worktree 沒有 `site/node_modules`：`ln -s ../../../../site/node_modules site/node_modules`，用完刪掉。
+  - `cargo fmt --check` 本來就不過，不算問題。repo 是 public。
+  - main 工作目錄的 `contact-sheet/HANDOFF.md` 是這份交接的未提交副本；把它帶進分支一起提交，`git pull` main 前先 `git checkout HANDOFF.md`。
+
+## 2026-12-10 單位 8、9 交給審查時的紀錄（已審查，4 條發現，見 `.decisions/audit-publish.md`）
+- 目標：獨立審查 app 第一版單位 8 `publish-git` 和單位 9 `ui-publish`（發布：只提交三個內容資料夾、push 到 `content` 分支、同步 main、發布視窗 F、狀態機、等 CI → 已合併 → 已上線）。兩個單位一起審（9 疊在 8 上，8 的一個錯是在 9 修的）。你沒看過實作過程，照 Home `.claude/skills/pstack/SKILL.md`「拷問改動」做：試著弄壞、每個發現用實際執行證明，只報不改。
+- 現況：
+  - main：單位 1–7、10 都合了（PR #3–#11）。
+  - 野心升級（user 2026-12-09 要求「完成後用四個問題升級，不用問」）另外開了兩個只動 `site/` 的 PR，跟單位 8、9 無關：#12 `feat/publish-guard`（網站建置先檢查照片沒有 metadata，Cloudflare 不部署帶 GPS 的照片）、#13 `feat/site-speed`（單張照片頁版面跳動，直幅手機 CLS 0.519 → 0；實測紀錄 `contact-sheet/docs/measurements/2026-12-10-site-and-image-quality.md`）。兩個都已合進 main。#12 改了 `site/package.json`（`build` 先跑 `scripts/verify-photos.ts`、加 `test`、`@types/node`）。
+  - 單位 8：worktree `contact-sheet/.claude/worktrees/publish-git`，分支 `feat/publish-git`（已 push，沒開 PR），實作 commit `3e4d4a3`。
+  - 單位 9：worktree `contact-sheet/.claude/worktrees/ui-publish`，分支 `feat/ui-publish`（已 push，沒開 PR），疊在 `feat/publish-git` 上，實作 commit `ed37ecb`。
+  - 兩個 worktree 都沒有沒提交的改動。兩個分支都還沒 merge 最新的 main（#12、#13 之後），開 PR 前要 merge，PLAN.md「目前進度」會衝突，兩邊的行都留。`feat/ui-publish` 上最後一次本機全測：vitest 164、cargo lib 131（另有 1 個 `--release` 才跑）、bridge 15、bridge bin 7、bindings 1、panic_log 1，build、lint、clippy、deny、`cd site && npm run check` 全過；`pnpm e2e:browser` 11 個流程全過（1,000 張開啟 568 ms）。
+- 範圍：`git diff origin/main...feat/ui-publish`（單位 7 還沒合時用 `feat/ui-remove...feat/ui-publish`，約 32 個檔、+1,575 行）。
+  - 單位 8：`src-tauri/src/publish.rs`（`PublishState`、`Remote`、`state`／`commit`／`push`／`sync_main`、`git()` 設 `GIT_TERMINAL_PROMPT=0`）、`publish_git_tests.rs`、`commands.rs` 的 `publish_state`／`publish_commit`／`publish_push`／`sync_main`、`src/commitMessage.ts`(+test)。
+  - 單位 9：`src-tauri/src/progress.rs`(+`progress_tests.rs`：GitHub check-runs 走系統 `curl`、`ApiCache` 90 秒、網站 `/version.txt`）、`publish_progress` 指令、`src/publishFlow.ts`(+test，純 reducer)、`src/hooks/usePublish.ts`、`src/components/PublishDialog.tsx`／`PublishStatus.tsx`、`src/ipc/native.ts`、`site/astro.config.mjs`（`commit-stamp` integration 寫 `version.txt`）、`site/src/data/site.json`、e2e `publish`／`push-retry`／`publish-status`。
+  - 計畫 `contact-sheet/docs/plans/2026-12-09-app-v1.md`「### 8.」「### 9.」和兩者底下的「實作完和上面寫的不一樣的地方」；規格 `contact-sheet/docs/specs/2026-12-09-app-v1-design.md`「發布」。
+- 重點：
+  - 反目標「發布到不該發布的東西」：`commit` 只能提交 `site/public/photos`、`site/src/data/photos`、`site/src/content/posts`；工作目錄有別的改動（程式、`HANDOFF.md`、已經 staged 的別的檔）時，commit 裡會不會混進去、別的 staged 會不會被弄掉。`--only` 只對有 staged diff 的路徑（空資料夾那個錯）。
+  - 不在 main、main 落後／超前 origin、detached HEAD、merge 衝突中、pre-commit hook 失敗、沒有 origin、origin 不是 GitHub 時各會怎樣。`sync_main` 只快轉：分歧時會不會弄掉本機的 commit。
+  - push 失敗（沒網路、沒權限、`content` 被別人推過、非快轉）後「只重試 push」是否推的是同一個 commit；`unpushed` 判斷對不對。
+  - 狀態機 `publishFlow.ts`：開關視窗、輪詢中又發布、push 失敗後又提交、app 重開後從 git 狀態恢復，有沒有卡住或倒退的狀態。
+  - `progress.rs`：curl 拿到非 JSON／限流（403）／重新導向時；check-runs 有 skipped／neutral／多個同名；`version.txt` 是空的或不是 sha；`merge-base --is-ancestor` 在 shallow fetch 時；快取鍵和「Unknown 不快取」。網址只接受 https（`site_url`）。
+  - 安全：repo 是 public；commit 訊息來自檔名或標題時能不能注入 git 參數（`-` 開頭）；curl 參數有沒有可能被網址注入。
+- 下一步：審查，報告寫 `contact-sheet/.decisions/audit-publish.md`（目標、發現附重現方式、捨棄的懷疑），寫完用 `/next-session --repo contact-sheet --task fix --name "publish 修審查"` 交棒。修審查的 session：在 `feat/publish-git` 修單位 8 的發現、在 `feat/ui-publish` 修單位 9 的（`feat/ui-publish` 再 merge `feat/publish-git`）→ 全部測試 → 單位 8 開 PR（`gh pr create` 附測試數字）→ CI 全過 → `gh pr merge <n> --merge --repo Zuexx/contact-sheet`（單獨一行）→ 單位 9 merge main 後開 PR → 同樣合併 → 清 worktree。
+- 已定案（user 2026-12-09，不要再問）：規格全部；畫面照 `design/app-main.html`（user 看過截圖：「先這樣，有問題之後再改」）；相機表在 `site/src/data/cameras.json`；移除照片時文章裡出現 id 字串就擋。
+- agent 決定、user 沒逐項確認：
+  - 「已上線」不看 Cloudflare 的檢查：實測 Cloudflare Pages 沒回報任何 check／status／deployment 到 GitHub，改成網站建置時寫 `/version.txt`（`CF_PAGES_COMMIT_SHA`），app 讀線上的檔案判斷。網址放 `site/src/data/site.json`。
+  - HTTP 用系統 `curl`，不用 `ureq`（`webpki-roots` 的 CDLA-Permissive-2.0 不在 `deny.toml` 允許清單，不放寬授權政策）。
+  - 計畫單位 8、9 底下「實作完和上面寫的不一樣的地方」那幾條。
+- 還沒問 user：兩張不同照片算出同一個 id（檔名全是非 ASCII、同一秒，例如 `貓.jpg`／`狗.jpg`）時，現在是偵測後擋下、要改檔名才能匯入。網站還沒有照片，現在改 id 規則成本最低；要改就另開 PR 改 `src-tauri/src/photo/process.rs` 的 `photo_id`（`site/scripts/photos.mjs` 已經刪了）。不是這次審查的範圍。
+- 注意：
+  - **不要自己推 `content` 分支**，也不要對真的 GitHub repo 跑發布：e2e 用本機 bare repo。第一次真的發布由 user 做，到時驗 CI、auto-merge、`https://zuexx.pages.dev/version.txt` 有 commit。
+  - GitHub 的 macOS runner 這兩天常常排不到：job 等滿 15 分鐘沒開始就被取消（沒有任何步驟跑過），`gh run rerun <id> --failed` 重跑就好，不是程式的問題。
+  - worktree 沒有 `site/node_modules`，跑 `cd site && npm run check` 前 `ln -s ../../../../site/node_modules site/node_modules`，用完刪掉。
+  - `pnpm e2e:browser` 說明見 README「e2e」；`publish-status` 只有瀏覽器模式（fake `publish_progress`）。
+  - `cargo fmt --check` 本來就不過，不算發現。repo 是 public。
+  - main 工作目錄的 `contact-sheet/HANDOFF.md` 是這份交接的未提交副本；修審查的 session 把它帶進分支一起提交，`git pull` main 前先 `git checkout HANDOFF.md`。
+
+## 2026-12-09 單位 5 開始實作時的紀錄（單位 5–7、10 已合：PR #8、#9、#11、#10）
 - 目標：實作 app 第一版單位 5 `ui-library`（主畫面：格狀 A、單張 C、第一次開啟選 repo），截圖給 user 看觀感，讓它合進 main。
 - 現況：main 在 `cec4eb9`（單位 4 `photo-import` 的 PR #7 已合，CI mac／windows／e2e-app 全過）。單位 1–4 都合了，沒有開著的 worktree 和 PR。main 工作目錄只有這份 `contact-sheet/HANDOFF.md` 沒提交（main 有分支保護，不能直接 push）。最後一次本機測試：vitest 91、cargo lib 108（另有 1 個 `--release` 才跑）、bridge 15、bridge bin 7、bindings 1、panic_log 1，clippy、deny 全過。
 - 下一步：讀 `contact-sheet/PLAN.md`、規格 `contact-sheet/docs/specs/2026-12-09-app-v1-design.md`、小樣 `contact-sheet/design/app-main.html`、計畫 `contact-sheet/docs/plans/2026-12-09-app-v1.md`「資料形狀／前端」和「### 5. `ui-library`」。開 worktree `contact-sheet/.claude/worktrees/ui-library`（分支 `feat/ui-library`），把這份 HANDOFF 帶過去和實作一起提交，main 工作目錄再 `git checkout HANDOFF.md` → 照計畫先寫 vitest／e2e 再實作 → `pnpm build && pnpm test && pnpm test:rust && pnpm lint && pnpm lint:rust && pnpm deny` 全過、e2e 照 README「e2e」跑（Mac 只能 `pnpm e2e:browser`）→ 截圖給 user 看觀感（計畫標「觀感，截圖給 user」，這一步要等 user）→ 更新 PLAN.md 進度 → commit → push、`gh pr create`（附測試數字）→ CI 全過 → `gh pr merge --merge`（單獨一行、帶 `--repo Zuexx/contact-sheet`）→ 清 worktree → 單位 6 `ui-import`。
