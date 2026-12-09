@@ -4,7 +4,7 @@ use base64::Engine;
 use exif::Tag;
 use image::{GenericImageView, RgbImage};
 
-use super::process::{Processed, photo_id, process, round_focal, shutter, webp_has_metadata};
+use super::process::{Processed, identify, photo_id, process, round_focal, shutter, webp_has_metadata};
 use super::test_images::{
     adobe_rgb_icc, ascii, broken_rgb_icc, exif_tiff, gps_fields, jpeg, png_claiming_size, png_rgba, rational, short, solid,
     srational, tiff_rgb16,
@@ -346,4 +346,5 @@ fn webp_exif_with_libvips_prefix_is_read() {
     let p = process(&src, "a.webp", NO_FILE_TIME).expect("process");
     assert_eq!((p.record.width, p.record.height), (20, 40));
     assert_eq!(p.record.taken, "2024-05-01T13:45:09");
+    assert_eq!(identify(std::io::Cursor::new(&src), "a.webp", NO_FILE_TIME).expect("identify"), p.record.id);
 }

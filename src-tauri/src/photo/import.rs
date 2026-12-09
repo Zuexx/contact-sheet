@@ -1,0 +1,268 @@
+use std::collections::{BTreeSet, HashSet};
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Condvar, Mutex, PoisonError};
+use std::time::SystemTime;
+
+use rayon::prelude::*;
+use serde::{Deserialize, Serialize};
+
+use super::original::Original;
+use super::process::{self, identify, process};
+use super::record::PhotoRecord;
+use super::store::{self, PhotoId, RepoPaths, Write};
+
+const MAX_PIXELS_IN_FLIGHT: u64 = 120_000_000;
+
+#[derive(Serialize, specta::Type, Debug, Clone, PartialEq, Eq)]
+#[serde(tag = "kind")]
+pub enum Candidate {
+    New { source: String, id: String },
+    Duplicate { source: String, id: String, imported: String },
+    DuplicateInBatch { source: String, id: String },
+    Unsupported { source: String, reason: String },
+}
+
+#[derive(Deserialize, specta::Type, Debug, Clone)]
+pub struct ImportJob {
+    pub source: String,
+    pub mode: Write,
+}
+
+#[derive(Serialize, Deserialize, specta::Type, tauri_specta::Event, Debug, Clone, PartialEq, Eq)]
+#[serde(tag = "kind")]
+pub enum ImportEvent {
+    Done { source: String, id: String },
+    Failed { source: String, reason: String },
+}
+
+#[derive(Serialize, specta::Type, Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Camera {
+    pub make: String,
+    pub model: String,
+}
+
+#[derive(Serialize, specta::Type, Debug, Default, PartialEq, Eq)]
+pub struct ImportSummary {
+    pub done: u32,
+    pub failed: u32,
+    pub cancelled: u32,
+    pub unknown_cameras: Vec<Camera>,
+}
+
+pub fn scan(paths: &RepoPaths, picked: Vec<PathBuf>) -> Vec<Candidate> {
+    let mut found = Vec::new();
+    let mut files = Vec::new();
+    for path in picked {
+        if path.is_dir() {
+            match photos_in(&path) {
+                Ok(inside) => files.extend(inside),
+                Err(e) => found.push(Candidate::Unsupported { source: shown(&path), reason: e.to_string() }),
+            }
+        } else {
+            files.push(path);
+        }
+    }
+
+    let mut seen_files = HashSet::new();
+    let mut seen_ids = HashSet::new();
+    for path in files {
+        if seen_files.insert(fs::canonicalize(&path).unwrap_or_else(|_| path.clone())) {
+            found.push(candidate(paths, &path, &mut seen_ids));
+        }
+    }
+    found
+}
+
+fn photos_in(dir: &Path) -> std::io::Result<Vec<PathBuf>> {
+    let mut files = Vec::new();
+    for entry in fs::read_dir(dir)? {
+        let entry = entry?;
+        let hidden = entry.file_name().to_string_lossy().starts_with('.');
+        if !hidden && entry.path().is_file() {
+            files.push(entry.path());
+        }
+    }
+    files.sort();
+    Ok(files)
+}
+
+fn candidate(paths: &RepoPaths, path: &Path, seen_ids: &mut HashSet<String>) -> Candidate {
+    let source = shown(path);
+    let id = match id_for(path) {
+        Ok(id) => id,
+        Err(reason) => return Candidate::Unsupported { source, reason },
+    };
+    if !seen_ids.insert(id.as_str().to_string()) {
+        return Candidate::DuplicateInBatch { source, id: id.as_str().to_string() };
+    }
+    match store::imported_at(paths, &id) {
+        Ok(None) => Candidate::New { source, id: id.as_str().to_string() },
+        Ok(Some(at)) => Candidate::Duplicate { source, id: id.as_str().to_string(), imported: local_date(at) },
+        Err(e) => Candidate::Unsupported { source, reason: e.to_string() },
+    }
+}
+
+fn id_for(path: &Path) -> Result<PhotoId, String> {
+    let original = Original::new(path.to_path_buf());
+    let file = original.open().map_err(|e| e.to_string())?;
+    let modified = original.modified().map_err(|e| e.to_string())?;
+    let id = identify(file, original.file_name(), modified).map_err(|e| e.to_string())?;
+    PhotoId::parse(&id).ok_or_else(|| trf!("無法從這張照片產生 id：{id}", "Can't make a photo id from this file: {id}"))
+}
+
+fn local_date(at: SystemTime) -> String {
+    jiff::Zoned::try_from(at).map(|z| z.strftime("%Y-%m-%d").to_string()).unwrap_or_default()
+}
+
+fn shown(path: &Path) -> String {
+    path.to_string_lossy().into_owned()
+}
+
+enum Outcome {
+    Done(Camera),
+    Failed,
+    Cancelled,
+}
+
+pub fn run(
+    paths: &RepoPaths,
+    jobs: Vec<ImportJob>,
+    cancel: &AtomicBool,
+    emit: impl Fn(ImportEvent) + Sync,
+) -> ImportSummary {
+    let budget = Budget::new(MAX_PIXELS_IN_FLIGHT);
+    let outcomes: Vec<Outcome> = jobs
+        .into_par_iter()
+        .map(|job| {
+            if cancel.load(Ordering::SeqCst) {
+                return Outcome::Cancelled;
+            }
+            match import_one(paths, &job, &budget) {
+                Ok(record) => {
+                    emit(ImportEvent::Done { source: job.source, id: record.id });
+                    Outcome::Done(Camera { make: record.make.trim().to_string(), model: record.model.trim().to_string() })
+                }
+                Err(reason) => {
+                    emit(ImportEvent::Failed { source: job.source, reason });
+                    Outcome::Failed
+                }
+            }
+        })
+        .collect();
+
+    let known = known_cameras(paths);
+    let mut unknown = BTreeSet::new();
+    let mut summary = ImportSummary::default();
+    for outcome in outcomes {
+        match outcome {
+            Outcome::Done(camera) => {
+                summary.done += 1;
+                if let Some(known) = &known
+                    && !camera.model.is_empty()
+                    && !known.contains(&camera.model)
+                {
+                    unknown.insert(camera);
+                }
+            }
+            Outcome::Failed => summary.failed += 1,
+            Outcome::Cancelled => summary.cancelled += 1,
+        }
+    }
+    summary.unknown_cameras = unknown.into_iter().collect();
+    summary
+}
+
+fn import_one(paths: &RepoPaths, job: &ImportJob, budget: &Budget) -> Result<PhotoRecord, String> {
+    let original = Original::new(PathBuf::from(&job.source));
+    let bytes = original.read().map_err(|e| e.to_string())?;
+    let modified = original.modified().map_err(|e| e.to_string())?;
+    let pixels = process::pixels(&bytes).map_err(|e| e.to_string())?;
+    let processed = {
+        let _permit = budget.acquire(pixels);
+        process(&bytes, original.file_name(), modified).map_err(|e| e.to_string())?
+    };
+    drop(bytes);
+    store::commit_photo(paths, processed, job.mode).map_err(|e| e.to_string())
+}
+
+fn known_cameras(paths: &RepoPaths) -> Option<HashSet<String>> {
+    let path = paths.cameras_json();
+    let read = fs::read_to_string(&path)
+        .map_err(|e| e.to_string())
+        .and_then(|text| serde_json::from_str::<serde_json::Map<String, serde_json::Value>>(&text).map_err(|e| e.to_string()));
+    match read {
+        Ok(table) => Some(table.into_iter().map(|(model, _)| model).collect()),
+        Err(e) => {
+            log::warn!("{}: {e}", path.display());
+            None
+        }
+    }
+}
+
+pub struct Budget {
+    limit: u64,
+    used: Mutex<u64>,
+    freed: Condvar,
+}
+
+impl Budget {
+    pub fn new(limit: u64) -> Self {
+        Self { limit, used: Mutex::new(0), freed: Condvar::new() }
+    }
+
+    pub fn acquire(&self, want: u64) -> Permit<'_> {
+        let want = want.min(self.limit);
+        let mut used = self.used.lock().unwrap_or_else(PoisonError::into_inner);
+        while *used + want > self.limit {
+            used = self.freed.wait(used).unwrap_or_else(PoisonError::into_inner);
+        }
+        *used += want;
+        Permit { budget: self, held: want }
+    }
+}
+
+pub struct Permit<'a> {
+    budget: &'a Budget,
+    held: u64,
+}
+
+impl Drop for Permit<'_> {
+    fn drop(&mut self) {
+        let mut used = self.budget.used.lock().unwrap_or_else(PoisonError::into_inner);
+        *used -= self.held;
+        self.budget.freed.notify_all();
+    }
+}
+
+#[derive(Default)]
+pub struct Importing(Mutex<Option<Arc<AtomicBool>>>);
+
+impl Importing {
+    pub fn start(&self) -> Result<ImportRun<'_>, String> {
+        let mut running = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        if running.is_some() {
+            return Err(tr!("已經有匯入正在進行", "An import is already running").into());
+        }
+        let cancel = Arc::new(AtomicBool::new(false));
+        *running = Some(Arc::clone(&cancel));
+        Ok(ImportRun { owner: self, cancel })
+    }
+
+    pub fn cancel(&self) -> bool {
+        let running = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        running.as_ref().map(|flag| flag.store(true, Ordering::SeqCst)).is_some()
+    }
+}
+
+pub struct ImportRun<'a> {
+    owner: &'a Importing,
+    pub cancel: Arc<AtomicBool>,
+}
+
+impl Drop for ImportRun<'_> {
+    fn drop(&mut self) {
+        *self.owner.0.lock().unwrap_or_else(PoisonError::into_inner) = None;
+    }
+}

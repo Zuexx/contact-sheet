@@ -1,8 +1,11 @@
+pub mod import;
 pub mod original;
 pub mod process;
 pub mod record;
 pub mod store;
 
+#[cfg(test)]
+mod import_tests;
 #[cfg(test)]
 mod process_tests;
 #[cfg(test)]

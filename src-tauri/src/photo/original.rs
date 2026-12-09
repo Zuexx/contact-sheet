@@ -1,4 +1,5 @@
-use std::io;
+use std::fs::File;
+use std::io::{self, BufReader};
 use std::path::PathBuf;
 use std::time::SystemTime;
 
@@ -13,6 +14,10 @@ impl Original {
 
     pub fn read(&self) -> io::Result<Vec<u8>> {
         std::fs::read(&self.path)
+    }
+
+    pub fn open(&self) -> io::Result<BufReader<File>> {
+        Ok(BufReader::new(File::open(&self.path)?))
     }
 
     pub fn file_name(&self) -> &str {

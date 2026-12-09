@@ -16,14 +16,25 @@ export const commands = {
 	updateText: (id: string, title: string, caption: string, options?: InvokeOptions) => __TAURI_INVOKE<PhotoRecord_Serialize>("update_text", { id, title, caption }, options),
 	removePhoto: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("remove_photo", { id }, options),
 	photoImage: (id: string, size: number, options?: InvokeOptions) => __TAURI_INVOKE<ArrayBuffer>("photo_image", { id, size }, options),
+	scanImport: (paths: string[], options?: InvokeOptions) => __TAURI_INVOKE<Candidate[]>("scan_import", { paths }, options),
+	runImport: (jobs: ImportJob[], options?: InvokeOptions) => __TAURI_INVOKE<ImportSummary>("run_import", { jobs }, options),
+	cancelImport: (options?: InvokeOptions) => __TAURI_INVOKE<boolean>("cancel_import", undefined, options),
 };
 
 /** Events */
 export const events = {
 	greeted: makeEvent<Greeted, Greeted>("greeted"),
+	importEvent: makeEvent<ImportEvent, ImportEvent>("import-event"),
 };
 
 /* Types */
+export type Camera = {
+	make: string,
+	model: string,
+};
+
+export type Candidate = { kind: "New"; source: string; id: string } | { kind: "Duplicate"; source: string; id: string; imported: string } | { kind: "DuplicateInBatch"; source: string; id: string } | { kind: "Unsupported"; source: string; reason: string };
+
 export type Change = {
 	path: string,
 	kind: ChangeKind,
@@ -32,6 +43,20 @@ export type Change = {
 export type ChangeKind = "Added" | "Modified" | "Deleted";
 
 export type Greeted = string;
+
+export type ImportEvent = { kind: "Done"; source: string; id: string } | { kind: "Failed"; source: string; reason: string };
+
+export type ImportJob = {
+	source: string,
+	mode: Write,
+};
+
+export type ImportSummary = {
+	done: number,
+	failed: number,
+	cancelled: number,
+	unknown_cameras: Camera[],
+};
 
 export type Library = Library_Serialize | Library_Deserialize;
 
@@ -108,6 +133,8 @@ export type Settings_Deserialize = {
 export type Settings_Serialize = {
 	repo: string | null,
 };
+
+export type Write = "New" | "Replace";
 
 /* Tauri Specta runtime */
 type EventEmit<T> = [T] extends [null] ? () => Promise<void> : (payload: T) => Promise<void>;

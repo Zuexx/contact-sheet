@@ -7,6 +7,7 @@ use tauri_specta::Event;
 
 use crate::events;
 use crate::ipc::RawBytes;
+use crate::photo::import::{self, Candidate, ImportJob, ImportSummary, Importing};
 use crate::photo::record::PhotoRecord;
 use crate::photo::store::{self, RemoveError, RepoPaths};
 use crate::publish::{self, Change};
@@ -148,4 +149,42 @@ pub async fn remove_photo(active: State<'_, ActiveRepo>, id: String) -> Result<(
 #[specta::specta]
 pub async fn photo_image(active: State<'_, ActiveRepo>, id: String, size: u32) -> Result<RawBytes, String> {
     store::image_bytes(&active.get()?, &id, size).map(RawBytes).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn scan_import(active: State<'_, ActiveRepo>, paths: Vec<String>) -> Result<Vec<Candidate>, String> {
+    let repo = active.get()?;
+    let picked = paths.into_iter().map(PathBuf::from).collect();
+    tauri::async_runtime::spawn_blocking(move || import::scan(&repo, picked)).await.map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn run_import<R: Runtime>(
+    app: AppHandle<R>,
+    active: State<'_, ActiveRepo>,
+    importing: State<'_, Importing>,
+    jobs: Vec<ImportJob>,
+) -> Result<ImportSummary, String> {
+    let repo = active.get()?;
+    let running = importing.start()?;
+    let cancel = std::sync::Arc::clone(&running.cancel);
+    let summary = tauri::async_runtime::spawn_blocking(move || {
+        import::run(&repo, jobs, &cancel, |event| {
+            if let Err(e) = event.emit(&app) {
+                log::warn!("import event: {e}");
+            }
+        })
+    })
+    .await
+    .map_err(|e| e.to_string())?;
+    drop(running);
+    Ok(summary)
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn cancel_import(importing: State<'_, Importing>) -> bool {
+    importing.cancel()
 }

@@ -51,6 +51,7 @@ pub fn setup_with<R: SpectaRuntime>(app: &tauri::AppHandle<R>, placement: LogPla
         }
     };
     app.manage(commands::ActiveRepo::new(repo));
+    app.manage(photo::import::Importing::default());
     Ok(())
 }
 

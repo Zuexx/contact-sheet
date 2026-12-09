@@ -1,13 +1,13 @@
 use std::collections::HashMap;
 use std::fmt;
-use std::io::Cursor;
+use std::io::{BufRead, Cursor, Seek, SeekFrom};
 use std::time::SystemTime;
 
 use base64::Engine;
 use exif::{Exif, In, Tag, Value};
 use fast_image_resize::{FilterType, ResizeAlg, ResizeOptions, Resizer};
 use image::metadata::Orientation;
-use image::{DynamicImage, GenericImageView, ImageDecoder, ImageReader, Limits};
+use image::{DynamicImage, GenericImageView, ImageDecoder, ImageFormat, ImageReader, Limits};
 use lcms2::{ColorSpaceSignature, Intent, PixelFormat, Profile, Transform};
 
 use super::record::PhotoRecord;
@@ -30,6 +30,7 @@ pub struct Processed {
 
 #[derive(Debug)]
 pub enum ProcessError {
+    Unsupported,
     Decode(String),
     TooLarge { width: u32, height: u32 },
     Resize(String),
@@ -38,6 +39,7 @@ pub enum ProcessError {
 impl fmt::Display for ProcessError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let text = match self {
+            Self::Unsupported => tr!("不支援的格式", "Unsupported format").to_string(),
             Self::Decode(e) => trf!("無法讀取這張照片：{e}", "Can't read this photo: {e}"),
             Self::TooLarge { width, height } => trf!(
                 "照片太大（{width}×{height}），超過 2.68 億像素",
@@ -97,6 +99,35 @@ pub fn process(bytes: &[u8], file_name: &str, fallback_time: SystemTime) -> Resu
         caption: String::new(),
     };
     Ok(Processed { record, images })
+}
+
+pub fn identify<R: BufRead + Seek>(mut source: R, file_name: &str, fallback_time: SystemTime) -> Result<String, ProcessError> {
+    let io_err = |e: std::io::Error| ProcessError::Decode(e.to_string());
+    let reader = ImageReader::new(&mut source).with_guessed_format().map_err(io_err)?;
+    if !reader.format().is_some_and(is_supported) {
+        return Err(ProcessError::Unsupported);
+    }
+    source.seek(SeekFrom::Start(0)).map_err(io_err)?;
+    let exif = match exif::Reader::new().read_from_container(&mut source) {
+        Ok(exif) => Some(exif),
+        Err(_) => {
+            source.seek(SeekFrom::Start(0)).map_err(io_err)?;
+            let reader = ImageReader::new(&mut source).with_guessed_format().map_err(io_err)?;
+            let mut decoder = reader.into_decoder().map_err(|e| ProcessError::Decode(e.to_string()))?;
+            decoder.exif_metadata().ok().flatten().and_then(|raw| exif_from_raw(&raw))
+        }
+    };
+    Ok(photo_id(&taken(exif.as_ref(), fallback_time), file_name))
+}
+
+pub fn pixels(bytes: &[u8]) -> Result<u64, ProcessError> {
+    let reader = ImageReader::new(Cursor::new(bytes)).with_guessed_format().map_err(|e| ProcessError::Decode(e.to_string()))?;
+    let (width, height) = reader.into_dimensions().map_err(|e| ProcessError::Decode(e.to_string()))?;
+    Ok(u64::from(width) * u64::from(height))
+}
+
+fn is_supported(format: ImageFormat) -> bool {
+    matches!(format, ImageFormat::Jpeg | ImageFormat::Png | ImageFormat::Tiff | ImageFormat::WebP)
 }
 
 pub fn photo_id(taken: &str, file_name: &str) -> String {
@@ -175,11 +206,12 @@ fn decode(bytes: &[u8]) -> Result<Decoded, ProcessError> {
 }
 
 fn read_exif(bytes: &[u8], from_decoder: Option<&[u8]>) -> Option<Exif> {
-    exif::Reader::new().read_from_container(&mut Cursor::new(bytes)).ok().or_else(|| {
-        let raw = from_decoder?;
-        let tiff = raw.strip_prefix(LIBVIPS_EXIF_PREFIX).unwrap_or(raw);
-        exif::Reader::new().read_raw(tiff.to_vec()).ok()
-    })
+    exif::Reader::new().read_from_container(&mut Cursor::new(bytes)).ok().or_else(|| exif_from_raw(from_decoder?))
+}
+
+fn exif_from_raw(raw: &[u8]) -> Option<Exif> {
+    let tiff = raw.strip_prefix(LIBVIPS_EXIF_PREFIX).unwrap_or(raw);
+    exif::Reader::new().read_raw(tiff.to_vec()).ok()
 }
 
 fn to_srgb(mut image: DynamicImage, icc: Option<&[u8]>) -> DynamicImage {

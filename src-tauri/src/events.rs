@@ -13,4 +13,6 @@ macro_rules! app_events {
     };
 }
 
-app_events![Greeted];
+pub use crate::photo::import::ImportEvent;
+
+app_events![Greeted, ImportEvent];

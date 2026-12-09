@@ -1,6 +1,21 @@
 # Contact Sheet 交接
 
 ## 下一個 session（2026-12-09，模型：opus）
+- 目標：實作 app 第一版單位 4 `photo-import`（匯入批次），讓它合進 main。
+- 現況：main 在 `f6bcf3c`，單位 1（PR #3）、2（PR #4）、3（PR #5）都合了，沒有開著的 worktree 和 PR。main 工作目錄只有這份 `contact-sheet/HANDOFF.md` 沒提交（main 有分支保護，不能直接 push）；開 worktree 後把這份帶過去，和實作一起提交，main 工作目錄再 `git checkout HANDOFF.md`。合併前的最後一次本機測試（單位 3 rebase 到 main 之後）：vitest 91、cargo lib 89（另有 1 個要 `--release` 才跑）、bridge 14、bridge bin 7、bindings 1、panic_log 1，clippy、deny、`cd site && npm run check` 全過；PR #5 的 CI（mac、windows、e2e-app）全過。
+- 下一步：讀 `contact-sheet/PLAN.md`、規格 `contact-sheet/docs/specs/2026-12-09-app-v1-design.md`「匯入」、計畫 `contact-sheet/docs/plans/2026-12-09-app-v1.md`「資料形狀／後端」和「### 4. `photo-import`」。開 worktree `contact-sheet/.claude/worktrees/photo-import`（分支 `feat/photo-import`）→ 照計畫寫測試再實作 `src-tauri/src/photo/import.rs`、指令 `scan_import`／`run_import`／`cancel_import`、事件 `ImportEvent` → `pnpm build && pnpm test && pnpm test:rust && pnpm lint && pnpm lint:rust && pnpm deny` 全過 → 更新 PLAN.md 進度 → commit → 用 `/next-session --repo contact-sheet --task review --name "photo-import 審查"` 交給獨立審查（計畫標明單位 4 要審查）。
+- 已定案（user 2026-12-09，不要再問）：規格全部；相機表在 `site/src/data/cameras.json`；移除照片時文章裡出現 id 字串就擋。
+- agent 決定、user 沒逐項確認：單位 3 的「實作完和上面寫的不一樣的地方」（計畫裡）；單位 3 修審查時，store 的寫入用一把全域鎖（`store.rs` 的 `one_writer()`，在 `commit_photo`／`update_text`／`remove_photo`／`clean_leftovers` 裡面拿），同一時間只跑一個。
+- 注意：
+  - 寫入一律走 `store::commit_photo(paths, processed, Write::New | Write::Replace)`，它自己會拿鎖；不要在呼叫前自己拿鎖（std Mutex 不能重入，會卡死）。rayon 平行處理 `process()` 沒問題，寫入會自動排隊。
+  - 單位 4 用 rayon 時要限制同時處理的大圖數：一張 1 億像素 16-bit TIFF 解碼峰值約 1–2 GB（PLAN 待辦）。
+  - `process()` 在單位 2 修審查後的行為：透明圖保留 alpha、壞掉的 ICC 會被忽略、像素上限 2.68 億；時間改用 jiff（chrono 有 RUSTSEC 公告）。`Original::new(path)` 是讀原圖的唯一入口。
+  - 不要自己推 `content` 分支（對外動作，留到單位 9）。
+  - `cargo fmt --check` 本來就不過（repo 沒套 rustfmt）。
+  - worktree 沒有 `site/node_modules`，要跑 `npm run check` 時 `ln -s ../../../../site/node_modules site/node_modules`，用完刪掉。
+  - repo 是 public。
+
+## 2026-12-09 單位 3 交給審查時的紀錄（已審查、7 條全修，PR #5 已合）
 - 目標：獨立審查 app 第一版單位 3 `photo-store`（寫入、相簿、設定：照片寫進 repo 的原子性、當掉後收拾、改標題、移除擋下、待發布清單、選 repo、縮圖回原始 bytes）。你沒看過實作過程，照 Home `.claude/skills/pstack/SKILL.md`「拷問改動」做：試著弄壞、每個發現用實際執行證明，只報不改。
 - 重點：
   - 反目標「匯入到一半當掉，留下只做一半的照片」：`commit_photo_with` 每一步之間當掉（不只測試注入的點，也想想 rename 本身失敗、Windows 上 rename 資料夾、磁碟滿）後，`clean_leftovers` 能不能永遠回到「全舊」或「全新」；`recover` 的判斷（`.tmp-<id>.json` 在＝還沒提交）有沒有猜錯的情況。

@@ -4,6 +4,9 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard};
+use std::time::SystemTime;
+
+use serde::Deserialize;
 
 use super::process::{Processed, webp_has_metadata};
 use super::record::PhotoRecord;
@@ -94,7 +97,7 @@ impl PhotoId {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, specta::Type)]
 pub enum Write {
     New,
     Replace,
@@ -395,6 +398,17 @@ pub fn album(paths: &RepoPaths) -> io::Result<Album> {
         }
     }
     Ok(Album { photos, unreadable, total_bytes })
+}
+
+pub fn imported_at(paths: &RepoPaths, id: &PhotoId) -> io::Result<Option<SystemTime>> {
+    for path in [paths.json(id), paths.image_dir(id)] {
+        match fs::metadata(&path) {
+            Ok(meta) => return meta.modified().map(Some),
+            Err(e) if e.kind() == io::ErrorKind::NotFound => {}
+            Err(e) => return Err(e),
+        }
+    }
+    Ok(None)
 }
 
 pub fn image_bytes(paths: &RepoPaths, id: &str, size: u32) -> Result<Vec<u8>, StoreError> {
