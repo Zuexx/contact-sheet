@@ -43,7 +43,7 @@
 - JSON：`site/src/data/photos/<id>.json`，欄位和現在的格式相同：id、file、taken、width、height、sizes、placeholder（24 px WebP 的 data URI）、color（主色）、make、model、lens、focal、focal35、aperture、shutter、iso、ev、title、caption。
 - 寫入順序：先寫到 `site/public/photos/.tmp-<id>/`，檢查輸出檔沒有 metadata，再改名成 `<id>/`，最後寫 JSON。檢查沒過就刪掉這張的輸出並回報錯誤。app 開啟時清掉殘留的 `.tmp-*`。
 - 平行處理：多張照片用 rayon 同時處理，可以取消，已經完成的照片保留。
-- 不認得的機型（`cameras.mjs` 裡沒有的）：處理完列出來，提示補在 `site/src/lib/cameras.mjs`。
+- 不認得的機型（相機表裡沒有的）：處理完列出來，提示補在 `site/src/data/cameras.json`。相機表從 `site/src/lib/cameras.mjs` 搬到這份 JSON，`cameras.mjs` 改成讀它，Rust 和網站讀同一份（user 2026-12-09 確認）。
 
 ### 匯入流程
 - 選檔案或資料夾，資料夾不往下層找。列出每一張照片：「新照片」，或「已經匯入過」，後者可以選略過（預設）或取代。
@@ -62,7 +62,7 @@
 
 ### 從網站移除
 - 刪掉 `site/public/photos/<id>/` 和 JSON，原圖不碰。
-- 如果有文章的內文（`photo:<id>`）或 frontmatter（`cover`、`photos`）用到這張照片，列出這些文章並擋下移除。
+- 如果有文章用到這張照片（文章檔案裡任何地方出現這個 id，涵蓋內文的 `photo:<id>` 和 frontmatter 的 `cover`、`photos`），列出這些文章並擋下移除（user 2026-12-09 確認：用字串比對，不解析 YAML）。
 
 ### 發布
 - 只 stage 這三個地方：`site/src/data/photos/`、`site/public/photos/`、`site/src/content/posts/`。

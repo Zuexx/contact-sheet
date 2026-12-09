@@ -24,7 +24,9 @@ zuexx 的照片與文字。一個 repo 兩個部分：
 
 ## 目前進度
 - 2026-12-09 網站骨架：印樣首頁、文章、單張照片、機身頁、RSS、照片處理腳本。還沒有文章和照片
-- 2026-12-09 合併成一個 repo：網站搬進 `site/`，根目錄用 tauri-template 產生（Contact Sheet，`dev.zuexx.contactsheet`），CI 加 `site` job。沒有 GitHub 遠端，沒部署
+- 2026-12-09 合併成一個 repo：網站搬進 `site/`，根目錄用 tauri-template 產生（Contact Sheet，`dev.zuexx.contactsheet`），CI 加 `site` job
+- 2026-12-09 app 第一版 grill-me 定案（規格、小樣，PR #1）；GitHub public repo、main 分支保護（管理員也不能略過）、auto-merge 已開。Cloudflare 還沒連
+- 2026-12-09 app 第一版實作計畫 `docs/plans/2026-12-09-app-v1.md`：10 個單位、一個單位一個 PR，從 1 `ci-content` 開始
 
 ## 待辦
 - 照片超過 3,000 張前，把 `public/photos/` 搬到 Cloudflare R2（Pages 一次部署上限 20,000 檔、GitHub repo 建議 1–5 GB）
