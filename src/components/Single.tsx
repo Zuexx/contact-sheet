@@ -12,9 +12,10 @@ interface Props {
   unpublished: ReadonlySet<string>;
   onSelect(id: string): void;
   onSaved(record: Photo): void;
+  onRemoved(id: string): void;
 }
 
-export function Single({ photos, photo, unpublished, onSelect, onSaved }: Props) {
+export function Single({ photos, photo, unpublished, onSelect, onSaved, onRemoved }: Props) {
   const width = useWindowWidth();
   const at = photos.findIndex((p) => p.id === photo.id);
   const strip = photos.slice(Math.max(0, at - STRIP_REACH), at + STRIP_REACH + 1);
@@ -27,7 +28,7 @@ export function Single({ photos, photo, unpublished, onSelect, onSaved }: Props)
           </div>
         </div>
         <div className="single-side">
-          <EditPanel key={photo.id} photo={photo} preview={false} onSaved={onSaved} />
+          <EditPanel key={photo.id} photo={photo} preview={false} onSaved={onSaved} onRemoved={onRemoved} />
           <p className="hint">{tr("← → 換張 · Esc 回格狀")}</p>
         </div>
       </div>

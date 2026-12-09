@@ -9,6 +9,7 @@ import { useImport } from "./hooks/useImport";
 import { useLibrary } from "./hooks/useLibrary";
 import { useLibraryKeys } from "./hooks/useLibraryKeys";
 import { tr } from "./i18n";
+import { nextAfterRemoval } from "./removal";
 import { backToGrid, enterSingle, neighbor, newestFirst, select, type Mode, type View } from "./library";
 
 export default function App() {
@@ -36,6 +37,11 @@ export default function App() {
   const pickMode = (mode: Mode) => setView((v) => (mode === "grid" ? backToGrid(v) : enterSingle({ ...v, current: current?.id ?? null })));
   const choose = (id: string) => setView((v) => select(v, id));
   const open = (id: string) => setView((v) => enterSingle(select(v, id)));
+  const removed = (id: string) => {
+    const next = nextAfterRemoval(order, id);
+    setView((v) => ({ mode: next === null ? "grid" : v.mode, current: next }));
+    void library.reload();
+  };
 
   return (
     <div className="app">
@@ -51,13 +57,13 @@ export default function App() {
         onImport={(folders) => void importer.pick(folders)}
       />
       {shown.mode === "single" && current !== null ? (
-        <Single photos={photos} photo={current} unpublished={state.unpublished} onSelect={choose} onSaved={library.saved} />
+        <Single photos={photos} photo={current} unpublished={state.unpublished} onSelect={choose} onSaved={library.saved} onRemoved={removed} />
       ) : (
         <div className="library">
           <Grid photos={photos} unpublished={state.unpublished} current={shown.current} onSelect={choose} onOpen={open} />
           {current === null
             ? <aside className="edit empty">{tr("匯入照片後在這裡寫標題和說明")}</aside>
-            : <EditPanel key={current.id} photo={current} preview onSaved={library.saved} />}
+            : <EditPanel key={current.id} photo={current} preview onSaved={library.saved} onRemoved={removed} />}
         </div>
       )}
       <ImportDialog api={importer} />

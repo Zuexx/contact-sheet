@@ -2,6 +2,8 @@ import { useCallback, useState } from "react";
 import { tr } from "../i18n";
 import { commands } from "../ipc/bindings";
 import { exposure, photoSyntax, takenLabel, type Photo } from "../library";
+import { removalError } from "../removal";
+import type { RemoveFailure } from "../ipc/bindings";
 import { useAutosave, type Text } from "../hooks/useAutosave";
 import { useClipboard } from "../hooks/useClipboard";
 import { useFlash } from "../hooks/useFlash";
@@ -11,9 +13,10 @@ interface Props {
   photo: Photo;
   preview: boolean;
   onSaved(record: Photo): void;
+  onRemoved(id: string): void;
 }
 
-export function EditPanel({ photo, preview, onSaved }: Props) {
+export function EditPanel({ photo, preview, onSaved, onRemoved }: Props) {
   const [text, setText] = useState<Text>({ title: photo.title, caption: photo.caption });
   const save = useCallback(async ({ title, caption }: Text) => {
     onSaved(await commands.updateText(photo.id, title, caption));
@@ -22,6 +25,17 @@ export function EditPanel({ photo, preview, onSaved }: Props) {
   const copy = useClipboard();
   const [copied, flashCopied] = useFlash(1500);
   const [copyError, setCopyError] = useState<string | null>(null);
+
+  const [confirming, setConfirming] = useState(false);
+  const [removing, setRemoving] = useState(false);
+  const [removeError, setRemoveError] = useState<RemoveFailure | null>(null);
+  const remove = () => {
+    setRemoving(true);
+    commands.removePhoto(photo.id).then(
+      () => onRemoved(photo.id),
+      (e: unknown) => { setRemoveError(removalError(e)); setRemoving(false); setConfirming(false); },
+    );
+  };
 
   const change = (next: Text) => {
     setText(next);
@@ -51,6 +65,26 @@ export function EditPanel({ photo, preview, onSaved }: Props) {
         {copied ? tr("已複製") : tr("複製 {syntax}", { syntax })}
       </button>
       {copyError !== null && <p className="error">{tr("複製失敗：{error}", { error: copyError })}</p>}
+      <div className="remove">
+        {confirming ? (
+          <div className="remove-confirm">
+            <p>{tr("從網站移除這張照片？網站上的圖片和 JSON 會刪掉，原圖不會動。發布後才會從網站上消失。")}</p>
+            <div className="actions">
+              <button disabled={removing} onClick={() => setConfirming(false)}>{tr("取消")}</button>
+              <button className="danger" disabled={removing} onClick={remove}>{tr("移除")}</button>
+            </div>
+          </div>
+        ) : (
+          <button className="remove-btn" onClick={() => { setRemoveError(null); setConfirming(true); }}>{tr("從網站移除…")}</button>
+        )}
+        {removeError?.kind === "Blocked" && (
+          <div className="remove-blocked">
+            <p className="error">{tr("這張照片被下面的文章用到，先從文章裡拿掉才能移除：")}</p>
+            <ul>{removeError.posts.map((p) => <li key={p}>{p}</li>)}</ul>
+          </div>
+        )}
+        {removeError?.kind === "Failed" && <p className="error">{tr("移除失敗：{error}", { error: removeError.message })}</p>}
+      </div>
     </aside>
   );
 }
