@@ -48,14 +48,14 @@ pub fn pending(repo: &Path) -> Result<Vec<Change>, String> {
     let mut changes: Vec<Change> = out
         .split(|b| *b == 0)
         .filter(|entry| entry.len() > 3)
-        .map(|entry| {
-            let (x, y) = (entry[0], entry[1]);
-            let kind = match (x, y) {
-                (b'?', _) | (b'A', _) => ChangeKind::Added,
+        .filter_map(|entry| {
+            let kind = match (entry[0], entry[1]) {
+                (b'A', b'D') => return None,
+                (b'?' | b'A', _) => ChangeKind::Added,
                 (b'D', _) | (_, b'D') => ChangeKind::Deleted,
                 _ => ChangeKind::Modified,
             };
-            Change { path: String::from_utf8_lossy(&entry[3..]).into_owned(), kind }
+            Some(Change { path: String::from_utf8_lossy(&entry[3..]).into_owned(), kind })
         })
         .collect();
     changes.sort_by(|a, b| a.path.cmp(&b.path));

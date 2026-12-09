@@ -125,3 +125,12 @@ fn unpublished_ids_come_from_json_and_image_changes() {
     ];
     assert_eq!(unpublished_ids(&changes), vec![A.to_string(), B.to_string()]);
 }
+
+#[test]
+fn staged_then_deleted_file_is_not_pending() {
+    let dir = repo_with_photo_a();
+    write(dir.path(), &format!("site/src/data/photos/{B}.json"), "{}\n");
+    git(dir.path(), &["add", "site/src/data/photos"]);
+    std::fs::remove_file(dir.path().join(format!("site/src/data/photos/{B}.json"))).expect("rm");
+    assert_eq!(pending(dir.path()).expect("pending"), vec![]);
+}

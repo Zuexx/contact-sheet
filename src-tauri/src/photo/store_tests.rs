@@ -465,3 +465,126 @@ fn image_bytes_reads_one_size() {
     assert!(matches!(image_bytes(&r.paths, ID, 1280), Err(StoreError::NotFound(_))));
     assert!(matches!(image_bytes(&r.paths, "../x", 640), Err(StoreError::BadId(_))));
 }
+
+#[test]
+fn concurrent_title_edits_of_one_photo_all_succeed() {
+    let r = repo();
+    existing(&r);
+    let errors: usize = std::thread::scope(|s| {
+        let workers: Vec<_> = ["甲", "乙"]
+            .into_iter()
+            .map(|title| {
+                let paths = &r.paths;
+                s.spawn(move || {
+                    (0..200).filter(|_| update_text(paths, ID, title, "").is_err()).count()
+                })
+            })
+            .collect();
+        workers.into_iter().map(|w| w.join().expect("join")).sum()
+    });
+    assert_eq!(errors, 0);
+    assert!(["甲", "乙"].contains(&read_json(&r, ID).title.as_str()));
+    assert_eq!(entries(&r.paths.data_dir()), vec![format!("{ID}.json")]);
+}
+
+#[test]
+fn title_edit_during_a_replace_waits_and_is_kept() {
+    let r = repo();
+    existing(&r);
+    let paths = r.paths.clone();
+    let mut editor = None;
+    commit_photo_with(&r.paths, processed(ID, [0, 200, 0]), Write::Replace, &mut |s| {
+        if s == Step::Verified {
+            let paths = paths.clone();
+            editor = Some(std::thread::spawn(move || update_text(&paths, ID, "剛打的標題", "")));
+            std::thread::sleep(std::time::Duration::from_millis(100));
+        }
+        Ok(())
+    })
+    .expect("replace");
+    editor.expect("editor started").join().expect("join").expect("update");
+    assert_eq!(read_json(&r, ID).title, "剛打的標題");
+    assert_eq!(std::fs::read(image_dir(&r, ID).join("640.webp")).expect("image"), webp([0, 200, 0]));
+}
+
+#[test]
+fn failed_replace_of_a_photo_missing_its_images_leaves_no_new_images() {
+    let r = repo();
+    existing(&r);
+    std::fs::remove_dir_all(image_dir(&r, ID)).expect("rm images");
+    let before = snapshot(&r);
+    commit_photo_with(&r.paths, processed(ID, [0, 0, 200]), Write::Replace, &mut fail_at(Step::Swapped)).expect_err("fails");
+    assert_eq!(snapshot(&r), before);
+}
+
+#[test]
+fn crashed_replace_of_a_photo_missing_its_images_is_cleaned_to_the_old_state() {
+    let r = repo();
+    existing(&r);
+    std::fs::remove_dir_all(image_dir(&r, ID)).expect("rm images");
+    let before = snapshot(&r);
+    crash_at(&r, Write::Replace, Step::Swapped);
+    assert_eq!(clean_leftovers(&r.paths).expect("clean"), 1);
+    assert_eq!(snapshot(&r), before);
+}
+
+#[test]
+fn whole_numbers_are_written_like_javascript() {
+    let r = repo();
+    let mut p = processed(ID, [200, 0, 0]);
+    p.record.focal = Some(28.0);
+    p.record.aperture = Some(4.0);
+    p.record.ev = Some(0.0);
+    commit_photo(&r.paths, p, Write::New).expect("commit");
+    let text = std::fs::read_to_string(json_path(&r, ID)).expect("json");
+    for line in ["\"focal\": 28,", "\"aperture\": 4,", "\"ev\": 0,"] {
+        assert!(text.contains(line), "{line} in {text}");
+    }
+    assert_eq!(read_json(&r, ID).focal, Some(28.0));
+}
+
+#[test]
+fn title_edit_of_a_photos_mjs_json_changes_only_the_title_line() {
+    let r = repo();
+    existing(&r);
+    let js = std::fs::read_to_string(json_path(&r, ID))
+        .expect("json")
+        .replace("\"focal\": 18.3", "\"focal\": 28")
+        .replace("\"aperture\": 2.8", "\"aperture\": 4")
+        .replace("\"ev\": -0.3", "\"ev\": 0");
+    std::fs::write(json_path(&r, ID), &js).expect("write js json");
+    update_text(&r.paths, ID, "新標題", "舊說明").expect("update");
+    let after = std::fs::read_to_string(json_path(&r, ID)).expect("json");
+    let differing: Vec<(&str, &str)> = js.lines().zip(after.lines()).filter(|(a, b)| a != b).collect();
+    assert_eq!(differing, vec![("  \"title\": \"舊標題\",", "  \"title\": \"新標題\",")]);
+}
+
+#[test]
+fn clean_leftovers_keeps_tmp_named_files_it_did_not_make() {
+    let r = repo();
+    std::fs::write(r.paths.data_dir().join(".tmp-notes.json"), "{}").expect("notes");
+    std::fs::create_dir(r.paths.images_dir().join(".tmp-mine")).expect("mine");
+    assert_eq!(clean_leftovers(&r.paths).expect("clean"), 0);
+    assert_eq!(entries(&r.paths.data_dir()), vec![".tmp-notes.json".to_string()]);
+    assert_eq!(entries(&r.paths.images_dir()), vec![".tmp-mine".to_string()]);
+}
+
+#[test]
+fn missing_images_folder_is_an_empty_album() {
+    let r = repo();
+    existing(&r);
+    std::fs::remove_dir_all(r.paths.images_dir()).expect("rm images");
+    let a = album(&r.paths).expect("album");
+    assert_eq!(a.photos.len(), 1);
+    assert_eq!(a.total_bytes, 0);
+    assert_eq!(clean_leftovers(&r.paths).expect("clean"), 0);
+}
+
+#[test]
+fn missing_posts_folder_blocks_nothing() {
+    let r = repo();
+    existing(&r);
+    std::fs::remove_dir_all(r.paths.posts_dir()).expect("rm posts");
+    remove_photo(&r.paths, ID).expect("remove");
+    assert!(!json_path(&r, ID).exists());
+}

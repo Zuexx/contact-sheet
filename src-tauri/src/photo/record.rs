@@ -1,4 +1,4 @@
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Serialize, Serializer};
 
 #[derive(Serialize, Deserialize, specta::Type, Clone, Debug, PartialEq)]
 pub struct PhotoRecord {
@@ -13,12 +13,27 @@ pub struct PhotoRecord {
     pub make: String,
     pub model: String,
     pub lens: Option<String>,
+    #[serde(serialize_with = "like_javascript")]
+    #[specta(type = Option<f64>)]
     pub focal: Option<f64>,
     pub focal35: Option<u32>,
+    #[serde(serialize_with = "like_javascript")]
+    #[specta(type = Option<f64>)]
     pub aperture: Option<f64>,
     pub shutter: Option<String>,
     pub iso: Option<u32>,
+    #[serde(serialize_with = "like_javascript")]
+    #[specta(type = Option<f64>)]
     pub ev: Option<f64>,
     pub title: String,
     pub caption: String,
+}
+
+const JS_SAFE_INTEGER: f64 = 9_007_199_254_740_991.0;
+
+fn like_javascript<S: Serializer>(n: &Option<f64>, s: S) -> Result<S::Ok, S::Error> {
+    match *n {
+        Some(n) if n.fract() == 0.0 && n.abs() <= JS_SAFE_INTEGER => s.serialize_some(&(n as i64)),
+        n => n.serialize(s),
+    }
 }

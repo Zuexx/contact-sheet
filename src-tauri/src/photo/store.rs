@@ -3,6 +3,7 @@ use std::fmt;
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
+use std::sync::{Mutex, MutexGuard};
 
 use super::process::{Processed, webp_has_metadata};
 use super::record::PhotoRecord;
@@ -10,6 +11,12 @@ use super::record::PhotoRecord;
 const TMP: &str = ".tmp-";
 const TMP_OLD: &str = ".tmp-old-";
 const TMP_EDIT: &str = ".tmp-edit-";
+
+static WRITES: Mutex<()> = Mutex::new(());
+
+fn one_writer() -> MutexGuard<'static, ()> {
+    WRITES.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RepoPaths {
@@ -151,6 +158,7 @@ pub(crate) fn commit_photo_with(
     hook: &mut impl FnMut(Step) -> io::Result<()>,
 ) -> Result<PhotoRecord, StoreError> {
     let id = PhotoId::checked(&p.record.id)?;
+    let _writing = one_writer();
     recover(paths, &id)?;
     let exists = paths.json(&id).exists() || paths.image_dir(&id).exists();
     let mut record = p.record;
@@ -237,10 +245,10 @@ fn undo_swap(paths: &RepoPaths, id: &PhotoId) -> io::Result<()> {
     if old.exists() {
         remove_dir_if_exists(&current)?;
         fs::rename(&old, &current)
-    } else if !paths.json(id).exists() {
-        remove_dir_if_exists(&current)
-    } else {
+    } else if paths.tmp_dir(id).exists() {
         Ok(())
+    } else {
+        remove_dir_if_exists(&current)
     }
 }
 
@@ -269,6 +277,7 @@ fn recover(paths: &RepoPaths, id: &PhotoId) -> io::Result<bool> {
 }
 
 pub fn clean_leftovers(paths: &RepoPaths) -> io::Result<u32> {
+    let _writing = one_writer();
     let mut ids = BTreeSet::new();
     for (dir, suffix) in [(paths.data_dir(), ".json"), (paths.images_dir(), "")] {
         for name in names_in(&dir)? {
@@ -278,11 +287,7 @@ pub fn clean_leftovers(paths: &RepoPaths) -> io::Result<u32> {
                 Some(id) => {
                     ids.insert(id);
                 }
-                None => {
-                    let path = dir.join(&name);
-                    log::warn!("removing unknown leftover {}", path.display());
-                    if path.is_dir() { fs::remove_dir_all(&path)? } else { fs::remove_file(&path)? }
-                }
+                None => log::warn!("leaving unknown {}", dir.join(&name).display()),
             }
         }
     }
@@ -297,6 +302,7 @@ pub fn clean_leftovers(paths: &RepoPaths) -> io::Result<u32> {
 
 pub fn update_text(paths: &RepoPaths, id: &str, title: &str, caption: &str) -> Result<PhotoRecord, StoreError> {
     let id = PhotoId::checked(id)?;
+    let _writing = one_writer();
     let mut record = read_existing(paths, &id)?.ok_or_else(|| StoreError::NotFound(id.0.clone()))?;
     record.title = title.to_string();
     record.caption = caption.to_string();
@@ -317,6 +323,7 @@ pub enum RemoveError {
 
 pub fn remove_photo(paths: &RepoPaths, id: &str) -> Result<(), RemoveError> {
     let id = PhotoId::checked(id).map_err(RemoveError::Failed)?;
+    let _writing = one_writer();
     let json = paths.json(&id);
     let images = paths.image_dir(&id);
     if !json.exists() && !images.exists() {
@@ -334,7 +341,7 @@ fn posts_using(paths: &RepoPaths, id: &PhotoId) -> io::Result<Vec<String>> {
     let mut found = Vec::new();
     let mut pending = vec![root.clone()];
     while let Some(dir) = pending.pop() {
-        for entry in fs::read_dir(&dir)? {
+        for entry in read_dir_or_empty(&dir)? {
             let path = entry?.path();
             if path.is_dir() {
                 pending.push(path);
@@ -410,9 +417,17 @@ fn to_json(record: &PhotoRecord) -> Result<String, serde_json::Error> {
     Ok(serde_json::to_string_pretty(record)? + "\n")
 }
 
+fn read_dir_or_empty(dir: &Path) -> io::Result<Vec<io::Result<fs::DirEntry>>> {
+    match fs::read_dir(dir) {
+        Ok(entries) => Ok(entries.collect()),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(Vec::new()),
+        Err(e) => Err(e),
+    }
+}
+
 fn names_in(dir: &Path) -> io::Result<Vec<String>> {
     let mut names = Vec::new();
-    for entry in fs::read_dir(dir)? {
+    for entry in read_dir_or_empty(dir)? {
         names.push(entry?.file_name().to_string_lossy().into_owned());
     }
     Ok(names)
