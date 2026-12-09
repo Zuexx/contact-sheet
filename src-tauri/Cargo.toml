@@ -55,7 +55,7 @@ specta = "=2.0.0-rc.28"
 specta-typescript = "=0.0.15"
 tauri-specta = { version = "=2.0.0-rc.29", features = ["derive", "typescript"] }
 serde = { version = "1", features = ["derive"] }
-serde_json = "1"
+serde_json = { version = "1", features = ["float_roundtrip"] }
 getrandom = { version = "0.3", optional = true }
 percent-encoding = { version = "2", optional = true }
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "tiff", "webp"] }
@@ -79,3 +79,4 @@ unwrap_used = "deny"
 
 [dev-dependencies]
 img-parts = "0.4.2"
+tempfile = "3"

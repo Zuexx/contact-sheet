@@ -1,7 +1,16 @@
-use tauri::{AppHandle, Runtime};
+use std::path::{Path, PathBuf};
+use std::sync::Mutex;
+
+use serde::Serialize;
+use tauri::{AppHandle, Manager, Runtime, State};
 use tauri_specta::Event;
 
 use crate::events;
+use crate::ipc::RawBytes;
+use crate::photo::record::PhotoRecord;
+use crate::photo::store::{self, RemoveError, RepoPaths};
+use crate::publish::{self, Change};
+use crate::settings::{self, Settings};
 
 pub fn greet(name: &str) -> Result<String, String> {
     let name = name.trim();
@@ -23,4 +32,120 @@ pub fn hello<R: Runtime>(app: AppHandle<R>, name: String) -> Result<String, Stri
 #[specta::specta]
 pub fn report_frontend_error(report: String) {
     log::error!(target: "frontend", "{report}");
+}
+
+pub struct ActiveRepo(Mutex<Option<RepoPaths>>);
+
+impl ActiveRepo {
+    pub fn new(repo: Option<RepoPaths>) -> Self {
+        Self(Mutex::new(repo))
+    }
+
+    fn get(&self) -> Result<RepoPaths, String> {
+        self.0
+            .lock()
+            .map_err(|e| e.to_string())?
+            .clone()
+            .ok_or_else(|| tr!("還沒選 contact-sheet 資料夾", "No contact-sheet folder chosen yet").into())
+    }
+
+    fn set(&self, repo: RepoPaths) -> Result<(), String> {
+        *self.0.lock().map_err(|e| e.to_string())? = Some(repo);
+        Ok(())
+    }
+}
+
+pub fn open_saved_repo(config_dir: &Path) -> Option<RepoPaths> {
+    let saved = settings::load(config_dir).repo?;
+    let repo = settings::validate_repo(Path::new(&saved)).map_err(|e| log::warn!("{saved}: {e}")).ok()?;
+    clean(&repo);
+    Some(repo)
+}
+
+fn clean(repo: &RepoPaths) {
+    match store::clean_leftovers(repo) {
+        Ok(0) => {}
+        Ok(n) => log::info!("recovered {n} unfinished photo writes"),
+        Err(e) => log::warn!("clean leftovers: {e}"),
+    }
+}
+
+fn config_dir<R: Runtime>(app: &AppHandle<R>) -> Result<PathBuf, String> {
+    app.path().app_config_dir().map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn get_settings<R: Runtime>(app: AppHandle<R>) -> Result<Settings, String> {
+    Ok(settings::load(&config_dir(&app)?))
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn choose_repo<R: Runtime>(app: AppHandle<R>, active: State<'_, ActiveRepo>, path: String) -> Result<Settings, String> {
+    let repo = settings::validate_repo(Path::new(&path))?;
+    let saved = Settings { repo: Some(path) };
+    settings::save(&config_dir(&app)?, &saved).map_err(|e| e.to_string())?;
+    clean(&repo);
+    active.set(repo)?;
+    Ok(saved)
+}
+
+#[derive(Serialize, specta::Type)]
+pub struct Library {
+    photos: Vec<PhotoRecord>,
+    unreadable: Vec<String>,
+    #[specta(type = specta_typescript::Number)]
+    total_bytes: u64,
+    unpublished: Vec<String>,
+    pending: Vec<Change>,
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn list_photos(active: State<'_, ActiveRepo>) -> Result<Library, String> {
+    let repo = active.get()?;
+    let album = store::album(&repo).map_err(|e| e.to_string())?;
+    let pending = publish::pending(repo.root())?;
+    Ok(Library {
+        photos: album.photos,
+        unreadable: album.unreadable,
+        total_bytes: album.total_bytes,
+        unpublished: publish::unpublished_ids(&pending),
+        pending,
+    })
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn update_text(
+    active: State<'_, ActiveRepo>,
+    id: String,
+    title: String,
+    caption: String,
+) -> Result<PhotoRecord, String> {
+    store::update_text(&active.get()?, &id, &title, &caption).map_err(|e| e.to_string())
+}
+
+#[derive(Serialize, specta::Type, Debug, PartialEq, Eq)]
+#[serde(tag = "kind")]
+pub enum RemoveFailure {
+    Blocked { posts: Vec<String> },
+    Failed { message: String },
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn remove_photo(active: State<'_, ActiveRepo>, id: String) -> Result<(), RemoveFailure> {
+    let repo = active.get().map_err(|message| RemoveFailure::Failed { message })?;
+    store::remove_photo(&repo, &id).map_err(|e| match e {
+        RemoveError::Blocked { posts } => RemoveFailure::Blocked { posts },
+        RemoveError::Failed(e) => RemoveFailure::Failed { message: e.to_string() },
+    })
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn photo_image(active: State<'_, ActiveRepo>, id: String, size: u32) -> Result<RawBytes, String> {
+    store::image_bytes(&active.get()?, &id, size).map(RawBytes).map_err(|e| e.to_string())
 }

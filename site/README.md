@@ -40,7 +40,7 @@ draft: false             # true 只在 npm run dev 看得到
 ## 新相機
 
 `npm run photos` 遇到不認得的機型會印出 EXIF 的 Model 字串（DJI 通常是 `FC` 開頭的代號）。
-把它加進 `src/lib/cameras.mjs` 就會顯示成好讀的名稱。這不用重新處理照片。
+把它加進 `src/data/cameras.json`（key 是 EXIF 的 Model，值是顯示名稱 `name`、網址用的 `slug`、品牌 `brand`）就會顯示成好讀的名稱。照片 JSON 存的是原始 make/model，所以這不用重新處理照片。對照不到的機型會用 make 的第一個字當品牌、model 去掉品牌當名稱。
 
 ## 調整外觀
 

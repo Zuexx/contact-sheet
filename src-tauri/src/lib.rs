@@ -5,14 +5,21 @@ pub mod events;
 pub mod ipc;
 mod logging;
 pub mod photo;
+pub mod publish;
+pub mod settings;
 
 pub use ipc::SpectaRuntime;
 pub use logging::LogPlacement;
+use tauri::Manager;
 
 #[cfg(test)]
 mod commands_tests;
 #[cfg(test)]
 mod logging_tests;
+#[cfg(test)]
+mod publish_tests;
+#[cfg(test)]
+mod settings_tests;
 
 #[cfg(all(feature = "bridge", not(debug_assertions)))]
 compile_error!("feature `bridge` is for e2e only and must never be in a release build");
@@ -36,6 +43,14 @@ pub fn setup_with<R: SpectaRuntime>(app: &tauri::AppHandle<R>, placement: LogPla
         .map_err(|e| e.to_string())?;
     logging::install_panic_hook();
     R::specta_builder().mount_events(app);
+    let repo = match app.path().app_config_dir() {
+        Ok(dir) => commands::open_saved_repo(&dir),
+        Err(e) => {
+            log::warn!("config dir: {e}");
+            None
+        }
+    };
+    app.manage(commands::ActiveRepo::new(repo));
     Ok(())
 }
 
