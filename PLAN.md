@@ -35,6 +35,7 @@ zuexx 的照片與文字。一個 repo 兩個部分：
 - 2026-12-09 單位 6 `ui-import` 實作完（分支 `feat/ui-import`）：匯入視窗 D（每張新增／略過／取代、同批重複、不支援、「匯入 N 張」）和 E（逐張 ✓／✗、進度、取消、不認得的機型），工具列「匯入照片…」選檔案或資料夾（Rust 指令 `pick_import`）；`cargo run --example make-fixtures` 產生測試圖。vitest `importPlan.test.ts` 12 個；e2e `import`
 - 2026-12-09 單位 7 `ui-remove` 實作完（分支 `feat/ui-remove`）：編輯欄「從網站移除…」→ 確認 → `remove_photo`；被文章用到時擋下並列出文章；移除後停在下一張。vitest `removal.test.ts` 7 個；e2e `remove`
 - 2026-12-09 單位 8 `publish-git` 實作完（分支 `feat/publish-git`，待審查）：`publish.rs` 的 `state`／`commit`（`--only` 只提交三個資料夾）／`push`（`main:content`）／`sync_main`（只快轉），指令 `publish_state`／`publish_commit`／`publish_push`／`sync_main`；`src/commitMessage.ts`。Rust publish_git 10 個、vitest commitMessage 12 個
+- 2026-12-09 單位 9 `ui-publish` 實作完（分支 `feat/ui-publish`，待審查）：發布鍵（待發布數）、發布視窗 F（commit 訊息、檔案、範圍外的檔案、上次 push 失敗＋只重試 push）、`publishFlow.ts` 狀態機、工具列「等 CI → 已合併 → 已上線」。CI 看 GitHub check-runs（curl、90 秒一次），已上線看網站建置時寫的 `/version.txt`（Cloudflare 沒回報到 GitHub）；網址在 `site/src/data/site.json`。Rust progress 12 個、vitest publishFlow 22 個；e2e `publish`、`push-retry`、`publish-status`
 
 ## 待辦
 - 照片超過 3,000 張前，把 `public/photos/` 搬到 Cloudflare R2（Pages 一次部署上限 20,000 檔、GitHub repo 建議 1–5 GB）

@@ -2,6 +2,9 @@ import { useState } from "react";
 import { tr } from "../i18n";
 import { WARN_AT, formatBytes, nearLimit, type Mode } from "../library";
 import { LangMenu } from "./LangMenu";
+import { PublishStatus } from "./PublishStatus";
+import type { Progress } from "../ipc/bindings";
+import type { Phase } from "../publishFlow";
 
 interface Props {
   count: number;
@@ -13,9 +16,13 @@ interface Props {
   onMode(mode: Mode): void;
   onPick(): Promise<string | null>;
   onImport(folders: boolean): void;
+  pendingCount: number;
+  phase: Phase;
+  progress: Progress | null;
+  onPublish(): void;
 }
 
-export function Toolbar({ count, totalBytes, unreadable, mode, canSingle, repo, onMode, onPick, onImport }: Props) {
+export function Toolbar({ count, totalBytes, unreadable, mode, canSingle, repo, onMode, onPick, onImport, pendingCount, phase, progress, onPublish }: Props) {
   const [settings, setSettings] = useState(false);
   const [importMenu, setImportMenu] = useState(false);
   const [pickError, setPickError] = useState<string | null>(null);
@@ -50,6 +57,10 @@ export function Toolbar({ count, totalBytes, unreadable, mode, canSingle, repo, 
           </ul>
         )}
       </div>
+      <PublishStatus phase={phase} progress={progress} />
+      <button className="primary publish-btn" onClick={onPublish}>
+        {tr("發布")}{pendingCount > 0 && <span className="badge">{pendingCount}</span>}
+      </button>
       <div className="settings-wrap">
         <button className="settings-btn" onClick={() => setSettings(!settings)}>{tr("設定")}</button>
         {settings && (

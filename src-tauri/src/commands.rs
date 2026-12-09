@@ -247,3 +247,13 @@ pub async fn publish_push(active: State<'_, ActiveRepo>) -> Result<(), String> {
 pub async fn sync_main(active: State<'_, ActiveRepo>) -> Result<(), String> {
     with_repo(active, publish::sync_main).await
 }
+
+#[tauri::command]
+#[specta::specta]
+pub async fn publish_progress(
+    active: State<'_, ActiveRepo>,
+    cache: State<'_, std::sync::Arc<crate::progress::ApiCache>>,
+) -> Result<crate::progress::Progress, String> {
+    let cache = std::sync::Arc::clone(&cache);
+    with_repo(active, move |repo| crate::progress::progress(repo, &cache, std::time::Instant::now())).await
+}

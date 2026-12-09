@@ -91,3 +91,24 @@ export function makeOriginals(): string {
   execFileSync("cargo", ["run", "-q", "--manifest-path", join(PROJECT, "src-tauri", "Cargo.toml"), "--features", "bridge", "--example", "make-fixtures", "--", dir], { stdio: "inherit" });
   return dir;
 }
+
+export function addOrigin(repo: string): string {
+  const origin = mkdtempSync(join(app.tmpRoot, "origin-"));
+  git(origin, "init", "-q", "--bare", "-b", "main");
+  git(repo, "remote", "add", "origin", origin);
+  git(repo, "push", "-q", "origin", "main");
+  git(repo, "fetch", "-q", "origin");
+  return origin;
+}
+
+export function setOrigin(repo: string, url: string) {
+  git(repo, "remote", "set-url", "origin", url);
+}
+
+export function refOf(dir: string, ref: string): string | null {
+  try {
+    return execFileSync("git", ["rev-parse", "--verify", "-q", ref], { cwd: dir, stdio: "pipe" }).toString().trim();
+  } catch {
+    return null;
+  }
+}

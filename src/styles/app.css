@@ -144,3 +144,21 @@ button.primary { background: var(--accent); border-color: var(--accent); color: 
 .remove-confirm .actions { margin-top: 10px; }
 button.danger { background: var(--accent); border-color: var(--accent); color: #120804; font-weight: 600; }
 .remove-blocked ul { margin: 6px 0 0; padding-left: 18px; font: 11px/1.8 var(--mono); color: var(--fg); }
+
+.publish-btn { display: inline-flex; align-items: center; }
+.badge {
+  display: inline-block; min-width: 18px; padding: 0 5px; margin-left: 6px; border-radius: 9px;
+  background: #120804; color: var(--accent); font-size: 11px; text-align: center;
+}
+.publish-status { font-size: 12px; color: var(--dim); white-space: nowrap; }
+.publish-status.live { color: #7fae6a; }
+.publish-status.ciFailed, .publish-status.pushFailed { color: var(--accent); }
+.publish-status.waitingCi, .publish-status.merged { color: var(--warn); }
+button.link { background: none; border: 0; padding: 0 0 0 6px; color: inherit; text-decoration: underline; font-size: 12px; }
+.commit-msg { margin: 8px 0; color: var(--fg); }
+ul.files { margin: 6px 0; padding-left: 18px; font: 11px/1.8 var(--mono); color: var(--dim); overflow-wrap: anywhere; }
+.outside-note, .unpushed, .sync-note { font-size: 12px; margin-top: 12px; }
+.steps { margin-top: 14px; font-size: 12px; color: var(--dim); }
+.step.done { color: #7fae6a; }
+.step.now { color: var(--warn); font-weight: 600; }
+.unpushed, .sync-note, .dlg .error { white-space: pre-wrap; overflow-wrap: anywhere; }
