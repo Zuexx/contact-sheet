@@ -60,7 +60,7 @@ getrandom = { version = "0.3", optional = true }
 percent-encoding = { version = "2", optional = true }
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "tiff", "webp"] }
 kamadak-exif = "0.6"
-fast_image_resize = "6"
+fast_image_resize = { version = "6", features = ["image"] }
 webp = "0.3"
 lcms2 = "6"
 chrono = { version = "0.4.45", default-features = false, features = ["clock"] }

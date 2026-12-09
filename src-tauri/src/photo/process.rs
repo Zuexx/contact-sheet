@@ -6,10 +6,9 @@ use std::time::SystemTime;
 use base64::Engine;
 use chrono::{DateTime, Local, NaiveDateTime};
 use exif::{Exif, In, Tag, Value};
-use fast_image_resize::images::Image;
-use fast_image_resize::{FilterType, PixelType, ResizeAlg, ResizeOptions, Resizer};
+use fast_image_resize::{FilterType, ResizeAlg, ResizeOptions, Resizer};
 use image::metadata::Orientation;
-use image::{DynamicImage, ImageDecoder, ImageReader, RgbImage};
+use image::{DynamicImage, GenericImageView, ImageDecoder, ImageReader, Limits};
 use lcms2::{ColorSpaceSignature, Intent, PixelFormat, Profile, Transform};
 
 use super::record::PhotoRecord;
@@ -20,6 +19,10 @@ const COLOR_SAMPLE: u32 = 64;
 const PLACEHOLDER: u32 = 24;
 const PLACEHOLDER_QUALITY: f32 = 40.0;
 const VP8X_ALPHA_FLAG: u8 = 0x10;
+const MAX_PIXELS: u64 = 0x3FFF * 0x3FFF;
+const MAX_BYTES_PER_PIXEL: u64 = 8;
+const VISIBLE_ALPHA: u8 = 128;
+const LIBVIPS_EXIF_PREFIX: &[u8] = b"Exif\0\0";
 
 pub struct Processed {
     pub record: PhotoRecord,
@@ -29,7 +32,7 @@ pub struct Processed {
 #[derive(Debug)]
 pub enum ProcessError {
     Decode(String),
-    Color(String),
+    TooLarge { width: u32, height: u32 },
     Resize(String),
 }
 
@@ -37,7 +40,10 @@ impl fmt::Display for ProcessError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let text = match self {
             Self::Decode(e) => trf!("無法讀取這張照片：{e}", "Can't read this photo: {e}"),
-            Self::Color(e) => trf!("無法轉換色彩描述檔：{e}", "Can't convert the color profile: {e}"),
+            Self::TooLarge { width, height } => trf!(
+                "照片太大（{width}×{height}），超過 2.68 億像素",
+                "This photo is too large ({width}×{height}); the limit is 268 million pixels"
+            ),
             Self::Resize(e) => trf!("無法縮放照片：{e}", "Can't resize the photo: {e}"),
         };
         f.write_str(&text)
@@ -45,9 +51,9 @@ impl fmt::Display for ProcessError {
 }
 
 pub fn process(bytes: &[u8], file_name: &str, fallback_time: SystemTime) -> Result<Processed, ProcessError> {
-    let exif = exif::Reader::new().read_from_container(&mut Cursor::new(bytes)).ok();
-    let (decoded, icc) = decode(bytes)?;
-    let srgb = to_srgb(decoded, icc.as_deref())?;
+    let decoded = decode(bytes)?;
+    let exif = read_exif(bytes, decoded.exif.as_deref());
+    let srgb = to_srgb(decoded.image, decoded.icc.as_deref());
     let oriented = orient(srgb, exif.as_ref());
     let (width, height) = oriented.dimensions();
 
@@ -141,31 +147,67 @@ pub fn round_focal(mm: f64) -> f64 {
     (mm * 10.0).round() / 10.0
 }
 
-fn decode(bytes: &[u8]) -> Result<(RgbImage, Option<Vec<u8>>), ProcessError> {
-    let err = |e: image::ImageError| ProcessError::Decode(e.to_string());
-    let reader = ImageReader::new(Cursor::new(bytes)).with_guessed_format().map_err(|e| ProcessError::Decode(e.to_string()))?;
-    let mut decoder = reader.into_decoder().map_err(err)?;
-    let icc = decoder.icc_profile().ok().flatten();
-    let image = DynamicImage::from_decoder(decoder).map_err(err)?;
-    Ok((image.into_rgb8(), icc))
+struct Decoded {
+    image: DynamicImage,
+    icc: Option<Vec<u8>>,
+    exif: Option<Vec<u8>>,
 }
 
-fn to_srgb(mut image: RgbImage, icc: Option<&[u8]>) -> Result<RgbImage, ProcessError> {
+fn decode(bytes: &[u8]) -> Result<Decoded, ProcessError> {
+    let err = |e: image::ImageError| ProcessError::Decode(e.to_string());
+    let mut reader = ImageReader::new(Cursor::new(bytes)).with_guessed_format().map_err(|e| ProcessError::Decode(e.to_string()))?;
+    let mut limits = Limits::default();
+    limits.max_alloc = Some(MAX_PIXELS * MAX_BYTES_PER_PIXEL);
+    reader.limits(limits);
+    let mut decoder = reader.into_decoder().map_err(err)?;
+    let (width, height) = decoder.dimensions();
+    if u64::from(width) * u64::from(height) > MAX_PIXELS {
+        return Err(ProcessError::TooLarge { width, height });
+    }
+    let icc = decoder.icc_profile().ok().flatten();
+    let exif = decoder.exif_metadata().ok().flatten();
+    let image = DynamicImage::from_decoder(decoder).map_err(err)?;
+    let image = if image.color().has_alpha() {
+        DynamicImage::ImageRgba8(image.into_rgba8())
+    } else {
+        DynamicImage::ImageRgb8(image.into_rgb8())
+    };
+    Ok(Decoded { image, icc, exif })
+}
+
+fn read_exif(bytes: &[u8], from_decoder: Option<&[u8]>) -> Option<Exif> {
+    exif::Reader::new().read_from_container(&mut Cursor::new(bytes)).ok().or_else(|| {
+        let raw = from_decoder?;
+        let tiff = raw.strip_prefix(LIBVIPS_EXIF_PREFIX).unwrap_or(raw);
+        exif::Reader::new().read_raw(tiff.to_vec()).ok()
+    })
+}
+
+fn to_srgb(mut image: DynamicImage, icc: Option<&[u8]>) -> DynamicImage {
     let Some(profile) = icc.and_then(|data| Profile::new_icc(data).ok()) else {
-        return Ok(image);
+        return image;
     };
     if profile.color_space() != ColorSpaceSignature::RgbData {
-        return Ok(image);
+        return image;
     }
-    let transform: Transform<[u8; 3], [u8; 3]> =
-        Transform::new(&profile, PixelFormat::RGB_8, &Profile::new_srgb(), PixelFormat::RGB_8, Intent::Perceptual)
-            .map_err(|e| ProcessError::Color(e.to_string()))?;
-    let (pixels, _) = image.as_chunks_mut::<3>();
-    transform.transform_in_place(pixels);
-    Ok(image)
+    let srgb = Profile::new_srgb();
+    match &mut image {
+        DynamicImage::ImageRgb8(rgb) => {
+            if let Ok(t) = Transform::<[u8; 3], [u8; 3]>::new(&profile, PixelFormat::RGB_8, &srgb, PixelFormat::RGB_8, Intent::Perceptual) {
+                t.transform_in_place(rgb.as_chunks_mut::<3>().0);
+            }
+        }
+        DynamicImage::ImageRgba8(rgba) => {
+            if let Ok(t) = Transform::<[u8; 4], [u8; 4]>::new(&profile, PixelFormat::RGBA_8, &srgb, PixelFormat::RGBA_8, Intent::Perceptual) {
+                t.transform_in_place(rgba.as_chunks_mut::<4>().0);
+            }
+        }
+        _ => {}
+    }
+    image
 }
 
-fn orient(image: RgbImage, exif: Option<&Exif>) -> RgbImage {
+fn orient(image: DynamicImage, exif: Option<&Exif>) -> DynamicImage {
     let orientation = exif
         .and_then(|e| e.get_field(Tag::Orientation, In::PRIMARY))
         .and_then(|f| f.value.get_uint(0))
@@ -174,9 +216,9 @@ fn orient(image: RgbImage, exif: Option<&Exif>) -> RgbImage {
     match orientation {
         None | Some(Orientation::NoTransforms) => image,
         Some(o) => {
-            let mut dynamic = DynamicImage::ImageRgb8(image);
-            dynamic.apply_orientation(o);
-            dynamic.into_rgb8()
+            let mut image = image;
+            image.apply_orientation(o);
+            image
         }
     }
 }
@@ -193,25 +235,32 @@ fn fit_inside(width: u32, height: u32, bound: u32, enlarge: bool) -> (u32, u32) 
     (scale(width), scale(height))
 }
 
-fn resize(image: &RgbImage, (width, height): (u32, u32)) -> Result<RgbImage, ProcessError> {
+fn resize(image: &DynamicImage, (width, height): (u32, u32)) -> Result<DynamicImage, ProcessError> {
     if image.dimensions() == (width, height) {
         return Ok(image.clone());
     }
-    let err = |e: &dyn fmt::Display| ProcessError::Resize(e.to_string());
-    let src = Image::from_vec_u8(image.width(), image.height(), image.as_raw().clone(), PixelType::U8x3).map_err(|e| err(&e))?;
-    let mut dst = Image::new(width, height, PixelType::U8x3);
+    let mut dst = DynamicImage::new(width, height, image.color());
     let options = ResizeOptions::new().resize_alg(ResizeAlg::Convolution(FilterType::Lanczos3));
-    Resizer::new().resize(&src, &mut dst, &options).map_err(|e| err(&e))?;
-    RgbImage::from_raw(width, height, dst.into_vec()).ok_or_else(|| ProcessError::Resize(String::from("buffer size")))
+    Resizer::new().resize(image, &mut dst, &options).map_err(|e| ProcessError::Resize(e.to_string()))?;
+    Ok(dst)
 }
 
-fn encode(image: &RgbImage, quality: f32) -> Vec<u8> {
-    webp::Encoder::from_rgb(image.as_raw(), image.width(), image.height()).encode(quality).to_vec()
+fn encode(image: &DynamicImage, quality: f32) -> Vec<u8> {
+    match image {
+        DynamicImage::ImageRgba8(rgba) => webp::Encoder::from_rgba(rgba.as_raw(), rgba.width(), rgba.height()),
+        _ => webp::Encoder::from_rgb(image.as_bytes(), image.width(), image.height()),
+    }
+    .encode(quality)
+    .to_vec()
 }
 
-fn dominant_color(sample: &RgbImage) -> String {
+fn dominant_color(sample: &DynamicImage) -> String {
     let mut buckets: HashMap<[u8; 3], (u32, [u64; 3])> = HashMap::new();
-    for px in sample.pixels() {
+    for (_, _, image::Rgba([r, g, b, a])) in sample.pixels() {
+        if a < VISIBLE_ALPHA {
+            continue;
+        }
+        let px = image::Rgb([r, g, b]);
         let entry = buckets.entry(px.0.map(|c| c >> 4)).or_default();
         entry.0 += 1;
         for (sum, c) in entry.1.iter_mut().zip(px.0) {

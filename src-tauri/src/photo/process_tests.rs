@@ -5,7 +5,10 @@ use exif::Tag;
 use image::{GenericImageView, RgbImage};
 
 use super::process::{Processed, photo_id, process, round_focal, shutter, webp_has_metadata};
-use super::test_images::{adobe_rgb_icc, ascii, gps_fields, jpeg, rational, short, solid, srational};
+use super::test_images::{
+    adobe_rgb_icc, ascii, broken_rgb_icc, exif_tiff, gps_fields, jpeg, png_claiming_size, png_rgba, rational, short, solid,
+    srational, tiff_rgb16,
+};
 
 const NO_FILE_TIME: SystemTime = SystemTime::UNIX_EPOCH;
 
@@ -287,4 +290,60 @@ fn record_fields_match_site_photo_type() {
     keys.sort();
     let rust: Vec<&str> = keys.into_iter().map(|(_, k)| k).collect();
     assert_eq!(rust, site);
+}
+
+#[test]
+fn transparent_png_keeps_alpha() {
+    let img = image::RgbaImage::from_fn(200, 100, |x, _| if x < 100 { image::Rgba([0, 0, 0, 0]) } else { image::Rgba([0, 0, 255, 255]) });
+    let p = run(&png_rgba(&img, Some(adobe_rgb_icc())));
+    for (size, bytes) in &p.images {
+        assert!(!webp_has_metadata(bytes), "{size}.webp has metadata");
+    }
+    let out = image_of(&p, 640);
+    assert!(out.color().has_alpha(), "output keeps alpha");
+    let out = out.to_rgba8();
+    assert_eq!(out.get_pixel(5, 5).0[3], 0, "left stays transparent");
+    let right = out.get_pixel(190, 50).0;
+    assert!(right[3] == 255 && right[2] > 200 && right[0] < 60, "right is opaque blue: {right:?}");
+    assert_eq!(p.record.color, "rgb(0 0 255)", "color ignores transparent pixels");
+    let placeholder = base64::engine::general_purpose::STANDARD
+        .decode(p.record.placeholder.trim_start_matches("data:image/webp;base64,"))
+        .expect("base64");
+    assert!(!webp_has_metadata(&placeholder));
+}
+
+#[test]
+fn broken_rgb_profile_is_ignored() {
+    let p = run(&jpeg(&solid(64, 48, [200, 100, 50]), &[], Some(broken_rgb_icc())));
+    let [r, g, b] = center(&image_of(&p, 640));
+    assert!(r.abs_diff(200) <= 3 && g.abs_diff(100) <= 3 && b.abs_diff(50) <= 3, "{r} {g} {b}");
+}
+
+#[test]
+fn oversized_photo_is_rejected_before_decoding() {
+    let err = process(&png_claiming_size(20_000, 20_000), "huge.png", NO_FILE_TIME).err().expect("rejected");
+    assert!(err.to_string().contains("20000"), "{err}");
+}
+
+#[test]
+#[ignore = "allocates ~1 GB; run with cargo test --release -- --ignored"]
+fn large_16_bit_tiff_is_read() {
+    let p = process(&tiff_rgb16(11_648, 8_736, [51_400, 25_700, 12_850]), "gfx.tif", NO_FILE_TIME).expect("process");
+    assert_eq!((p.record.width, p.record.height), (11_648, 8_736));
+}
+
+#[test]
+fn webp_exif_with_libvips_prefix_is_read() {
+    let img = RgbImage::from_fn(40, 20, |x, _| if x < 20 { image::Rgb([255, 0, 0]) } else { image::Rgb([0, 0, 255]) });
+    let plain = webp::Encoder::from_rgb(img.as_raw(), 40, 20).encode(90.0).to_vec();
+    let canvas = |side: u32| (side - 1).to_le_bytes()[..3].to_vec();
+    let mut vp8x = vec![0x08, 0, 0, 0];
+    vp8x.extend(canvas(40));
+    vp8x.extend(canvas(20));
+    let mut exif = b"Exif\0\0".to_vec();
+    exif.extend(exif_tiff(&[short(Tag::Orientation, 6), ascii(Tag::DateTimeOriginal, "2024:05:01 13:45:09")]));
+    let src = riff(&[(b"VP8X", vp8x), (b"VP8 ", vp8_payload(&plain)), (b"EXIF", exif)]);
+    let p = process(&src, "a.webp", NO_FILE_TIME).expect("process");
+    assert_eq!((p.record.width, p.record.height), (20, 40));
+    assert_eq!(p.record.taken, "2024-05-01T13:45:09");
 }
