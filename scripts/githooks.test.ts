@@ -70,6 +70,18 @@ describe("pre-commit", () => {
     expect(result.status).toBe(0);
   });
 
+  it("content-paths 是 CRLF（Windows 的 autocrlf 取出來會這樣）也認得", () => {
+    const { git, write } = repoWithHook();
+    write(".github/content-paths", "site/src/data/photos\r\nsite/public/photos\r\nsite/src/content/posts\r\n");
+    git("add", "-A");
+    git("commit", "-q", "--no-verify", "-m", "crlf");
+    write("site/src/content/posts/a.md", "---\n---\n");
+    git("add", "-A");
+    const result = git("commit", "-m", "文章");
+    expect(result.stderr).not.toContain("pnpm check 跑了");
+    expect(result.status).toBe(0);
+  });
+
   it("混到其他檔案就照舊跑 pnpm check", () => {
     const { git, write } = repoWithHook();
     write("site/src/content/posts/a.md", "---\n---\n");

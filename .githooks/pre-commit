@@ -7,9 +7,11 @@ content_only() {
   [ -f "$paths_file" ] || return 1
   staged=$(git -c core.quotePath=false diff --cached --name-only --no-renames 2>/dev/null) || return 1
   [ -n "$staged" ] || return 1
+  cr=$(printf '\r')
   printf '%s\n' "$staged" | while IFS= read -r file; do
     matched=no
     while IFS= read -r dir; do
+      dir=${dir%"$cr"}
       dir=${dir%/}
       [ -n "$dir" ] || continue
       case "$file" in
