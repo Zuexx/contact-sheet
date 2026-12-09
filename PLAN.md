@@ -33,6 +33,7 @@ zuexx 的照片與文字。一個 repo 兩個部分：
 - 2026-12-09 單位 4 `photo-import` 實作完（分支 `feat/photo-import`）：`photo/import.rs`（scan 只讀檔頭和 EXIF 算 id，列出新照片／已匯入／同批重複／不支援；run 用 rayon 並行、可取消、逐張事件、列出不認得的機型；同時處理的像素總數限 1.2 億），指令 `scan_import`／`run_import`／`cancel_import`。獨立審查 3 條發現全修（`.decisions/audit-photo-import.md`）：同 id 不同檔名的照片不算重複、Replace 不會蓋掉別張；取消也擋住在等額度的照片，原檔拿到額度才讀；選到 FIFO 不再卡住。import 18 個測試
 - 2026-12-09 單位 5 `ui-library` 實作完（分支 `feat/ui-library`）：主畫面格狀 A（依拍攝日分組、虛擬捲動、右側編輯欄、紅點、張數與總大小、3,000 張提醒）和單張 C（大圖、照片條、← →），Enter／雙擊／Esc 和工具列切換、目前這張共用；第一次開啟選 repo、設定裡換資料夾（Rust 指令 `pick_folder`）。vitest `library.test.ts` 22 個；e2e `first-run`、`edit`、`modes`、`many`（1,000 張開啟 614 ms）
 - 2026-12-09 單位 6 `ui-import` 實作完（分支 `feat/ui-import`）：匯入視窗 D（每張新增／略過／取代、同批重複、不支援、「匯入 N 張」）和 E（逐張 ✓／✗、進度、取消、不認得的機型），工具列「匯入照片…」選檔案或資料夾（Rust 指令 `pick_import`）；`cargo run --example make-fixtures` 產生測試圖。vitest `importPlan.test.ts` 12 個；e2e `import`
+- 2026-12-09 單位 7 `ui-remove` 實作完（分支 `feat/ui-remove`）：編輯欄「從網站移除…」→ 確認 → `remove_photo`；被文章用到時擋下並列出文章；移除後停在下一張。vitest `removal.test.ts` 7 個；e2e `remove`
 - 2026-12-09 單位 10 `drop-node-photos`（分支 `feat/drop-node-photos`）：刪 `site/scripts/photos.mjs`、`npm run photos`、sharp、exifr；網站 README 日常流程改成用 app。1,000 張假資料 `astro build` 11.1 秒
 - 2026-12-10 發布前把關（分支 `feat/publish-guard`）：網站 `npm run build` 先跑 `site/scripts/verify-photos.ts`，照片有 metadata、JSON 有不認得的欄位（例如 GPS）、圖和 JSON 對不上時建置失敗，Cloudflare 不部署。app 已經會移除 metadata，這是部署這一端的第二道關。實測：1,000 張 0.5 秒；用 `cwebp -metadata all` 做一張帶 GPS 的 WebP 放進去，`npm run build` 失敗；app 真的匯入的照片通過。`site/` 的測試 `npm test`（`node:test`，`npm run check` 會跑）
 
