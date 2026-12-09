@@ -26,7 +26,7 @@ pub struct Change {
 
 pub(crate) fn git(repo: &Path, args: &[&str]) -> Result<Vec<u8>, String> {
     let mut cmd = Command::new("git");
-    cmd.arg("-C").arg(repo).args(args).env("GIT_OPTIONAL_LOCKS", "0");
+    cmd.arg("-C").arg(repo).args(args).env("GIT_OPTIONAL_LOCKS", "0").env("GIT_TERMINAL_PROMPT", "0");
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
@@ -75,4 +75,129 @@ pub fn unpublished_ids(changes: &[Change]) -> Vec<String> {
         })
         .collect();
     ids.into_iter().collect()
+}
+
+pub const PUBLISH_BRANCH: &str = "main";
+pub const CONTENT_BRANCH: &str = "content";
+
+#[derive(Serialize, specta::Type, Clone, Debug, PartialEq, Eq)]
+#[serde(tag = "kind")]
+pub enum Remote {
+    NotPushed,
+    Pushed { sha: String },
+    Merged { sha: String },
+}
+
+#[derive(Serialize, specta::Type, Clone, Debug, PartialEq, Eq)]
+pub struct PublishState {
+    pub branch: String,
+    pub changes: Vec<Change>,
+    pub outside: Vec<String>,
+    pub unpushed: Vec<String>,
+    pub remote: Remote,
+}
+
+fn text(repo: &Path, args: &[&str]) -> Result<String, String> {
+    git(repo, args).map(|out| String::from_utf8_lossy(&out).trim().to_string())
+}
+
+fn branch(repo: &Path) -> Result<String, String> {
+    text(repo, &["rev-parse", "--abbrev-ref", "HEAD"])
+}
+
+fn on_main(repo: &Path) -> Result<(), String> {
+    let current = branch(repo)?;
+    if current == PUBLISH_BRANCH {
+        return Ok(());
+    }
+    Err(trf!(
+        "目前在 {current} 分支，切回 main 才能發布",
+        "You're on branch {current}; switch back to main to publish"
+    ))
+}
+
+fn remote_ref(repo: &Path, branch: &str) -> Option<String> {
+    let name = format!("refs/remotes/origin/{branch}");
+    git(repo, &["rev-parse", "--verify", "-q", &name]).ok().map(|_| name)
+}
+
+fn contains(repo: &Path, ancestor: &str, descendant: &str) -> bool {
+    git(repo, &["merge-base", "--is-ancestor", ancestor, descendant]).is_ok()
+}
+
+fn is_content(path: &str) -> bool {
+    CONTENT_PATHS.iter().any(|dir| path.strip_prefix(dir).is_some_and(|rest| rest.starts_with('/')))
+}
+
+fn outside(repo: &Path) -> Result<Vec<String>, String> {
+    let out = git(repo, &["status", "--porcelain=v1", "-z", "--untracked-files=all", "--no-renames"])?;
+    let mut paths: Vec<String> = out
+        .split(|b| *b == 0)
+        .filter(|entry| entry.len() > 3)
+        .map(|entry| String::from_utf8_lossy(&entry[3..]).into_owned())
+        .filter(|path| !is_content(path))
+        .collect();
+    paths.sort();
+    Ok(paths)
+}
+
+pub fn state(repo: &Path) -> Result<PublishState, String> {
+    let head = text(repo, &["rev-parse", "HEAD"])?;
+    let main = remote_ref(repo, PUBLISH_BRANCH);
+    let content = remote_ref(repo, CONTENT_BRANCH);
+    let known: Vec<&str> = [main.as_deref(), content.as_deref()].into_iter().flatten().collect();
+    let unpushed = if known.is_empty() {
+        Vec::new()
+    } else {
+        let mut args = vec!["log", "--format=%s", "HEAD", "--not"];
+        args.extend(&known);
+        text(repo, &args)?.lines().map(str::to_string).collect()
+    };
+    let remote = if main.as_deref().is_some_and(|m| contains(repo, &head, m)) {
+        Remote::Merged { sha: head }
+    } else if content.as_deref().is_some_and(|c| contains(repo, &head, c)) {
+        Remote::Pushed { sha: head }
+    } else {
+        Remote::NotPushed
+    };
+    Ok(PublishState { branch: branch(repo)?, changes: pending(repo)?, outside: outside(repo)?, unpushed, remote })
+}
+
+fn present_content_paths(repo: &Path) -> Result<Vec<&'static str>, String> {
+    let mut present = Vec::new();
+    for path in CONTENT_PATHS {
+        if repo.join(path).exists() || !git(repo, &["ls-files", "--", path])?.is_empty() {
+            present.push(path);
+        }
+    }
+    Ok(present)
+}
+
+pub fn commit(repo: &Path, message: &str) -> Result<String, String> {
+    on_main(repo)?;
+    if pending(repo)?.is_empty() {
+        return Err(tr!("沒有要發布的改動", "Nothing to publish").into());
+    }
+    let paths = present_content_paths(repo)?;
+    let mut add = vec!["add", "-A", "--"];
+    add.extend(&paths);
+    git(repo, &add)?;
+    let mut commit = vec!["commit", "-q", "-m", message, "--only", "--"];
+    commit.extend(&paths);
+    git(repo, &commit)?;
+    text(repo, &["rev-parse", "HEAD"])
+}
+
+pub fn push(repo: &Path) -> Result<(), String> {
+    on_main(repo)?;
+    let refspec = format!("{PUBLISH_BRANCH}:{CONTENT_BRANCH}");
+    git(repo, &["push", "origin", &refspec])?;
+    git(repo, &["fetch", "-q", "origin", CONTENT_BRANCH]).map(|_| ())
+}
+
+pub fn sync_main(repo: &Path) -> Result<(), String> {
+    on_main(repo)?;
+    git(repo, &["fetch", "-q", "origin"])?;
+    let Some(main) = remote_ref(repo, PUBLISH_BRANCH) else { return Ok(()) };
+    git(repo, &["merge", "-q", "--ff-only", &main]).map(|_| ())
 }

@@ -52,4 +52,11 @@ export const EN: Record<string, string> = {
   "從網站移除…": "Remove from site…",
   "這張照片被下面的文章用到，先從文章裡拿掉才能移除：": "These posts use this photo. Take it out of them before removing:",
   "移除失敗：{error}": "Couldn't remove: {error}",
+  "新增 {n} 張照片": "add {n} photo|add {n} photos",
+  "取代 {n} 張照片": "replace {n} photo|replace {n} photos",
+  "更新 {n} 則說明": "update {n} caption|update {n} captions",
+  "移除 {n} 張照片": "remove {n} photo|remove {n} photos",
+  "更新 {n} 篇文章": "update {n} post|update {n} posts",
+  "更新網站內容": "Update site content",
+  "、": ", ",
 };

@@ -21,6 +21,10 @@ export const commands = {
 	scanImport: (paths: string[], options?: InvokeOptions) => __TAURI_INVOKE<Candidate[]>("scan_import", { paths }, options),
 	runImport: (jobs: ImportJob[], options?: InvokeOptions) => __TAURI_INVOKE<ImportSummary>("run_import", { jobs }, options),
 	cancelImport: (options?: InvokeOptions) => __TAURI_INVOKE<boolean>("cancel_import", undefined, options),
+	publishState: (options?: InvokeOptions) => __TAURI_INVOKE<PublishState>("publish_state", undefined, options),
+	publishCommit: (message: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("publish_commit", { message }, options),
+	publishPush: (options?: InvokeOptions) => __TAURI_INVOKE<null>("publish_push", undefined, options),
+	syncMain: (options?: InvokeOptions) => __TAURI_INVOKE<null>("sync_main", undefined, options),
 };
 
 /** Events */
@@ -123,6 +127,16 @@ export type PhotoRecord_Serialize = {
 	title: string,
 	caption: string,
 };
+
+export type PublishState = {
+	branch: string,
+	changes: Change[],
+	outside: string[],
+	unpushed: string[],
+	remote: Remote,
+};
+
+export type Remote = { kind: "NotPushed" } | { kind: "Pushed"; sha: string } | { kind: "Merged"; sha: string };
 
 export type RemoveFailure = { kind: "Blocked"; posts: string[] } | { kind: "Failed"; message: string };
 
