@@ -12,6 +12,7 @@ export const commands = {
 	reportFrontendError: (report: string, options?: InvokeOptions) => __TAURI_INVOKE<void>("report_frontend_error", { report }, options),
 	getSettings: (options?: InvokeOptions) => __TAURI_INVOKE<Settings_Serialize>("get_settings", undefined, options),
 	pickFolder: (options?: InvokeOptions) => __TAURI_INVOKE<string | null>("pick_folder", undefined, options),
+	pickImport: (folders: boolean, options?: InvokeOptions) => __TAURI_INVOKE<string[]>("pick_import", { folders }, options),
 	chooseRepo: (path: string, options?: InvokeOptions) => __TAURI_INVOKE<Settings_Serialize>("choose_repo", { path }, options),
 	listPhotos: (options?: InvokeOptions) => __TAURI_INVOKE<Library_Serialize>("list_photos", undefined, options),
 	updateText: (id: string, title: string, caption: string, options?: InvokeOptions) => __TAURI_INVOKE<PhotoRecord_Serialize>("update_text", { id, title, caption }, options),

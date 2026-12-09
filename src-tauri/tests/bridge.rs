@@ -159,6 +159,7 @@ fn every_registered_command_is_reachable_through_the_bridge() {
             "report_frontend_error",
             "get_settings",
             "pick_folder",
+            "pick_import",
             "choose_repo",
             "list_photos",
             "update_text",

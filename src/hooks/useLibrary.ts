@@ -11,6 +11,7 @@ export interface LibraryApi {
   state: LibraryState;
   pick(): Promise<string | null>;
   saved(record: PhotoRecord_Serialize): void;
+  reload(): Promise<void>;
 }
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -60,5 +61,15 @@ export function useLibrary(): LibraryApi {
     });
   }, []);
 
-  return { state, pick, saved };
+  const reload = useCallback(async () => {
+    const repo = state.kind === "ready" ? state.repo : null;
+    if (repo === null) return;
+    try {
+      setState(await open(repo));
+    } catch (e) {
+      setState({ kind: "choose", error: message(e) });
+    }
+  }, [state]);
+
+  return { state, pick, saved, reload };
 }
