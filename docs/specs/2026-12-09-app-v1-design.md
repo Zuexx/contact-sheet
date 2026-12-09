@@ -68,6 +68,8 @@
 - 只 stage 這三個地方：`site/src/data/photos/`、`site/public/photos/`、`site/src/content/posts/`。
 - 其他沒提交的檔案只列出來，不會被提交。
 - commit 訊息自動產生，例如「新增 3 張照片、更新 2 則說明、移除 1 張照片」。
+- commit 在本機 main 上，push 到遠端的 `content` 分支（`git push origin main:content`），不直接推 main。GitHub Actions 收到 `content` 的 push 後跑 CI，開 `content` → `main` 的 PR 並設自動合併（merge commit），CI 全過就自動合進 main，Cloudflare 再部署。
+- 發布視窗顯示「等 CI（約 N 分鐘）→ 已合併 → 已上線」的狀態；下次開啟或發布前，本機 main 先 `git pull --ff-only`（merge commit 的父節點是本機那個 commit，所以一定能快轉）。
 - push 失敗（沒網路、被拒）時，commit 留在本機，顯示原因，並提供「只重試 push」。
 - 本機比遠端新時，下次打開發布視窗會提醒。
 - 發布前不跑 `astro build`，由 Cloudflare 建置，建置失敗時線上保留舊版。
@@ -77,7 +79,10 @@
 - `.gitignore` 加上 `site/public/photos/.tmp-*/`。
 
 ## 部署與 GitHub（等 user 建 repo 後）
-- main 開分支保護，CI 檢查全過才能合併，但管理員可以略過，這樣 app 才能直接 push main。程式碼的改動照樣走 PR，這要靠 workflow 規則來守。
+- main 開分支保護，CI 檢查全過才能合併，管理員也一樣（2026-12-09 改成這樣：原本讓管理員可以略過好讓 app 直接 push，但 app 和 agent 是同一個帳號，等於 agent 也能繞過 CI）。
+- 開 repo 設定的「Allow auto-merge」和「Allow GitHub Actions to create and approve pull requests」。
+- 用 `GITHUB_TOKEN` 開的 PR 不會觸發其他 workflow，所以 `test.yml` 要在 push 到 `content` 時就跑；必要檢查認的是 commit SHA，`content` 那次跑的結果就算數。
+- 只動到照片和文章三個資料夾的 commit，CI 要快（目標 5 分鐘內）：Rust、e2e 這類 job 照樣要回報結果（必要檢查不能缺），但偵測到只有內容改動時直接通過，只跑 `site` 建置。
 
 ## 怎麼驗
 - `pnpm test:rust`：
