@@ -199,6 +199,7 @@ fn sync_main_refuses_to_lose_local_commits() {
     assert_eq!(run(&f.repo, &["rev-parse", "HEAD"]), sha);
 }
 
+#[cfg(unix)]
 fn install_hooks(repo: &Path) -> PathBuf {
     let project = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
     let real = std::fs::read_to_string(project.join(".githooks/pre-commit")).expect("read hook");
