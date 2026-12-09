@@ -1,6 +1,28 @@
 # Contact Sheet 交接
 
 ## 下一個 session（2026-12-09，模型：opus）
+- 目標：獨立審查 app 第一版單位 4 `photo-import`（匯入批次：scan 列出新照片／已匯入／同批重複／不支援、run 並行處理＋取消＋逐張事件、不認得的機型、大圖同時處理的像素上限）。你沒看過實作過程，照 Home `.claude/skills/pstack/SKILL.md`「拷問改動」做：試著弄壞、每個發現用實際執行證明，只報不改。
+- 重點：
+  - 反目標「原圖被修改、搬走或刪除」：`import.rs` 只經 `Original`（`read`／`open`／`modified`）碰原圖嗎？前端傳的 `source` 是任意路徑（指到 repo 裡的檔案、符號連結、`site/public/photos/<id>/640.webp` 自己）會怎樣。
+  - scan 算的 id 和 run 時 `process()` 算的是否永遠一樣（`process::identify` vs `process`：EXIF 在容器和解碼器兩處、時間格式錯、沒有 EXIF 用修改時間、檔名大小寫／中文）。不一樣時 Replace／New 會不會寫錯照片。
+  - 取消：`cancel` 在 rayon `par_iter` 中途設，已開始的做完、沒開始的沒有輸出；取消和寫入（`store::commit_photo` 的全域鎖）之間會不會留半張。
+  - `Budget`（`MAX_PIXELS_IN_FLIGHT` 1.2 億）：會不會死鎖（比上限大的照片、`pixels()` 失敗、panic 時 permit 有沒有還）；在 rayon 執行緒上用 Condvar 等會不會卡住整個 pool。
+  - `Importing`：同時兩個 `run_import` 第二個回錯誤；`spawn_blocking` 被 drop／panic 時鎖有沒有放掉；`cancel_import` 沒在跑時回 false。
+  - scan：資料夾只看第一層、略過隱藏檔、同一檔被選兩次只列一次（`canonicalize`）、讀不到的資料夾；上千張時的速度（只讀檔頭和 EXIF，JPEG 沒 EXIF 時解碼器會讀整個檔）。
+  - 不認得的機型：和網站 `site/src/lib/cameras.mjs` 的 `cameraInfo`（只看 trim 過的 model）判斷一致嗎。
+- 現況：worktree `contact-sheet/.claude/worktrees/photo-import`，分支 `feat/photo-import`（還沒 push、沒開 PR），從 main `f6bcf3c` 長出來，實作 commit `11187dd` 加這份交接 commit。沒有沒提交的改動。本機 `pnpm build`、`pnpm test`（vitest 91）、`pnpm test:rust`（lib 103＋1 個 `--release` 才跑、bridge 15、bridge bin 7、bindings 1、panic_log 1；import 14 個是新的）、`pnpm lint`、`pnpm lint:rust`（clippy 無警告）、`pnpm deny` 全過；commit 時 pre-commit 的 `pnpm check` 也過。改壞檢查做過：拿掉隱藏檔略過、取消檢查、額度等待、解碼器 EXIF、同批去重，各自有測試變紅。
+- 範圍：`git diff main...feat/photo-import`。新檔 `src-tauri/src/photo/import.rs`、`import_tests.rs`；改 `process.rs`（`identify`、`pixels`、`ProcessError::Unsupported`、`exif_from_raw`）、`process_tests.rs`、`original.rs`（`open()`）、`store.rs`（`imported_at`、`Write` 加 Deserialize／specta::Type）、`commands.rs`（3 個指令）、`events.rs`、`ipc.rs`、`lib.rs`（manage `Importing`）、`tests/bridge.rs`、`src/ipc/bindings.ts`、`Cargo.toml`（rayon）。計畫 `contact-sheet/docs/plans/2026-12-09-app-v1.md`「資料形狀／後端」的 import 部分和「### 4. `photo-import`」底下的「實作完和上面寫的不一樣的地方」；規格 `contact-sheet/docs/specs/2026-12-09-app-v1-design.md`「照片處理」「匯入流程」。
+- 下一步：審查，報告寫 `contact-sheet/.decisions/audit-photo-import.md`（目標、發現附重現方式、捨棄的懷疑），寫完用 `/next-session --repo contact-sheet --task fix --name "photo-import 修審查"` 交棒。修審查的 session：修完 → 全部測試 → push、`gh pr create`（附測試數字）→ CI 全過 → `gh pr merge --merge`（單獨一行、帶 `--repo Zuexx/contact-sheet`）→ 清 worktree → 下一個單位 5 `ui-library`。
+- 已定案（user 2026-12-09，不要再問）：規格全部；相機表在 `site/src/data/cameras.json`；移除照片時文章裡出現 id 字串就擋。
+- agent 決定、user 沒逐項確認：計畫單位 4 底下「實作完和上面寫的不一樣的地方」那幾條（`Done` 帶 source、`Camera` struct、像素額度 1.2 億、隱藏檔略過、`imported` 用本機日期、`cameras.json` 讀不到就不列）。
+- 注意：
+  - main 工作目錄的 `contact-sheet/HANDOFF.md` 是這份交接的未提交副本（分支上有同樣內容的 commit）；之後 `git pull` main 前先 `git checkout HANDOFF.md`。
+  - 不要自己推 `content` 分支（對外動作，留到單位 9）。
+  - `cargo fmt --check` 本來就不過（repo 沒套 rustfmt），不算發現。
+  - debug 測試約 8–20 秒；`pnpm deny` 印的 unmatched license allowance 是警告，本來就有。
+  - repo 是 public。
+
+## 2026-12-09 單位 4 開始實作時的紀錄（已實作，見上面）
 - 目標：實作 app 第一版單位 4 `photo-import`（匯入批次），讓它合進 main。
 - 現況：main 在 `f6bcf3c`，單位 1（PR #3）、2（PR #4）、3（PR #5）都合了，沒有開著的 worktree 和 PR。main 工作目錄只有這份 `contact-sheet/HANDOFF.md` 沒提交（main 有分支保護，不能直接 push）；開 worktree 後把這份帶過去，和實作一起提交，main 工作目錄再 `git checkout HANDOFF.md`。合併前的最後一次本機測試（單位 3 rebase 到 main 之後）：vitest 91、cargo lib 89（另有 1 個要 `--release` 才跑）、bridge 14、bridge bin 7、bindings 1、panic_log 1，clippy、deny、`cd site && npm run check` 全過；PR #5 的 CI（mac、windows、e2e-app）全過。
 - 下一步：讀 `contact-sheet/PLAN.md`、規格 `contact-sheet/docs/specs/2026-12-09-app-v1-design.md`「匯入」、計畫 `contact-sheet/docs/plans/2026-12-09-app-v1.md`「資料形狀／後端」和「### 4. `photo-import`」。開 worktree `contact-sheet/.claude/worktrees/photo-import`（分支 `feat/photo-import`）→ 照計畫寫測試再實作 `src-tauri/src/photo/import.rs`、指令 `scan_import`／`run_import`／`cancel_import`、事件 `ImportEvent` → `pnpm build && pnpm test && pnpm test:rust && pnpm lint && pnpm lint:rust && pnpm deny` 全過 → 更新 PLAN.md 進度 → commit → 用 `/next-session --repo contact-sheet --task review --name "photo-import 審查"` 交給獨立審查（計畫標明單位 4 要審查）。
