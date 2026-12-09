@@ -1,5 +1,18 @@
 # Contact Sheet 交接
 
+## 下一個 session（2026-12-09，模型：opus）
+- 目標：實作 app 第一版單位 5 `ui-library`（主畫面：格狀 A、單張 C、第一次開啟選 repo），截圖給 user 看觀感，讓它合進 main。
+- 現況：main 在 `cec4eb9`（單位 4 `photo-import` 的 PR #7 已合，CI mac／windows／e2e-app 全過）。單位 1–4 都合了，沒有開著的 worktree 和 PR。main 工作目錄只有這份 `contact-sheet/HANDOFF.md` 沒提交（main 有分支保護，不能直接 push）。最後一次本機測試：vitest 91、cargo lib 108（另有 1 個 `--release` 才跑）、bridge 15、bridge bin 7、bindings 1、panic_log 1，clippy、deny 全過。
+- 下一步：讀 `contact-sheet/PLAN.md`、規格 `contact-sheet/docs/specs/2026-12-09-app-v1-design.md`、小樣 `contact-sheet/design/app-main.html`、計畫 `contact-sheet/docs/plans/2026-12-09-app-v1.md`「資料形狀／前端」和「### 5. `ui-library`」。開 worktree `contact-sheet/.claude/worktrees/ui-library`（分支 `feat/ui-library`），把這份 HANDOFF 帶過去和實作一起提交，main 工作目錄再 `git checkout HANDOFF.md` → 照計畫先寫 vitest／e2e 再實作 → `pnpm build && pnpm test && pnpm test:rust && pnpm lint && pnpm lint:rust && pnpm deny` 全過、e2e 照 README「e2e」跑（Mac 只能 `pnpm e2e:browser`）→ 截圖給 user 看觀感（計畫標「觀感，截圖給 user」，這一步要等 user）→ 更新 PLAN.md 進度 → commit → push、`gh pr create`（附測試數字）→ CI 全過 → `gh pr merge --merge`（單獨一行、帶 `--repo Zuexx/contact-sheet`）→ 清 worktree → 單位 6 `ui-import`。
+- 已定案（user 2026-12-09，不要再問）：規格全部；畫面格狀（A）和單張大圖（C）隨時切換、照 `design/app-main.html`；相機表在 `site/src/data/cameras.json`；移除照片時文章裡出現 id 字串就擋。
+- 注意：
+  - 後端指令和事件的型別在 `contact-sheet/src/ipc/bindings.ts`（specta 產生，`pnpm test:rust` 的 bindings 測試會重產）。相簿是 `album`（`Library` 直接用 `PhotoRecord`＋`unreadable`＋`total_bytes`），縮圖用 `image_bytes(id, size)` 回原始 bytes，改標題 `update_text`。
+  - 還沒問 user、單位 4 修審查時 agent 自己決定的：兩張不同照片算出同一個 id（檔名全是非 ASCII、同一秒，例如 `貓.jpg`／`狗.jpg`）時，不改 id 規則，改成偵測後擋下、要改檔名才能匯入（詳見計畫單位 4「審查」）。原本以為改 id 規則會動到網站既有網址，但網站現在還沒有照片，所以現在改的成本最低。user 如果想改成不用改檔名，就另開 PR，`src-tauri/src/photo/process.rs` 的 `photo_id` 和 `site/scripts/photos.mjs` 一起改。單位 5 不受影響。
+  - 介面文字一律 `tr("中文")`，英文放 `src/locales/en.ts`（`i18n.coverage.test.ts` 會檢查）。
+  - worktree 沒有 `site/node_modules`，要跑 `cd site && npm run check` 時 `ln -s ../../../../site/node_modules site/node_modules`，用完刪掉。
+  - 不要自己推 `content` 分支（對外動作，留到單位 9）。`cargo fmt --check` 本來就不過。
+  - repo 是 public。
+
 ## 2026-12-09 單位 4 修審查時的紀錄（3 條全修，見 PLAN.md 和計畫單位 4「審查」）
 - 目標：修 app 第一版單位 4 `photo-import` 的審查發現，然後讓它合進 main。
 - 現況：worktree `contact-sheet/.claude/worktrees/photo-import`，分支 `feat/photo-import`（還沒 push、沒開 PR），比 main `f6bcf3c` 多實作 `11187dd` 和交接 `2e50c6a` 兩個 commit。worktree 沒有沒提交的改動。審查 session 沒有改程式。上次全部測試：vitest 91、cargo lib 103（另有 1 個 `--release` 才跑）、bridge 15、bridge bin 7、bindings 1、panic_log 1，clippy、deny 全過。

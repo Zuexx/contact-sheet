@@ -1,0 +1,56 @@
+import { useState } from "react";
+import { tr } from "../i18n";
+import { WARN_AT, formatBytes, nearLimit, type Mode } from "../library";
+import { LangMenu } from "./LangMenu";
+
+interface Props {
+  count: number;
+  totalBytes: number;
+  unreadable: readonly string[];
+  mode: Mode;
+  canSingle: boolean;
+  repo: string;
+  onMode(mode: Mode): void;
+  onPick(): Promise<string | null>;
+}
+
+export function Toolbar({ count, totalBytes, unreadable, mode, canSingle, repo, onMode, onPick }: Props) {
+  const [settings, setSettings] = useState(false);
+  const [pickError, setPickError] = useState<string | null>(null);
+  const pick = async () => {
+    const error = await onPick();
+    setPickError(error);
+    if (error === null) setSettings(false);
+  };
+  return (
+    <header className="toolbar">
+      <h1>Contact Sheet</h1>
+      <span className="count">{tr("{count} 張 · {size}", { n: count, count: count.toLocaleString("en-US"), size: formatBytes(totalBytes) })}</span>
+      <div className="mode-switch" role="group" aria-label={tr("顯示方式")}>
+        <button className={mode === "grid" ? "on" : ""} onClick={() => onMode("grid")}>{tr("格狀")}</button>
+        <button className={mode === "single" ? "on" : ""} disabled={!canSingle} onClick={() => onMode("single")}>{tr("單張")}</button>
+      </div>
+      {nearLimit(count) && (
+        <span className="warn" title={tr("Cloudflare Pages 一次部署最多 20,000 個檔案，GitHub 建議 repo 不超過 1–5 GB。該把照片搬到 R2 了。")}>
+          {tr("照片已達 {n} 張", { n: WARN_AT.toLocaleString("en-US") })}
+        </span>
+      )}
+      {unreadable.length > 0 && (
+        <span className="warn" title={unreadable.join("\n")}>{tr("{n} 個照片檔讀不了", { n: unreadable.length })}</span>
+      )}
+      <span className="grow" />
+      <div className="settings-wrap">
+        <button className="settings-btn" onClick={() => setSettings(!settings)}>{tr("設定")}</button>
+        {settings && (
+          <div className="settings">
+            <div className="settings-label">{tr("contact-sheet 資料夾")}</div>
+            <div className="repo-path">{repo}</div>
+            <button onClick={() => void pick()}>{tr("換資料夾…")}</button>
+            {pickError !== null && <p className="error">{pickError}</p>}
+          </div>
+        )}
+      </div>
+      <LangMenu />
+    </header>
+  );
+}

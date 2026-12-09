@@ -1,54 +1,61 @@
-import { useState } from "react";
-import { loadLang, tr } from "./i18n";
-import { LANG_ORDER, langLabel, localeShort, switchLang, sysLang } from "./lang";
-import { cleanName } from "./hello";
-import { commands } from "./ipc/bindings";
-import { useEventCount } from "./hooks/useEventCount";
+import { useCallback, useMemo, useState } from "react";
+import { FirstRun } from "./components/FirstRun";
+import { Grid } from "./components/Grid";
+import { EditPanel } from "./components/EditPanel";
+import { Single } from "./components/Single";
+import { Toolbar } from "./components/Toolbar";
+import { useLibrary } from "./hooks/useLibrary";
+import { useLibraryKeys } from "./hooks/useLibraryKeys";
+import { tr } from "./i18n";
+import { backToGrid, enterSingle, neighbor, newestFirst, select, type Mode, type View } from "./library";
 
 export default function App() {
-  const [name, setName] = useState("");
-  const [reply, setReply] = useState("");
-  const [error, setError] = useState("");
-  const [menu, setMenu] = useState(false);
-  const greeted = useEventCount("greeted");
+  const library = useLibrary();
+  const { state } = library;
+  const [view, setView] = useState<View>({ mode: "grid", current: null });
 
-  async function sendHello() {
-    const n = cleanName(name);
-    if (n === null) return;
-    try {
-      setReply(await commands.hello(n));
-      setError("");
-    } catch (e) {
-      setReply("");
-      setError(String(e));
-    }
-  }
+  const photos = useMemo(() => (state.kind === "ready" ? newestFirst(state.photos) : []), [state]);
+  const order = useMemo(() => photos.map((p) => p.id), [photos]);
+  const current = photos.find((p) => p.id === view.current) ?? photos[0] ?? null;
+  const shown: View = { ...view, current: current?.id ?? null };
+
+  const enter = useCallback(() => setView((v) => enterSingle({ ...v, current: v.current ?? order[0] ?? null })), [order]);
+  const back = useCallback(() => setView(backToGrid), []);
+  const step = useCallback((delta: 1 | -1) => setView((v) => {
+    const next = neighbor(order, v.current ?? order[0] ?? null, delta);
+    return next === null ? v : select(v, next);
+  }), [order]);
+  useLibraryKeys({ mode: shown.mode, enter, back, step });
+
+  if (state.kind === "loading") return <main className="loading" />;
+  if (state.kind === "choose") return <FirstRun error={state.error} onPick={() => void library.pick()} />;
+
+  const pickMode = (mode: Mode) => setView((v) => (mode === "grid" ? backToGrid(v) : enterSingle({ ...v, current: current?.id ?? null })));
+  const choose = (id: string) => setView((v) => select(v, id));
+  const open = (id: string) => setView((v) => enterSingle(select(v, id)));
 
   return (
-    <main className="app">
-      <div className="lang">
-        <button className="lang-btn" title={tr("介面語言")} onClick={() => setMenu(!menu)}>🌐 {localeShort()}</button>
-        {menu && (
-          <ul className="lang-menu">
-            {LANG_ORDER.map((l) => (
-              <li key={l}>
-                <button className={loadLang() === l ? "on" : ""} onClick={() => { setMenu(false); switchLang(l); }}>
-                  {langLabel(l, sysLang())}
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
-      <h1>Contact Sheet</h1>
-      <p className="sub">{tr("用這個範本快速開新的原型專案")}</p>
-      <form className="row" onSubmit={(e) => { e.preventDefault(); void sendHello(); }}>
-        <input value={name} aria-label={tr("你的名字")} placeholder={tr("輸入名字")} onChange={(e) => setName(e.target.value)} />
-        <button type="submit">{tr("打招呼")}</button>
-      </form>
-      {reply && <p className="reply">{reply}</p>}
-      {error && <p className="error">{error}</p>}
-      {greeted > 0 && <p className="greeted">{tr("後端事件：打過 {n} 次招呼", { n: greeted })}</p>}
-    </main>
+    <div className="app">
+      <Toolbar
+        count={photos.length}
+        totalBytes={state.totalBytes}
+        unreadable={state.unreadable}
+        mode={shown.mode}
+        canSingle={current !== null}
+        repo={state.repo}
+        onMode={pickMode}
+        onPick={library.pick}
+      />
+      {shown.mode === "single" && current !== null ? (
+        <Single photos={photos} photo={current} unpublished={state.unpublished} onSelect={choose} onSaved={library.saved} />
+      ) : (
+        <div className="library">
+          <Grid photos={photos} unpublished={state.unpublished} current={shown.current} onSelect={choose} onOpen={open} />
+          {current === null
+            ? <aside className="edit empty">{tr("匯入照片後在這裡寫標題和說明")}</aside>
+            : <EditPanel key={current.id} photo={current} preview onSaved={library.saved} />}
+        </div>
+      )}
+    </div>
   );
 }
