@@ -1,6 +1,23 @@
 # Contact Sheet 交接
 
 ## 下一個 session（2026-12-10，模型：opus）
+- 目標：app 第一版 10 個單位都合進 main 了。這次做 PLAN.md「待辦」裡不用等 user 的那條：清掉 `site/` 裡 lint 沒查到的註解（`site/src/styles/global.css`、`site/src/lib/rehype-photos.mjs`、`site/astro.config.mjs`），改成名稱，或把說明移到 `site/README.md`。同一個 PR 順手修 PLAN.md「目前進度」：單位 8、9 那兩行還寫著「待審查」，改成已合（PR #14、#15），最後加一行「2026-12-10 app 第一版完成，等 user 第一次真的發布」。
+- 現況：main 在 `e158bc9`（#15 合併），沒有開著的 worktree、PR 或分支。main 工作目錄只有這份 `contact-sheet/HANDOFF.md` 沒提交。單位 9 合併前的本機全測：vitest 168、cargo lib 138（另外 1 個要 `--release` 才跑）、bridge 15、bridge bin 7、bindings 1、panic_log 1；build、lint、clippy、deny、`cd site && npm run check` 全過；`pnpm e2e:browser` 12 個流程全過。PR #15 的 CI（mac、windows、e2e-app、site、deny）全過。
+- 下一步：開 worktree `contact-sheet/.claude/worktrees/site-comments`（分支 `chore/site-comments`），把這份 HANDOFF 帶過去一起提交，main 工作目錄再 `git checkout HANDOFF.md` → 改註解（網站輸出不能變：改之前和改之後各跑一次 `cd site && npm run build`，用 `diff -r` 比 `site/dist`，不同處只能是 `version.txt` 或時間戳）→ 想想能不能把「site 的 CSS／mjs 不寫註解」加進 lint（Home `lint/rules/`，照 Home AGENTS.md「修 agent 的錯」的順序；做得到就加）→ `pnpm lint`、`cd site && npm run check` 全過 → PR（`gh pr create` 附比對結果）→ CI 全過 → `gh pr merge <n> --merge --repo Zuexx/contact-sheet`（單獨一行）→ 清 worktree。
+- 已定案（user 2026-12-09，不要再問）：規格全部；畫面照 `design/app-main.html`；相機表在 `site/src/data/cameras.json`；移除照片時文章裡出現 id 字串就擋。
+- agent 決定、user 沒逐項確認：本機 main 有不只動內容的 commit（`blocked`）時擋下發布；`content` 上別台電腦的發布已合併時用 `--force-with-lease` 覆蓋；審查發現 4（重開時看不到「部署中」）不修（理由在計畫單位 9）。
+- 等 user（不是這次範圍，收尾時列給 user，不要開頭就問）：
+  - 第一次真的發布由 user 做：用 app 匯入一張照片 → 發布 → 驗 CI、auto-merge、`https://zuexx.pages.dev/version.txt` 有那個 commit、狀態列走到「已上線」。
+  - 兩張不同照片算出同一個 id 時，現在是擋下、要改檔名；要改 id 規則就另開 PR 改 `src-tauri/src/photo/process.rs` 的 `photo_id`（網站還沒有照片，現在改最便宜）。
+  - 手機首頁 LCP 約 4 秒：加 960 px 尺寸，或手機格子改用 640 px（畫質取捨）。
+- 注意：
+  - **不要自己推 `content` 分支**，也不要對真的 GitHub repo 跑發布。
+  - GitHub 的 macOS runner 常常排不到（等滿 15 分鐘被取消），`gh run rerun <id> --failed` 重跑就好。這次 #14 也遇到一次。
+  - 只在 unix 才跑的測試，它們用的輔助函式也要加 `#[cfg(unix)]`，不然 Windows clippy 會報 dead code（#14 踩過）。本機裝不了 Windows target，只能看 CI。
+  - worktree 沒有 `site/node_modules`：`ln -s ../../../../site/node_modules site/node_modules`，用完刪掉。
+  - `cargo fmt --check` 本來就不過。repo 是 public。
+
+## 2026-12-10 單位 8、9 修審查時的紀錄（4 條：修 3、不修 1；PR #14、#15 已合）
 - 目標：修 app 第一版單位 8 `publish-git`、單位 9 `ui-publish` 的審查發現，然後兩個都合進 main。
 - 現況：
   - 審查報告：`contact-sheet/.decisions/audit-publish.md`（gitignored）。實驗程式 `contact-sheet/.decisions/audit-publish-tests.rs`（E1–E8，用法寫在報告「重現方式」）；狀態機和 hook 的實驗寫在各條發現裡。審查 session 沒有改程式，兩個 worktree 都沒有沒提交的改動。

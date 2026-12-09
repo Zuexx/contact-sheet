@@ -46,6 +46,20 @@ app 匯入時遇到不認得的機型會列出 EXIF 的 Model 字串（DJI 通�
 
 全站樣式在 `src/styles/global.css`，最上面的變數（顏色、顆粒強度、字型、欄寬）是主要的調整點。
 
+風格是霧面黑機身、LCD 資訊列、底片顆粒。想換風格先改 `:root` 的變數：
+
+| 變數 | 是什麼 |
+|---|---|
+| `--bg` | 機身黑（頁面底色） |
+| `--bg-2` | 印樣底片片基（格子底色） |
+| `--fg` | 偏暖的相紙白（文字） |
+| `--accent` | 唯一的強調色，只用在快門鍵般的小地方 |
+| `--grain` | 底片顆粒強度，0 關閉（`body::after` 的雜訊圖） |
+| `--measure` | 文字欄寬 |
+| `--page` | 照片最大寬；文章裡的照片會跳出文字欄 |
+
+`.mark::after` 是標誌旁的快門鍵，`.finder` 是取景器四角框線、`::after` 是中央對焦點。
+
 ## 結構
 
 | 路徑 | 內容 |
@@ -53,9 +67,9 @@ app 匯入時遇到不認得的機型會列出 EXIF 的 Model 字串（DJI 通�
 | `public/photos/<id>/` | 640 / 1280 / 2048 px WebP |
 | `src/data/photos/<id>.json` | 拍攝參數、尺寸、模糊佔位圖（app 寫的） |
 | `src/data/cameras.json` | 機型對照表（app 和網站共用） |
-| `src/data/site.json` | 網站網址（`astro.config.mjs` 和 app 共用） |
+| `src/data/site.json` | 網站網址（`astro.config.ts` 和 app 共用） |
 | `src/content/posts/` | 文章 |
-| `src/lib/rehype-photos.mjs` | 把 `photo:<id>` 轉成 `<figure>` |
+| `src/lib/rehype-photos.ts` | Markdown 的 `![說明](photo:<id>)` 轉成帶 srcset 與拍攝參數的 `<figure>`；單獨一行的照片會換掉外層 `<p>`（`<figure>` 不能放在 `<p>` 裡） |
 | `scripts/verify-photos.ts` | `npm run build` 第一步：照片圖檔只能是乾淨的 WebP（沒有 EXIF／XMP／ICC）、JSON 只有已知欄位、圖和 JSON 對得上；不過就建置失敗，Cloudflare 不會部署 |
 | `src/lib/photo-audit.ts` | 上面那個檢查的判斷（測試 `npm test`，用 Node 內建的 `node:test`） |
 | `src/pages/` | `/` 印樣首頁、`/posts/`、`/photos/` 單張、`/cameras/` 依機身、`/rss.xml` |
@@ -68,7 +82,7 @@ app 匯入時遇到不認得的機型會列出 EXIF 的 Model 字串（DJI 通�
 2. Production branch `main`；Framework preset **Astro**；Build command `npm run build`（`site/` 用 npm）；Output `dist`；Root directory `site`
 3. 環境變數 `NODE_VERSION` = `24`（`package.json` 要求 Node ≥ 22.23.4，Cloudflare 預設版本不一定夠）
 4. Settings → Builds → Build watch paths 填 `site/*`（只改 app 的 commit 不重建）；Branch deployments 的 Preview 關掉（app 發布推的 `content` 分支不必多建一次）
-5. 專案名稱被用掉時，改 `astro.config.mjs` 的 `site`
+5. 專案名稱被用掉時，改 `src/data/site.json` 的 `url`（網站和 app 都讀它）
 
 之後每次 `git push` 都會自動部署。
 

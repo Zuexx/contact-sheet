@@ -94,7 +94,7 @@ fn site_url_comes_from_site_json() {
 #[test]
 fn the_site_project_has_a_site_json() {
     let repo = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
-    assert!(site_url(&repo).is_some(), "site/src/data/site.json 要有 https 網址，astro.config.mjs 和 app 都讀它");
+    assert!(site_url(&repo).is_some(), "site/src/data/site.json 要有 https 網址，astro.config.ts 和 app 都讀它");
 }
 
 #[test]

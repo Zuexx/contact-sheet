@@ -1,4 +1,4 @@
-import { cameraInfo } from './cameras.mjs';
+import { cameraInfo } from './cameras';
 
 export interface Photo {
   id: string;
