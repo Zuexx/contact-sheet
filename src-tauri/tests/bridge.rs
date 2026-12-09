@@ -162,7 +162,10 @@ fn every_registered_command_is_reachable_through_the_bridge() {
             "list_photos",
             "update_text",
             "remove_photo",
-            "photo_image"
+            "photo_image",
+            "scan_import",
+            "run_import",
+            "cancel_import"
         ]
     );
     let b = Bridge::start();
@@ -326,6 +329,36 @@ fn photo_commands_work_through_the_bridge_and_images_come_back_as_raw_bytes() {
     std::fs::remove_file(repo.0.join("site/src/content/posts/a.md")).unwrap();
     assert_eq!(b.invoke("remove_photo", serde_json::json!({ "id": id })).code, 200);
     assert!(!repo.0.join("site/public/photos").join(id).exists());
+}
+
+#[test]
+fn import_commands_scan_run_and_report_progress_through_the_bridge() {
+    let repo = contact_sheet_repo("20240501-093000-a", b"webp");
+    let originals = Tmp::new("originals");
+    let photo = originals.0.join("scan.png");
+    image::RgbImage::from_pixel(8, 8, image::Rgb([10, 20, 30])).save(&photo).unwrap();
+    std::fs::write(originals.0.join("notes.txt"), "hello").unwrap();
+    let b = Bridge::start();
+    let path = repo.0.to_string_lossy().into_owned();
+    assert_eq!(b.invoke("choose_repo", serde_json::json!({ "path": path })).code, 200);
+
+    let scanned = b.invoke("scan_import", serde_json::json!({ "paths": [originals.0.to_string_lossy()] })).json();
+    let kinds: Vec<&str> = scanned.as_array().unwrap().iter().map(|c| c["kind"].as_str().unwrap()).collect();
+    assert_eq!(kinds, ["Unsupported", "New"], "{scanned}");
+    let id = scanned[1]["id"].as_str().unwrap().to_string();
+
+    assert_eq!(b.invoke("cancel_import", serde_json::json!({})).json(), serde_json::json!(false));
+    let rx = b.events();
+    let jobs = serde_json::json!({ "jobs": [{ "source": photo.to_string_lossy(), "mode": "New" }] });
+    let summary = b.invoke("run_import", jobs);
+    assert_eq!(summary.code, 200, "{}", summary.body);
+    assert_eq!(
+        summary.json(),
+        serde_json::json!({ "done": 1, "failed": 0, "cancelled": 0, "unknown_cameras": [] })
+    );
+    let event = rx.recv_timeout(Duration::from_secs(10)).unwrap();
+    assert_eq!(event["payload"], serde_json::json!({ "kind": "Done", "source": photo.to_string_lossy(), "id": id }));
+    assert!(repo.0.join("site/public/photos").join(&id).join("640.webp").exists());
 }
 
 #[test]

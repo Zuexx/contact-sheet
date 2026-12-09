@@ -30,9 +30,9 @@ zuexx 的照片與文字。一個 repo 兩個部分：
 - 2026-12-09 單位 1 `ci-content` 實作完（分支 `feat/ci-content`）：`.github/content-paths`、`scripts/changes.ts`、CI `changes` job＋step 層 if、`content-pr.yml`、pre-commit 略過純內容。獨立審查一條發現（main 連續 push 被取消時漏測）已修：push main 一律全測，比較範圍改由 `changes.ts` 的 `diffScope` 決定
 - 2026-12-09 單位 2 `photo-process` 實作完（分支 `feat/photo-process`）：`src-tauri/src/photo/`（`record.rs`、`original.rs`、`process.rs`，測試 `process_tests.rs`、測試圖產生器 `test_images.rs`），獨立審查 6 條發現：修了 4 條（透明 PNG／WebP 保留 alpha、主色不算透明像素；壞掉的 RGB ICC 改成忽略；像素上限改成跟 sharp 一樣 2.68 億、記憶體上限跟著放寬，16-bit GFX100 TIFF 讀得了；libvips 寫的 `Exif\0\0` 開頭的 WebP EXIF 讀得到），縮放不再複製整張原圖。23 個測試＋1 個 `--release` 才跑的大圖測試
 - 2026-12-09 單位 3 `photo-store` 實作完（分支 `feat/photo-store`）：`photo/store.rs`（原子寫入、當掉後收拾、改標題、移除擋下）、`settings.rs`、`publish.rs` 的待發布清單、6 個指令；相機表搬到 `site/src/data/cameras.json`。獨立審查 7 條發現全修（`.decisions/audit-photo-store.md`）：store 的寫入同一時間只跑一個（同時改標題不再報錯、Replace 不蓋掉剛改的標題）；照片沒有圖片資料夾時 Replace 失敗不留新圖；整數照 JS 寫成 `28`；不刪不認得的 `.tmp-*`；`AD` 不算待發布；照片或文章資料夾不存在時當成空的。store 41、publish 8、settings 8 個測試
+- 2026-12-09 單位 4 `photo-import` 實作完（分支 `feat/photo-import`）：`photo/import.rs`（scan 只讀檔頭和 EXIF 算 id，列出新照片／已匯入／同批重複／不支援；run 用 rayon 並行、可取消、逐張事件、列出不認得的機型；同時處理的像素總數限 1.2 億），指令 `scan_import`／`run_import`／`cancel_import`。獨立審查 3 條發現全修（`.decisions/audit-photo-import.md`）：同 id 不同檔名的照片不算重複、Replace 不會蓋掉別張；取消也擋住在等額度的照片，原檔拿到額度才讀；選到 FIFO 不再卡住。import 18 個測試
 
 ## 待辦
 - 照片超過 3,000 張前，把 `public/photos/` 搬到 Cloudflare R2（Pages 一次部署上限 20,000 檔、GitHub repo 建議 1–5 GB）
 - `site/` 裡 lint 沒查到的註解（`global.css`、`rehype-photos.mjs`、`astro.config.mjs`；`cameras.mjs` 已清）不符合「不寫註解」，改成名稱或移到 `site/README.md`
 - CMYK JPEG 的內嵌描述檔被忽略，顏色偏掉（image crate 用簡單公式轉 RGB）；JPEG 壓縮（YCbCr）的 TIFF 讀不了。相機不會輸出這兩種，遇到再做（審查 `.decisions/audit-photo-process.md` 第 4、6 條）
-- 單位 4 用 rayon 平行處理時要限制同時處理的大圖數：一張 1 億像素 16-bit TIFF 解碼峰值約 1–2 GB

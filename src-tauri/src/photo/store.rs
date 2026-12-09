@@ -4,6 +4,9 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard};
+use std::time::SystemTime;
+
+use serde::Deserialize;
 
 use super::process::{Processed, webp_has_metadata};
 use super::record::PhotoRecord;
@@ -94,7 +97,7 @@ impl PhotoId {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, specta::Type)]
 pub enum Write {
     New,
     Replace,
@@ -113,6 +116,7 @@ pub enum Step {
 pub enum StoreError {
     BadId(String),
     Exists(String),
+    OtherPhoto { id: String, file: String },
     NotFound(String),
     Metadata(u32),
     Io(io::Error),
@@ -124,6 +128,10 @@ impl fmt::Display for StoreError {
         let text = match self {
             Self::BadId(id) => trf!("照片 id 格式不對：{id}", "Invalid photo id: {id}"),
             Self::Exists(id) => trf!("照片已經存在：{id}", "Photo already exists: {id}"),
+            Self::OtherPhoto { id, file } => trf!(
+                "已匯入的「{file}」也是 id {id}，這是另一張照片；改檔名再匯入",
+                "The imported \"{file}\" already has id {id} and is a different photo; rename the file and import again"
+            ),
             Self::NotFound(id) => trf!("找不到照片：{id}", "Photo not found: {id}"),
             Self::Metadata(size) => {
                 trf!("{size} px 的輸出檔帶有 metadata，已取消", "The {size} px output still has metadata; cancelled")
@@ -167,6 +175,9 @@ pub(crate) fn commit_photo_with(
         Write::New => {}
         Write::Replace => {
             if let Some(old) = read_existing(paths, &id)? {
+                if !same_original(&old.file, &record.file) {
+                    return Err(StoreError::OtherPhoto { id: id.0, file: old.file });
+                }
                 record.title = old.title;
                 record.caption = old.caption;
             }
@@ -395,6 +406,29 @@ pub fn album(paths: &RepoPaths) -> io::Result<Album> {
         }
     }
     Ok(Album { photos, unreadable, total_bytes })
+}
+
+pub struct Imported {
+    pub at: SystemTime,
+    pub file: Option<String>,
+}
+
+pub fn imported(paths: &RepoPaths, id: &PhotoId) -> Result<Option<Imported>, StoreError> {
+    for path in [paths.json(id), paths.image_dir(id)] {
+        match fs::metadata(&path) {
+            Ok(meta) => {
+                let file = read_existing(paths, id)?.map(|record| record.file);
+                return Ok(Some(Imported { at: meta.modified()?, file }));
+            }
+            Err(e) if e.kind() == io::ErrorKind::NotFound => {}
+            Err(e) => return Err(e.into()),
+        }
+    }
+    Ok(None)
+}
+
+pub fn same_original(a: &str, b: &str) -> bool {
+    a.to_lowercase() == b.to_lowercase()
 }
 
 pub fn image_bytes(paths: &RepoPaths, id: &str, size: u32) -> Result<Vec<u8>, StoreError> {

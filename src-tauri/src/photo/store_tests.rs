@@ -153,6 +153,22 @@ fn replace_keeps_title_and_caption() {
 }
 
 #[test]
+fn replace_refuses_a_different_original_with_the_same_id() {
+    let r = repo();
+    existing(&r);
+    let before = snapshot(&r);
+    let mut other = processed(ID, [0, 0, 200]);
+    other.record.file = "DSC-0012.JPG".to_string();
+    let err = commit_photo(&r.paths, other, Write::Replace).expect_err("must refuse");
+    assert!(matches!(&err, StoreError::OtherPhoto { file, .. } if file == "DSC_0012.JPG"), "{err:?}");
+    assert_eq!(snapshot(&r), before);
+
+    let mut renamed = processed(ID, [0, 0, 200]);
+    renamed.record.file = "dsc_0012.jpg".to_string();
+    commit_photo(&r.paths, renamed, Write::Replace).expect("same name in another case is the same original");
+}
+
+#[test]
 fn replace_drops_sizes_the_new_photo_does_not_have() {
     let r = repo();
     let mut big = processed(ID, [200, 0, 0]);

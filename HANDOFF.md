@@ -1,6 +1,59 @@
 # Contact Sheet 交接
 
-## 下一個 session（2026-12-09，模型：opus）
+## 2026-12-09 單位 4 修審查時的紀錄（3 條全修，見 PLAN.md 和計畫單位 4「審查」）
+- 目標：修 app 第一版單位 4 `photo-import` 的審查發現，然後讓它合進 main。
+- 現況：worktree `contact-sheet/.claude/worktrees/photo-import`，分支 `feat/photo-import`（還沒 push、沒開 PR），比 main `f6bcf3c` 多實作 `11187dd` 和交接 `2e50c6a` 兩個 commit。worktree 沒有沒提交的改動。審查 session 沒有改程式。上次全部測試：vitest 91、cargo lib 103（另有 1 個 `--release` 才跑）、bridge 15、bridge bin 7、bindings 1、panic_log 1，clippy、deny 全過。
+- 審查報告：`contact-sheet/.decisions/audit-photo-import.md`（gitignored）。實驗程式在 `contact-sheet/.decisions/audit-photo-import-tests.rs`，用法寫在報告的「重現方式」。三條發現：
+  1. 檔名全是非 ASCII、拍攝時間同一秒的兩張不同照片，id 都是 `20240501-093000-`：scan 會說「已匯入／同批重複」，Replace 會把別張照片蓋掉（實測）。id 規則和 `site/scripts/photos.mjs` 一樣，修法要自己判斷（Duplicate 判斷也比對記錄的 `file`、slug 空的時候改用內容雜湊……）；動到 id 規則時，app 和網站要在同一個 PR 一起改。
+  2. 取消擋不住正在等像素額度的照片（實測：第一張完成時取消，後面 3 張大圖照樣寫入），而且 `import_one` 在拿額度前就把整個原檔讀進記憶體。方向：拿到 permit 後再檢查一次 cancel；`pixels()` 改成只讀檔頭，讀檔移到拿到 permit 之後。
+  3. 直接選到 FIFO 時 scan 永遠卡住（實測 3 秒逾時）。直接選的路徑也要求 `is_file()`。
+- 下一步：逐條判斷 → 修掉成立的並補測試（先寫會紅的測試）→ `pnpm build && pnpm test && pnpm test:rust && pnpm lint && pnpm lint:rust && pnpm deny` 全過 → 更新 PLAN.md 進度（單位 4 加一行，附審查結果）→ commit → push、`gh pr create`（附測試數字）→ CI 全過 → `gh pr merge --merge`（單獨一行、帶 `--repo Zuexx/contact-sheet`）→ 清 worktree → 下一個單位 5 `ui-library`（計畫 `contact-sheet/docs/plans/2026-12-09-app-v1.md`）。
+- 已定案（user 2026-12-09，不要再問）：規格全部；相機表在 `site/src/data/cameras.json`；移除照片時文章裡出現 id 字串就擋。
+- 注意：
+  - main 工作目錄的 `contact-sheet/HANDOFF.md` 沒有提交，裡面有別的 session 加的「Cloudflare Pages 已連（PR #6）」。main 現在可能已經比 `f6bcf3c` 新（PR #6），開 PR 前先把 `feat/photo-import` rebase 到最新的 main；`git pull` main 前先把這份 HANDOFF 帶進分支或 `git checkout HANDOFF.md`。
+  - 寫入一律走 `store::commit_photo`，它自己會拿鎖，呼叫前不要自己拿（std Mutex 不能重入）。
+  - 發現 2 的實驗要用 release 跑（第一次編譯約 7 分鐘）；debug 測試約 8–20 秒。
+  - 不要自己推 `content` 分支（對外動作，留到單位 9）。`cargo fmt --check` 本來就不過。
+  - repo 是 public。
+
+## 2026-12-09 單位 4 交給審查時的紀錄（已審查，3 條發現，見 `.decisions/audit-photo-import.md`）
+- 目標：獨立審查 app 第一版單位 4 `photo-import`（匯入批次：scan 列出新照片／已匯入／同批重複／不支援、run 並行處理＋取消＋逐張事件、不認得的機型、大圖同時處理的像素上限）。你沒看過實作過程，照 Home `.claude/skills/pstack/SKILL.md`「拷問改動」做：試著弄壞、每個發現用實際執行證明，只報不改。
+- 重點：
+  - 反目標「原圖被修改、搬走或刪除」：`import.rs` 只經 `Original`（`read`／`open`／`modified`）碰原圖嗎？前端傳的 `source` 是任意路徑（指到 repo 裡的檔案、符號連結、`site/public/photos/<id>/640.webp` 自己）會怎樣。
+  - scan 算的 id 和 run 時 `process()` 算的是否永遠一樣（`process::identify` vs `process`：EXIF 在容器和解碼器兩處、時間格式錯、沒有 EXIF 用修改時間、檔名大小寫／中文）。不一樣時 Replace／New 會不會寫錯照片。
+  - 取消：`cancel` 在 rayon `par_iter` 中途設，已開始的做完、沒開始的沒有輸出；取消和寫入（`store::commit_photo` 的全域鎖）之間會不會留半張。
+  - `Budget`（`MAX_PIXELS_IN_FLIGHT` 1.2 億）：會不會死鎖（比上限大的照片、`pixels()` 失敗、panic 時 permit 有沒有還）；在 rayon 執行緒上用 Condvar 等會不會卡住整個 pool。
+  - `Importing`：同時兩個 `run_import` 第二個回錯誤；`spawn_blocking` 被 drop／panic 時鎖有沒有放掉；`cancel_import` 沒在跑時回 false。
+  - scan：資料夾只看第一層、略過隱藏檔、同一檔被選兩次只列一次（`canonicalize`）、讀不到的資料夾；上千張時的速度（只讀檔頭和 EXIF，JPEG 沒 EXIF 時解碼器會讀整個檔）。
+  - 不認得的機型：和網站 `site/src/lib/cameras.mjs` 的 `cameraInfo`（只看 trim 過的 model）判斷一致嗎。
+- 現況：worktree `contact-sheet/.claude/worktrees/photo-import`，分支 `feat/photo-import`（還沒 push、沒開 PR），從 main `f6bcf3c` 長出來，實作 commit `11187dd` 加這份交接 commit。沒有沒提交的改動。本機 `pnpm build`、`pnpm test`（vitest 91）、`pnpm test:rust`（lib 103＋1 個 `--release` 才跑、bridge 15、bridge bin 7、bindings 1、panic_log 1；import 14 個是新的）、`pnpm lint`、`pnpm lint:rust`（clippy 無警告）、`pnpm deny` 全過；commit 時 pre-commit 的 `pnpm check` 也過。改壞檢查做過：拿掉隱藏檔略過、取消檢查、額度等待、解碼器 EXIF、同批去重，各自有測試變紅。
+- 範圍：`git diff main...feat/photo-import`。新檔 `src-tauri/src/photo/import.rs`、`import_tests.rs`；改 `process.rs`（`identify`、`pixels`、`ProcessError::Unsupported`、`exif_from_raw`）、`process_tests.rs`、`original.rs`（`open()`）、`store.rs`（`imported_at`、`Write` 加 Deserialize／specta::Type）、`commands.rs`（3 個指令）、`events.rs`、`ipc.rs`、`lib.rs`（manage `Importing`）、`tests/bridge.rs`、`src/ipc/bindings.ts`、`Cargo.toml`（rayon）。計畫 `contact-sheet/docs/plans/2026-12-09-app-v1.md`「資料形狀／後端」的 import 部分和「### 4. `photo-import`」底下的「實作完和上面寫的不一樣的地方」；規格 `contact-sheet/docs/specs/2026-12-09-app-v1-design.md`「照片處理」「匯入流程」。
+- 下一步：審查，報告寫 `contact-sheet/.decisions/audit-photo-import.md`（目標、發現附重現方式、捨棄的懷疑），寫完用 `/next-session --repo contact-sheet --task fix --name "photo-import 修審查"` 交棒。修審查的 session：修完 → 全部測試 → push、`gh pr create`（附測試數字）→ CI 全過 → `gh pr merge --merge`（單獨一行、帶 `--repo Zuexx/contact-sheet`）→ 清 worktree → 下一個單位 5 `ui-library`。
+- 已定案（user 2026-12-09，不要再問）：規格全部；相機表在 `site/src/data/cameras.json`；移除照片時文章裡出現 id 字串就擋。
+- agent 決定、user 沒逐項確認：計畫單位 4 底下「實作完和上面寫的不一樣的地方」那幾條（`Done` 帶 source、`Camera` struct、像素額度 1.2 億、隱藏檔略過、`imported` 用本機日期、`cameras.json` 讀不到就不列）。
+- 注意：
+  - main 工作目錄的 `contact-sheet/HANDOFF.md` 是這份交接的未提交副本（分支上有同樣內容的 commit）；之後 `git pull` main 前先 `git checkout HANDOFF.md`。
+  - 不要自己推 `content` 分支（對外動作，留到單位 9）。
+  - `cargo fmt --check` 本來就不過（repo 沒套 rustfmt），不算發現。
+  - debug 測試約 8–20 秒；`pnpm deny` 印的 unmatched license allowance 是警告，本來就有。
+  - repo 是 public。
+
+## 2026-12-09 單位 4 開始實作時的紀錄（已實作，見上面）
+- 目標：實作 app 第一版單位 4 `photo-import`（匯入批次），讓它合進 main。
+- 現況：main 在 `f6bcf3c`，單位 1（PR #3）、2（PR #4）、3（PR #5）都合了，沒有開著的 worktree 和 PR。main 工作目錄只有這份 `contact-sheet/HANDOFF.md` 沒提交（main 有分支保護，不能直接 push）；開 worktree 後把這份帶過去，和實作一起提交，main 工作目錄再 `git checkout HANDOFF.md`。合併前的最後一次本機測試（單位 3 rebase 到 main 之後）：vitest 91、cargo lib 89（另有 1 個要 `--release` 才跑）、bridge 14、bridge bin 7、bindings 1、panic_log 1，clippy、deny、`cd site && npm run check` 全過；PR #5 的 CI（mac、windows、e2e-app）全過。
+- 下一步：讀 `contact-sheet/PLAN.md`、規格 `contact-sheet/docs/specs/2026-12-09-app-v1-design.md`「匯入」、計畫 `contact-sheet/docs/plans/2026-12-09-app-v1.md`「資料形狀／後端」和「### 4. `photo-import`」。開 worktree `contact-sheet/.claude/worktrees/photo-import`（分支 `feat/photo-import`）→ 照計畫寫測試再實作 `src-tauri/src/photo/import.rs`、指令 `scan_import`／`run_import`／`cancel_import`、事件 `ImportEvent` → `pnpm build && pnpm test && pnpm test:rust && pnpm lint && pnpm lint:rust && pnpm deny` 全過 → 更新 PLAN.md 進度 → commit → 用 `/next-session --repo contact-sheet --task review --name "photo-import 審查"` 交給獨立審查（計畫標明單位 4 要審查）。
+- 已定案（user 2026-12-09，不要再問）：規格全部；相機表在 `site/src/data/cameras.json`；移除照片時文章裡出現 id 字串就擋。
+- agent 決定、user 沒逐項確認：單位 3 的「實作完和上面寫的不一樣的地方」（計畫裡）；單位 3 修審查時，store 的寫入用一把全域鎖（`store.rs` 的 `one_writer()`，在 `commit_photo`／`update_text`／`remove_photo`／`clean_leftovers` 裡面拿），同一時間只跑一個。
+- 注意：
+  - 寫入一律走 `store::commit_photo(paths, processed, Write::New | Write::Replace)`，它自己會拿鎖；不要在呼叫前自己拿鎖（std Mutex 不能重入，會卡死）。rayon 平行處理 `process()` 沒問題，寫入會自動排隊。
+  - 單位 4 用 rayon 時要限制同時處理的大圖數：一張 1 億像素 16-bit TIFF 解碼峰值約 1–2 GB（PLAN 待辦）。
+  - `process()` 在單位 2 修審查後的行為：透明圖保留 alpha、壞掉的 ICC 會被忽略、像素上限 2.68 億；時間改用 jiff（chrono 有 RUSTSEC 公告）。`Original::new(path)` 是讀原圖的唯一入口。
+  - 不要自己推 `content` 分支（對外動作，留到單位 9）。
+  - `cargo fmt --check` 本來就不過（repo 沒套 rustfmt）。
+  - worktree 沒有 `site/node_modules`，要跑 `npm run check` 時 `ln -s ../../../../site/node_modules site/node_modules`，用完刪掉。
+  - repo 是 public。
+
+## 2026-12-09 單位 3 交給審查時的紀錄（已審查、7 條全修，PR #5 已合）
 - 目標：獨立審查 app 第一版單位 3 `photo-store`（寫入、相簿、設定：照片寫進 repo 的原子性、當掉後收拾、改標題、移除擋下、待發布清單、選 repo、縮圖回原始 bytes）。你沒看過實作過程，照 Home `.claude/skills/pstack/SKILL.md`「拷問改動」做：試著弄壞、每個發現用實際執行證明，只報不改。
 - 重點：
   - 反目標「匯入到一半當掉，留下只做一半的照片」：`commit_photo_with` 每一步之間當掉（不只測試注入的點，也想想 rename 本身失敗、Windows 上 rename 資料夾、磁碟滿）後，`clean_leftovers` 能不能永遠回到「全舊」或「全新」；`recover` 的判斷（`.tmp-<id>.json` 在＝還沒提交）有沒有猜錯的情況。
@@ -55,6 +108,6 @@
   - debug 測試要約 7 秒（2100 px 的圖在 debug 縮放）。
   - `content` 分支真的跑一次是對外動作，留到單位 9 user 第一次發布時一起驗，不要自己推 `content`。
   - actionlint 沒跑過（安裝被 auto mode 擋）。
-  - 等 user：Cloudflare Pages 連 repo，Root directory 填 `site`（`site/README.md`「部署」）。單位 9 前要好。
+  - ~~等 user：Cloudflare Pages 連 repo~~ 2026-12-09 已連好（https://zuexx.pages.dev，PR #6）。
   - repo 是 public：草稿文章（`draft: true`）在 repo 看得到；commit 作者 email 公開。
   - main 工作目錄的 `contact-sheet/HANDOFF.md` 是這段交接的未提交副本（分支上有同樣內容的 commit）；之後 `git pull` main 前先 `git checkout HANDOFF.md`。

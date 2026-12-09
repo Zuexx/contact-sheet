@@ -1,0 +1,400 @@
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::time::SystemTime;
+
+use exif::Tag;
+use image::{RgbImage, RgbaImage};
+use tempfile::TempDir;
+
+use super::import::{Budget, Camera, Candidate, ImportEvent, ImportJob, ImportSummary, Importing, run, run_with_budget, scan};
+use super::process::process;
+use super::store::{RepoPaths, Write};
+use super::test_images::{ascii, gps_fields, jpeg, png_rgba, solid, tiff_rgb16};
+
+struct Repo {
+    dir: TempDir,
+    paths: RepoPaths,
+}
+
+impl Repo {
+    fn originals(&self) -> PathBuf {
+        self.dir.path().join("originals")
+    }
+
+    fn put(&self, name: &str, bytes: &[u8]) -> PathBuf {
+        let path = self.originals().join(name);
+        fs::create_dir_all(path.parent().expect("parent")).expect("mkdir");
+        fs::write(&path, bytes).expect("write original");
+        path
+    }
+
+    fn has_photo(&self, id: &str) -> bool {
+        self.paths.data_dir().join(format!("{id}.json")).exists() && self.paths.images_dir().join(id).is_dir()
+    }
+
+    fn photo_count(&self) -> usize {
+        fs::read_dir(self.paths.data_dir()).expect("data dir").count()
+    }
+}
+
+fn repo() -> Repo {
+    let dir = tempfile::tempdir().expect("tempdir");
+    for sub in ["site/src/data/photos", "site/public/photos", "site/src/content/posts"] {
+        fs::create_dir_all(dir.path().join(sub)).expect("mkdir");
+    }
+    fs::write(
+        dir.path().join("site/src/data/cameras.json"),
+        r#"{ "RICOH GR III": { "name": "GR III", "slug": "gr3", "brand": "Ricoh" } }"#,
+    )
+    .expect("cameras");
+    let paths = RepoPaths::new(dir.path().to_path_buf());
+    Repo { dir, paths }
+}
+
+fn shot(time: &str) -> Vec<u8> {
+    jpeg(&solid(16, 8, [120, 80, 40]), &[ascii(Tag::DateTimeOriginal, time)], None)
+}
+
+fn shot_with_camera(time: &str, make: &str, model: &str) -> Vec<u8> {
+    jpeg(
+        &solid(16, 8, [120, 80, 40]),
+        &[ascii(Tag::DateTimeOriginal, time), ascii(Tag::Make, make), ascii(Tag::Model, model)],
+        None,
+    )
+}
+
+fn source(path: &Path) -> String {
+    path.to_string_lossy().into_owned()
+}
+
+fn job(path: &Path, mode: Write) -> ImportJob {
+    ImportJob { source: source(path), mode }
+}
+
+fn import(r: &Repo, jobs: Vec<ImportJob>) -> (ImportSummary, Vec<ImportEvent>) {
+    let events = Mutex::new(Vec::new());
+    let summary = run(&r.paths, jobs, &AtomicBool::new(false), |e| events.lock().expect("events").push(e));
+    (summary, events.into_inner().expect("events"))
+}
+
+fn id_of(c: &Candidate) -> &str {
+    match c {
+        Candidate::New { id, .. } | Candidate::Duplicate { id, .. } | Candidate::DuplicateInBatch { id, .. } => id,
+        Candidate::Unsupported { reason, .. } => panic!("unsupported: {reason}"),
+    }
+}
+
+#[test]
+fn folder_is_scanned_one_level_deep_without_hidden_files() {
+    let r = repo();
+    r.put("DSC_0001.JPG", &shot("2024:05:01 09:30:00"));
+    r.put("sub/DSC_0002.JPG", &shot("2024:05:01 09:31:00"));
+    r.put(".DS_Store", b"junk");
+    let found = scan(&r.paths, vec![r.originals()]);
+    assert_eq!(
+        found,
+        [Candidate::New { source: source(&r.originals().join("DSC_0001.JPG")), id: "20240501-093000-dsc0001".into() }]
+    );
+}
+
+#[test]
+fn files_that_are_not_photos_are_unsupported() {
+    let r = repo();
+    let heic = r.put("IMG_1.heic", b"\0\0\0\x18ftypheic\0\0\0\0mif1heic");
+    let text = r.put("notes.txt", b"hello");
+    let missing = r.originals().join("gone.jpg");
+    let found = scan(&r.paths, vec![heic.clone(), text.clone(), missing.clone()]);
+    let sources: Vec<String> = found
+        .iter()
+        .map(|c| match c {
+            Candidate::Unsupported { source, reason } => {
+                assert!(!reason.is_empty());
+                source.clone()
+            }
+            other => panic!("expected unsupported: {other:?}"),
+        })
+        .collect();
+    assert_eq!(sources, [source(&heic), source(&text), source(&missing)]);
+}
+
+#[test]
+fn already_imported_photo_is_a_duplicate() {
+    let r = repo();
+    let path = r.put("DSC_0001.JPG", &shot("2024:05:01 09:30:00"));
+    let (summary, _) = import(&r, vec![job(&path, Write::New)]);
+    assert_eq!(summary.done, 1);
+    let today = jiff::Zoned::now().strftime("%Y-%m-%d").to_string();
+    assert_eq!(
+        scan(&r.paths, vec![path.clone()]),
+        [Candidate::Duplicate { source: source(&path), id: "20240501-093000-dsc0001".into(), imported: today }]
+    );
+}
+
+#[test]
+fn two_files_with_the_same_id_in_one_batch() {
+    let r = repo();
+    let first = r.put("a/DSC_0001.JPG", &shot("2024:05:01 09:30:00"));
+    let second = r.put("b/DSC_0001.jpg", &shot("2024:05:01 09:30:00"));
+    let found = scan(&r.paths, vec![first.clone(), second.clone()]);
+    let id = "20240501-093000-dsc0001".to_string();
+    assert_eq!(
+        found,
+        [
+            Candidate::New { source: source(&first), id: id.clone() },
+            Candidate::DuplicateInBatch { source: source(&second), id }
+        ]
+    );
+}
+
+#[test]
+fn the_same_file_picked_twice_is_listed_once() {
+    let r = repo();
+    let path = r.put("DSC_0001.JPG", &shot("2024:05:01 09:30:00"));
+    let found = scan(&r.paths, vec![path.clone(), r.originals(), path]);
+    assert_eq!(found.len(), 1);
+    assert!(matches!(found[0], Candidate::New { .. }));
+}
+
+#[test]
+fn scan_predicts_the_id_that_processing_produces() {
+    let r = repo();
+    let with_time = r.put("DSC_0001.JPG", &shot("2024:05:01 09:30:00"));
+    let without_exif = r.put("scan.png", &png_rgba(&RgbaImage::from_pixel(8, 8, image::Rgba([1, 2, 3, 255])), None));
+    let tiff = r.put("film.tif", &tiff_rgb16(8, 8, [100, 200, 300]));
+    for path in [with_time, without_exif, tiff] {
+        let found = scan(&r.paths, vec![path.clone()]);
+        let modified = fs::metadata(&path).and_then(|m| m.modified()).expect("mtime");
+        let name = path.file_name().and_then(|n| n.to_str()).expect("name");
+        let processed = process(&fs::read(&path).expect("read"), name, modified).expect("process");
+        assert_eq!(id_of(&found[0]), processed.record.id, "{}", path.display());
+    }
+}
+
+#[test]
+fn run_imports_and_reports_each_photo() {
+    let r = repo();
+    let a = r.put("DSC_0001.JPG", &shot("2024:05:01 09:30:00"));
+    let b = r.put("DSC_0002.JPG", &shot("2024:05:01 09:31:00"));
+    let text = r.put("notes.txt", b"hello");
+    let (summary, mut events) = import(&r, vec![job(&a, Write::New), job(&b, Write::New), job(&text, Write::New)]);
+    assert_eq!((summary.done, summary.failed, summary.cancelled), (2, 1, 0));
+    assert!(r.has_photo("20240501-093000-dsc0001") && r.has_photo("20240501-093100-dsc0002"));
+    events.sort_by_key(|e| format!("{e:?}"));
+    assert_eq!(
+        events[..2],
+        [
+            ImportEvent::Done { source: source(&a), id: "20240501-093000-dsc0001".into() },
+            ImportEvent::Done { source: source(&b), id: "20240501-093100-dsc0002".into() },
+        ]
+    );
+    assert!(matches!(&events[2], ImportEvent::Failed { source: s, reason } if *s == source(&text) && !reason.is_empty()));
+}
+
+#[test]
+fn new_on_an_existing_photo_fails_and_replace_keeps_the_title() {
+    let r = repo();
+    let path = r.put("DSC_0001.JPG", &shot("2024:05:01 09:30:00"));
+    import(&r, vec![job(&path, Write::New)]);
+    let id = "20240501-093000-dsc0001";
+    super::store::update_text(&r.paths, id, "標題", "說明").expect("title");
+
+    let (again, _) = import(&r, vec![job(&path, Write::New)]);
+    assert_eq!((again.done, again.failed), (0, 1));
+
+    let (replaced, _) = import(&r, vec![job(&path, Write::Replace)]);
+    assert_eq!(replaced.done, 1);
+    let json = fs::read_to_string(r.paths.data_dir().join(format!("{id}.json"))).expect("json");
+    assert!(json.contains("\"title\": \"標題\""), "{json}");
+}
+
+#[test]
+fn cancelled_before_start_imports_nothing() {
+    let r = repo();
+    let jobs: Vec<ImportJob> =
+        (0..4).map(|i| job(&r.put(&format!("DSC_000{i}.JPG"), &shot("2024:05:01 09:30:00")), Write::New)).collect();
+    let summary = run(&r.paths, jobs, &AtomicBool::new(true), |_| {});
+    assert_eq!((summary.done, summary.failed, summary.cancelled), (0, 0, 4));
+    assert_eq!(r.photo_count(), 0);
+    assert_eq!(fs::read_dir(r.paths.images_dir()).expect("images").count(), 0);
+}
+
+#[test]
+fn cancel_keeps_finished_photos_and_skips_the_rest() {
+    let r = repo();
+    let n = rayon::current_num_threads() * 3 + 1;
+    let jobs: Vec<ImportJob> = (0..n)
+        .map(|i| job(&r.put(&format!("IMG_{i:03}.JPG"), &shot(&format!("2024:05:01 09:{:02}:00", i % 60))), Write::New))
+        .collect();
+    let cancel = AtomicBool::new(false);
+    let done = Mutex::new(Vec::new());
+    let summary = run(&r.paths, jobs, &cancel, |e| {
+        if let ImportEvent::Done { id, .. } = e {
+            done.lock().expect("done").push(id);
+        }
+        cancel.store(true, Ordering::SeqCst);
+    });
+    let done = done.into_inner().expect("done");
+    assert!(summary.done >= 1 && summary.cancelled >= 1, "{summary:?}");
+    assert_eq!(summary.done + summary.cancelled + summary.failed, n as u32);
+    assert_eq!(done.len(), summary.done as usize);
+    assert!(done.iter().all(|id| r.has_photo(id)));
+    assert_eq!(r.photo_count(), done.len());
+    assert_eq!(fs::read_dir(r.paths.images_dir()).expect("images").count(), done.len());
+}
+
+#[test]
+fn originals_are_never_changed() {
+    let r = repo();
+    let mut gps = gps_fields();
+    gps.push(ascii(Tag::DateTimeOriginal, "2024:05:01 09:30:00"));
+    let originals = [
+        r.put("DSC_0001.JPG", &jpeg(&solid(32, 16, [200, 10, 10]), &gps, None)),
+        r.put("scan.png", &png_rgba(&RgbaImage::from_pixel(8, 8, image::Rgba([1, 2, 3, 128])), None)),
+        r.put("film.tif", &tiff_rgb16(8, 8, [100, 200, 300])),
+        r.put("web.webp", &webp::Encoder::from_rgb(RgbImage::new(8, 8).as_raw(), 8, 8).encode(80.0)),
+    ];
+    let before: Vec<(Vec<u8>, SystemTime)> = originals
+        .iter()
+        .map(|p| (fs::read(p).expect("read"), fs::metadata(p).and_then(|m| m.modified()).expect("mtime")))
+        .collect();
+
+    scan(&r.paths, vec![r.originals()]);
+    let jobs = originals.iter().map(|p| job(p, Write::New)).collect();
+    let (summary, _) = import(&r, jobs);
+    assert_eq!(summary.done, 4, "{summary:?}");
+    let replace = originals.iter().map(|p| job(p, Write::Replace)).collect();
+    import(&r, replace);
+
+    for (path, (bytes, modified)) in originals.iter().zip(before) {
+        assert_eq!(fs::read(path).expect("read"), bytes, "{}", path.display());
+        assert_eq!(fs::metadata(path).and_then(|m| m.modified()).expect("mtime"), modified, "{}", path.display());
+    }
+    assert_eq!(fs::read_dir(r.originals()).expect("originals").count(), 4);
+}
+
+#[test]
+fn unknown_cameras_are_listed_once() {
+    let r = repo();
+    let jobs = vec![
+        job(&r.put("a.jpg", &shot_with_camera("2024:05:01 09:30:00", "RICOH IMAGING", "RICOH GR III")), Write::New),
+        job(&r.put("b.jpg", &shot_with_camera("2024:05:01 09:31:00", "Acme", "Mystery 1")), Write::New),
+        job(&r.put("c.jpg", &shot_with_camera("2024:05:01 09:32:00", "Acme", "Mystery 1")), Write::New),
+        job(&r.put("d.jpg", &shot("2024:05:01 09:33:00")), Write::New),
+    ];
+    let (summary, _) = import(&r, jobs);
+    assert_eq!(summary.done, 4);
+    assert_eq!(summary.unknown_cameras, [Camera { make: "Acme".into(), model: "Mystery 1".into() }]);
+}
+
+#[test]
+fn only_one_import_at_a_time() {
+    let importing = Importing::default();
+    let first = importing.start().expect("first");
+    assert!(importing.start().is_err());
+    assert!(importing.cancel());
+    assert!(first.cancel.load(Ordering::SeqCst));
+    drop(first);
+    assert!(!importing.cancel());
+    let again = importing.start().expect("again");
+    assert!(!again.cancel.load(Ordering::SeqCst));
+}
+
+#[test]
+fn budget_limits_pixels_in_flight() {
+    let budget = Budget::new(100);
+    let in_flight = AtomicU64::new(0);
+    let peak = AtomicU64::new(0);
+    std::thread::scope(|s| {
+        for want in [60, 60, 30, 500, 10, 40] {
+            let (budget, in_flight, peak) = (&budget, &in_flight, &peak);
+            s.spawn(move || {
+                let _permit = budget.acquire(want);
+                let now = in_flight.fetch_add(want.min(100), Ordering::SeqCst) + want.min(100);
+                peak.fetch_max(now, Ordering::SeqCst);
+                std::thread::sleep(std::time::Duration::from_millis(20));
+                in_flight.fetch_sub(want.min(100), Ordering::SeqCst);
+            });
+        }
+    });
+    assert!(peak.load(Ordering::SeqCst) <= 100);
+}
+
+fn colored_shot(time: &str, rgb: [u8; 3]) -> Vec<u8> {
+    jpeg(&solid(16, 8, rgb), &[ascii(Tag::DateTimeOriginal, time)], None)
+}
+
+fn unsupported_reason(c: &Candidate) -> &str {
+    match c {
+        Candidate::Unsupported { reason, .. } => reason,
+        other => panic!("expected unsupported: {other:?}"),
+    }
+}
+
+#[test]
+fn different_files_that_share_an_id_in_one_batch_are_not_duplicates() {
+    let r = repo();
+    let cat = r.put("貓.jpg", &colored_shot("2024:05:01 09:30:00", [255, 0, 0]));
+    let dog = r.put("狗.jpg", &colored_shot("2024:05:01 09:30:00", [0, 0, 255]));
+    let found = scan(&r.paths, vec![cat.clone(), dog]);
+    assert_eq!(found[0], Candidate::New { source: source(&cat), id: "20240501-093000-".into() });
+    assert!(unsupported_reason(&found[1]).contains("貓.jpg"), "{found:?}");
+}
+
+#[test]
+fn a_different_file_with_the_id_of_an_imported_photo_is_not_a_duplicate_and_cannot_replace_it() {
+    let r = repo();
+    let cat = r.put("貓.jpg", &colored_shot("2024:05:01 09:30:00", [255, 0, 0]));
+    let dog = r.put("狗.jpg", &colored_shot("2024:05:01 09:30:00", [0, 0, 255]));
+    import(&r, vec![job(&cat, Write::New)]);
+    let json = r.paths.data_dir().join("20240501-093000-.json");
+    let before = fs::read_to_string(&json).expect("json");
+
+    let found = scan(&r.paths, vec![dog.clone()]);
+    assert!(unsupported_reason(&found[0]).contains("貓.jpg"), "{found:?}");
+
+    let (summary, events) = import(&r, vec![job(&dog, Write::Replace)]);
+    assert_eq!((summary.done, summary.failed), (0, 1));
+    assert!(matches!(&events[0], ImportEvent::Failed { reason, .. } if reason.contains("貓.jpg")), "{events:?}");
+    assert_eq!(fs::read_to_string(&json).expect("json"), before);
+}
+
+#[test]
+fn cancel_reaches_photos_waiting_for_the_budget() {
+    let r = repo();
+    let threads = 8;
+    let jobs: Vec<ImportJob> = (0..threads)
+        .map(|i| {
+            let bytes = jpeg(&solid(600, 400, [90, 90, 90]), &[ascii(Tag::DateTimeOriginal, &format!("2024:05:01 09:{i:02}:00"))], None);
+            job(&r.put(&format!("BIG{i}.JPG"), &bytes), Write::New)
+        })
+        .collect();
+    let cancel = AtomicBool::new(false);
+    let budget = Budget::new(1);
+    let pool = rayon::ThreadPoolBuilder::new().num_threads(threads).build().expect("pool");
+    let summary = pool.install(|| run_with_budget(&r.paths, jobs, &cancel, &budget, |_| cancel.store(true, Ordering::SeqCst)));
+    assert!(summary.done <= 3, "{summary:?}");
+    assert_eq!(summary.done + summary.cancelled, threads as u32, "{summary:?}");
+    assert_eq!(r.photo_count(), summary.done as usize);
+}
+
+#[cfg(unix)]
+#[test]
+fn a_picked_fifo_is_unsupported_instead_of_hanging() {
+    let r = repo();
+    fs::create_dir_all(r.originals()).expect("mkdir");
+    let fifo = r.originals().join("pipe.jpg");
+    assert!(std::process::Command::new("mkfifo").arg(&fifo).status().expect("mkfifo").success());
+    let paths = r.paths.clone();
+    let (tx, rx) = std::sync::mpsc::channel();
+    let picked = fifo.clone();
+    std::thread::spawn(move || {
+        let found = scan(&paths, vec![picked.clone()]);
+        let summary = run(&paths, vec![job(&picked, Write::New)], &AtomicBool::new(false), |_| {});
+        let _ = tx.send((found, summary));
+    });
+    let (found, summary) = rx.recv_timeout(std::time::Duration::from_secs(10)).expect("scan and run must not hang on a FIFO");
+    assert!(!unsupported_reason(&found[0]).is_empty());
+    assert_eq!(summary.failed, 1);
+}
