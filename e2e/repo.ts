@@ -112,3 +112,9 @@ export function refOf(dir: string, ref: string): string | null {
     return null;
   }
 }
+
+export function commitOutsideContent(repo: string, subject: string) {
+  writeFileSync(join(repo, "notes.txt"), `${subject}\n`);
+  git(repo, "add", "notes.txt");
+  git(repo, "commit", "-q", "-m", subject);
+}

@@ -76,6 +76,7 @@ export const EN: Record<string, string> = {
   "…另外 {n} 項": "…and {n} more",
   "另外有 {n} 個沒提交的檔案不在發布範圍，不會被提交：": "{n} other uncommitted file is outside what gets published and won't be committed:|{n} other uncommitted files are outside what gets published and won't be committed:",
   "上次 push 失敗：{error}": "Last push failed: {error}",
+  "本機 main 有 {n} 個不只動照片和文章的 commit 還沒進 GitHub，發布會把它們一起推出去，所以先擋下。把它們移到別的分支、用 PR 合進 main 後再發布：": "Local main has {n} commit that changes more than photos and posts and isn't on GitHub yet. Publishing would push it too, so it's blocked. Move it to another branch and merge it through a PR, then publish:|Local main has {n} commits that change more than photos and posts and aren't on GitHub yet. Publishing would push them too, so it's blocked. Move them to another branch and merge them through a PR, then publish:",
   "上次 push 沒有成功。": "The last push didn't go through.",
   "commit「{subject}」還在本機。": "The commit “{subject}” is still on this computer.",
   "沒能先同步遠端的 main：{error}": "Couldn't sync with the remote main first: {error}",

@@ -218,6 +218,8 @@ fn install_hooks(repo: &Path) -> PathBuf {
     }
     run(repo, &["add", ".githooks", ".github"]);
     run(repo, &["commit", "-q", "--no-verify", "-m", "hooks"]);
+    run(repo, &["push", "-q", "origin", "main"]);
+    run(repo, &["fetch", "-q", "origin"]);
     run(repo, &["config", "core.hooksPath", ".githooks"]);
     marker
 }
@@ -248,4 +250,137 @@ fn an_empty_posts_folder_does_not_break_the_commit() {
     add_photo_b(&f.repo);
     publish::commit(&f.repo, "新增 1 張照片").expect("commit with an empty posts folder");
     assert_eq!(files_in_head(&f.repo).len(), 2);
+}
+
+#[test]
+fn code_commits_on_local_main_block_publishing_instead_of_being_pushed() {
+    let f = fixture();
+    write(&f.repo, "src/app.ts", "code\n");
+    run(&f.repo, &["add", "src/app.ts"]);
+    run(&f.repo, &["commit", "-q", "-m", "local code change"]);
+    let state = publish::state(&f.repo).expect("state");
+    assert_eq!(state.blocked, vec!["local code change".to_string()]);
+    assert_eq!(state.unpushed, Vec::<String>::new());
+
+    add_photo_b(&f.repo);
+    let head = run(&f.repo, &["rev-parse", "HEAD"]);
+    let err = publish::commit(&f.repo, "新增 1 張照片").expect_err("blocked");
+    assert!(err.contains("local code change"), "{err}");
+    assert_eq!(run(&f.repo, &["rev-parse", "HEAD"]), head);
+    assert_eq!(run(&f.repo, &["diff", "--cached", "--name-only"]), "");
+    assert!(publish::push(&f.repo).is_err());
+    assert!(!try_run(&f.origin, &["rev-parse", "--verify", "-q", "content"]));
+}
+
+#[test]
+fn a_local_merge_of_a_code_branch_blocks_publishing() {
+    let f = fixture();
+    run(&f.repo, &["switch", "-q", "-c", "feature"]);
+    write(&f.repo, "src/app.ts", "code\n");
+    run(&f.repo, &["add", "src/app.ts"]);
+    run(&f.repo, &["commit", "-q", "-m", "feature work"]);
+    run(&f.repo, &["switch", "-q", "main"]);
+    write(&f.repo, "site/src/content/posts/new.md", "new\n");
+    run(&f.repo, &["add", "-A"]);
+    run(&f.repo, &["commit", "-q", "-m", "content first"]);
+    run(&f.repo, &["merge", "-q", "--no-ff", "-m", "Merge feature", "feature"]);
+    let state = publish::state(&f.repo).expect("state");
+    assert!(state.blocked.contains(&"Merge feature".to_string()), "{:?}", state.blocked);
+    assert!(state.blocked.contains(&"feature work".to_string()), "{:?}", state.blocked);
+    assert!(publish::push(&f.repo).is_err());
+}
+
+#[test]
+fn content_only_local_commits_are_unpushed_not_blocked() {
+    let f = fixture();
+    add_photo_b(&f.repo);
+    run(&f.repo, &["add", "-A"]);
+    run(&f.repo, &["commit", "-q", "-m", "by hand"]);
+    let state = publish::state(&f.repo).expect("state");
+    assert_eq!(state.unpushed, vec!["by hand".to_string()]);
+    assert_eq!(state.blocked, Vec::<String>::new());
+}
+
+#[test]
+fn refuses_during_a_merge_and_leaves_the_index_alone() {
+    let f = fixture();
+    run(&f.repo, &["switch", "-q", "-c", "side"]);
+    write(&f.repo, "README.md", "side\n");
+    run(&f.repo, &["commit", "-q", "-am", "side"]);
+    run(&f.repo, &["switch", "-q", "main"]);
+    write(&f.repo, "README.md", "main\n");
+    run(&f.repo, &["commit", "-q", "-am", "main"]);
+    assert!(!try_run(&f.repo, &["merge", "-q", "side"]));
+    add_photo_b(&f.repo);
+    let err = publish::commit(&f.repo, "新增 1 張照片").expect_err("merging");
+    assert!(err.contains("merge"), "{err}");
+    let staged = run(&f.repo, &["diff", "--cached", "--name-only"]);
+    assert!(!staged.contains(B), "{staged}");
+}
+
+#[cfg(unix)]
+#[test]
+fn a_failed_commit_restores_the_index_and_says_what_failed() {
+    let f = fixture();
+    write(&f.repo, "README.md", "staged by hand\n");
+    run(&f.repo, &["add", "README.md"]);
+    write(&f.repo, "hooks/pre-commit", "#!/bin/sh\nexit 1\n");
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(f.repo.join("hooks/pre-commit"), std::fs::Permissions::from_mode(0o755)).expect("chmod");
+    }
+    run(&f.repo, &["config", "core.hooksPath", "hooks"]);
+    add_photo_b(&f.repo);
+    let head = run(&f.repo, &["rev-parse", "HEAD"]);
+    let err = publish::commit(&f.repo, "新增 1 張照片").expect_err("hook fails");
+    assert!(err.contains("commit"), "{err:?}");
+    assert_eq!(run(&f.repo, &["rev-parse", "HEAD"]), head);
+    assert_eq!(run(&f.repo, &["diff", "--cached", "--name-only"]), "README.md");
+}
+
+fn clone_of(f: &Fixture, name: &str) -> PathBuf {
+    let dir = f.repo.parent().expect("parent").join(name);
+    run(f.repo.parent().expect("parent"), &["clone", "-q", f.origin.to_str().expect("utf8"), dir.to_str().expect("utf8")]);
+    identity(&dir);
+    dir
+}
+
+fn merge_content_on_github(f: &Fixture) {
+    let github = clone_of(f, "github");
+    run(&github, &["fetch", "-q", "origin", "content"]);
+    run(&github, &["merge", "-q", "--no-ff", "-m", "Merge content", "origin/content"]);
+    run(&github, &["push", "-q", "origin", "main"]);
+}
+
+#[test]
+fn an_unmerged_publish_from_another_computer_gets_a_plain_error() {
+    let f = fixture();
+    let other = clone_of(&f, "other");
+    write(&other, "site/src/content/posts/other.md", "other\n");
+    publish::commit(&other, "新增 1 篇文章").expect("other commit");
+    publish::push(&other).expect("other push");
+    let theirs = run(&f.origin, &["rev-parse", "content"]);
+
+    add_photo_b(&f.repo);
+    publish::commit(&f.repo, "新增 1 張照片").expect("commit");
+    let err = publish::push(&f.repo).expect_err("rejected");
+    assert!(err.contains("另一台") || err.contains("another"), "{err}");
+    assert!(!err.contains("git pull"), "{err}");
+    assert_eq!(run(&f.origin, &["rev-parse", "content"]), theirs);
+}
+
+#[test]
+fn a_merged_content_branch_that_was_rewritten_upstream_is_safely_replaced() {
+    let f = fixture();
+    let other = clone_of(&f, "other");
+    write(&other, "site/src/content/posts/other.md", "other\n");
+    publish::commit(&other, "新增 1 篇文章").expect("other commit");
+    publish::push(&other).expect("other push");
+    merge_content_on_github(&f);
+
+    add_photo_b(&f.repo);
+    publish::commit(&f.repo, "新增 1 張照片").expect("commit");
+    let sha = run(&f.repo, &["rev-parse", "HEAD"]);
+    publish::push(&f.repo).expect("merged content can be replaced");
+    assert_eq!(run(&f.origin, &["rev-parse", "content"]), sha);
 }

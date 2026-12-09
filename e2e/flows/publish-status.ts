@@ -5,7 +5,7 @@ export default async ({ s, shot, openRepo, fake, untilGit, log }: Ctx) => {
   const repo = makeRepo(sixPhotos());
   const origin = addOrigin(repo);
   await openRepo(repo);
-  await fake("publish_progress", { remote: { kind: "NotPushed" }, checks: { kind: "Unknown" } });
+  await fake("publish_progress", { remote: { kind: "Pushed", sha: "not-yet" }, checks: { kind: "Unknown" } });
 
   await s.click(".publish-btn");
   await s.click(".publish-dlg .primary", "提交並 push");

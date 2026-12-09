@@ -12,7 +12,8 @@ export function PublishDialog({ api }: { api: PublishApi }) {
   const busy = api.phase === "committing" || api.phase === "pushing";
   const lines = s === null ? [] : fileLines(s.changes);
   const onMain = s?.branch === "main";
-  const canPublish = s !== null && onMain && s.changes.length > 0 && !busy;
+  const blocked = s !== null && s.blocked.length > 0;
+  const canPublish = s !== null && onMain && !blocked && s.changes.length > 0 && !busy;
   return (
     <div className="scrim">
       <div className="dlg publish-dlg">
@@ -42,7 +43,16 @@ export function PublishDialog({ api }: { api: PublishApi }) {
                 </ul>
               </>
             )}
-            {s.unpushed.length > 0 && (
+            {blocked && (
+              <div className="error blocked">
+                {tr("本機 main 有 {n} 個不只動照片和文章的 commit 還沒進 GitHub，發布會把它們一起推出去，所以先擋下。把它們移到別的分支、用 PR 合進 main 後再發布：", { n: s.blocked.length })}
+                <ul className="files">
+                  {s.blocked.slice(0, SHOWN_LINES).map((subject, i) => <li key={`${i}:${subject}`}>{subject}</li>)}
+                  {s.blocked.length > SHOWN_LINES && <li>{tr("…另外 {n} 項", { n: s.blocked.length - SHOWN_LINES })}</li>}
+                </ul>
+              </div>
+            )}
+            {!blocked && s.unpushed.length > 0 && (
               <div className="error unpushed">
                 {api.error !== null && api.phase === "pushFailed"
                   ? tr("上次 push 失敗：{error}", { error: api.error })
@@ -57,7 +67,7 @@ export function PublishDialog({ api }: { api: PublishApi }) {
         <PublishSteps phase={api.phase} />
         <div className="actions">
           <button onClick={api.hide}>{tr("關閉")}</button>
-          {s !== null && s.unpushed.length > 0 && (
+          {s !== null && !blocked && s.unpushed.length > 0 && (
             <button disabled={busy || !onMain} onClick={() => void api.retry()}>{tr("只重試 push")}</button>
           )}
           <button className="primary" disabled={!canPublish} onClick={() => void api.publish()}>

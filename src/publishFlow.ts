@@ -21,6 +21,7 @@ export function polls(phase: Phase): boolean {
 
 function onProgress(phase: Phase, { remote, checks }: Progress): Phase {
   if (!polls(phase)) return phase;
+  if (remote.kind === "NotPushed") return "idle";
   if (remote.kind === "Merged") return phase === "merged" && checks.kind === "Passed" ? "live" : "merged";
   if (phase === "waitingCi" && remote.kind === "Pushed" && checks.kind === "Failed") return "ciFailed";
   return phase;
@@ -28,7 +29,7 @@ function onProgress(phase: Phase, { remote, checks }: Progress): Phase {
 
 function onOpen(phase: Phase, state: PublishState): Phase {
   if (BUSY.includes(phase) || polls(phase)) return phase;
-  if (state.unpushed.length > 0) return "pushFailed";
+  if (state.blocked.length === 0 && state.unpushed.length > 0) return "pushFailed";
   if (state.remote.kind === "Pushed") return "waitingCi";
   return phase;
 }
