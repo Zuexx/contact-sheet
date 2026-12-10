@@ -1,10 +1,23 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
   <rect width="128" height="128" rx="26" fill="#0d0d0c"/>
-  <g fill="#e9e6df">
-    <rect x="17" y="27" width="42" height="33" rx="3" opacity=".42"/>
-    <rect x="69" y="27" width="42" height="33" rx="3" opacity=".95"/>
-    <rect x="17" y="70" width="42" height="33" rx="3" opacity=".32"/>
-    <rect x="69" y="70" width="42" height="33" rx="3" opacity=".22"/>
-  </g>
-  <path d="M74 19 C88 16 108 17 116 21 C120 33 119 54 116 64 C102 68 80 68 64 65 C61 53 61 35 63 26 C65 19 80 16 94 16 C101 16 106 17 110 18" fill="none" stroke="#e5532d" stroke-width="7.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="14" y="16" width="7" height="5" rx="1.5" fill="#8c8a84"/>
+  <rect x="28" y="16" width="7" height="5" rx="1.5" fill="#8c8a84"/>
+  <rect x="42" y="16" width="7" height="5" rx="1.5" fill="#8c8a84"/>
+  <rect x="56" y="16" width="7" height="5" rx="1.5" fill="#8c8a84"/>
+  <rect x="70" y="16" width="7" height="5" rx="1.5" fill="#8c8a84"/>
+  <rect x="84" y="16" width="7" height="5" rx="1.5" fill="#8c8a84"/>
+  <rect x="98" y="16" width="7" height="5" rx="1.5" fill="#8c8a84"/>
+  <rect x="112" y="16" width="7" height="5" rx="1.5" fill="#8c8a84"/>
+  <rect x="14" y="107" width="7" height="5" rx="1.5" fill="#8c8a84"/>
+  <rect x="28" y="107" width="7" height="5" rx="1.5" fill="#8c8a84"/>
+  <rect x="42" y="107" width="7" height="5" rx="1.5" fill="#8c8a84"/>
+  <rect x="56" y="107" width="7" height="5" rx="1.5" fill="#8c8a84"/>
+  <rect x="70" y="107" width="7" height="5" rx="1.5" fill="#8c8a84"/>
+  <rect x="84" y="107" width="7" height="5" rx="1.5" fill="#8c8a84"/>
+  <rect x="98" y="107" width="7" height="5" rx="1.5" fill="#8c8a84"/>
+  <rect x="112" y="107" width="7" height="5" rx="1.5" fill="#8c8a84"/>
+  <rect x="22" y="36" width="34" height="50" rx="15.0" fill="none" stroke="#e9e6df" stroke-width="10"/>
+  <rect x="66" y="36" width="34" height="50" rx="15.0" fill="none" stroke="#e9e6df" stroke-width="10"/>
+  <path d="M104 92 L104 104.0 L114 98.0 Z" fill="#e5532d"/>
+  
 </svg>
