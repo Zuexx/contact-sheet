@@ -2,6 +2,7 @@
 import Base from '../../layouts/Base.astro';
 import { photos, camera, hud, src, srcset, fmtDate, type Photo } from '../../lib/photos';
 import { getPosts, postPhotos } from '../../lib/posts';
+import { placementFor } from '../../lib/placement';
 
 export async function getStaticPaths() {
   return photos.map((photo, i) => ({
@@ -13,11 +14,13 @@ export async function getStaticPaths() {
 interface Props { photo: Photo; newer?: Photo; older?: Photo; index: number }
 const { photo: p, newer, older, index } = Astro.props;
 const cam = camera(p);
+const placement = placementFor(p);
+const words = Boolean(p.title || p.caption);
 const usedIn = (await getPosts()).filter((post) => postPhotos(post).some((x) => x.id === p.id));
 ---
 
 <Base title={p.title || `${cam.name} · ${fmtDate(p.taken)}`} description={p.caption || undefined} image={src(p, 1280)} wide>
-  <figure class:list={["single", { portrait: p.height > p.width }]} style={`--ratio: ${p.width / p.height}`}>
+  <figure class:list={["single", placement, { portrait: p.height > p.width }]} style={`--ratio: ${p.width / p.height}`}>
     <div class="finder">
       <img
         src={src(p, 2048)}
@@ -29,6 +32,12 @@ const usedIn = (await getPosts()).filter((post) => postPhotos(post).some((x) => 
         style={`background:${p.color} url(${p.placeholder}) center/cover`}
       />
     </div>
+    {placement === 'overlay' && words && (
+      <div class="words">
+        {p.title && <h1>{p.title}</h1>}
+        {p.caption && <p class="caption">{p.caption}</p>}
+      </div>
+    )}
     <figcaption>
       <p class="hud">
         <b>{cam.brand} {cam.name}</b>
@@ -39,8 +48,12 @@ const usedIn = (await getPosts()).filter((post) => postPhotos(post).some((x) => 
         <span>No.{String(index).padStart(4, '0')}</span>
       </p>
       {p.lens && <p class="hud"><span>{p.lens}</span></p>}
-      {p.title && <h1>{p.title}</h1>}
-      {p.caption && <p class="caption">{p.caption}</p>}
+      {placement !== 'overlay' && words && (
+        <div class="words">
+          {p.title && <h1>{p.title}</h1>}
+          {p.caption && <p class="caption">{p.caption}</p>}
+        </div>
+      )}
       {usedIn.length > 0 && (
         <p class="mono used">出現在：{usedIn.map((post, i) => <>{i > 0 && ' / '}<a href={`/posts/${post.id}/`}>{post.data.title}</a></>)}</p>
       )}
@@ -67,21 +80,50 @@ const usedIn = (await getPosts()).filter((post) => postPhotos(post).some((x) => 
   .single { margin: 0 auto; width: min(100%, calc((100dvh - 15rem) * var(--ratio))); }
   .single img { width: 100%; }
   figcaption { margin-top: 1.2rem; max-width: 42rem; }
+  figcaption .hud { margin: 0; display: flex; }
+  .words h1 { margin: 1rem 0 0; font-size: 1.2rem; font-weight: 700; }
+  .caption { margin: 0.5rem 0 0; color: var(--fg-dim); }
+  .used { margin-top: 1rem; text-transform: none; }
+
+  .below-right figcaption { margin-left: auto; text-align: right; }
+  .below-right figcaption .hud { justify-content: flex-end; }
+
+  .single > .words { margin-top: 1.2rem; max-width: 42rem; }
+  .single > .words h1 { margin-top: 0; }
+
   @media (min-width: 900px) {
     .single.portrait {
       display: grid;
-      grid-template-columns: min(calc(100% - 20.5rem), calc((100dvh - 12rem) * var(--ratio))) 18rem;
       gap: 2.5rem;
       align-items: end;
       justify-content: center;
       width: 100%;
     }
     .single.portrait figcaption { margin-top: 0; }
+    .aside-right, .portrait.overlay {
+      grid-template-columns: min(calc(100% - 20.5rem), calc((100dvh - 12rem) * var(--ratio))) 18rem;
+    }
+    .aside-left {
+      grid-template-columns: 18rem min(calc(100% - 20.5rem), calc((100dvh - 12rem) * var(--ratio)));
+    }
+    .aside-left figcaption { order: -1; text-align: right; }
+    .aside-left figcaption .hud { justify-content: flex-end; }
+
+    .single.overlay { display: grid; }
+    .overlay .finder, .single.overlay > .words { grid-row: 1; grid-column: 1; }
+    .portrait.overlay figcaption { grid-row: 1; grid-column: 2; }
+    .single.overlay > .words {
+      align-self: end;
+      z-index: 1;
+      max-width: none;
+      margin: 0;
+      padding: 6rem 1.6rem 1.4rem;
+      background: linear-gradient(to top, rgb(0 0 0 / 0.72), rgb(0 0 0 / 0.35) 55%, transparent);
+      color: #f2efe8;
+    }
+    .single.overlay > .words h1 { max-width: 32rem; text-shadow: 0 1px 8px rgb(0 0 0 / 0.5); }
+    .single.overlay > .words .caption { max-width: 32rem; color: rgb(242 239 232 / 0.78); }
   }
-  figcaption .hud { margin: 0; display: flex; }
-  figcaption h1 { margin: 1rem 0 0; font-size: 1.2rem; font-weight: 700; }
-  .caption { margin: 0.5rem 0 0; color: var(--fg-dim); }
-  .used { margin-top: 1rem; text-transform: none; }
   .pager {
     max-width: var(--page);
     margin: 3rem auto 0;
