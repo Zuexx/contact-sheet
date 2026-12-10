@@ -38,6 +38,8 @@ export const EN: Record<string, string> = {
   "取消": "Cancel",
   "匯入 {n} 張": "Import {n}",
   "處理中 {done}／{total}": "Processing {done}/{total}",
+  "處理中…": "Processing…",
+  "等待中": "Waiting",
   "匯入完成：{ok} 張成功、{failed} 張失敗": "Import done: {ok} succeeded, {failed} failed",
   "已移除 metadata": "metadata removed",
   "取消了 {n} 張，還沒處理的照片沒有寫進網站": "Cancelled {n}; unprocessed photos weren't written to the site",

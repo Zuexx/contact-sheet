@@ -1,16 +1,27 @@
 import type { Candidate, ImportEvent, ImportJob } from "./ipc/bindings";
 
-export type Choice = "skip" | "replace";
+export type Choice = "import" | "skip" | "replace";
 export type Choices = Readonly<Record<string, Choice>>;
 
 export function defaultChoices(candidates: readonly Candidate[]): Record<string, Choice> {
-  return Object.fromEntries(candidates.filter((c) => c.kind === "Duplicate").map((c) => [c.source, "skip" as const]));
+  return Object.fromEntries(candidates.flatMap((c): [string, Choice][] => {
+    switch (c.kind) {
+      case "New": return [[c.source, "import"]];
+      case "Duplicate": return [[c.source, "skip"]];
+      case "DuplicateInBatch":
+      case "Unsupported": return [];
+      default: {
+        const _exhaustive: never = c;
+        return _exhaustive;
+      }
+    }
+  }));
 }
 
 export function jobsFor(candidates: readonly Candidate[], choices: Choices): ImportJob[] {
   return candidates.flatMap((c): ImportJob[] => {
     switch (c.kind) {
-      case "New": return [{ source: c.source, mode: "New" }];
+      case "New": return choices[c.source] === "skip" ? [] : [{ source: c.source, mode: "New" }];
       case "Duplicate": return choices[c.source] === "replace" ? [{ source: c.source, mode: "Replace" }] : [];
       case "DuplicateInBatch":
       case "Unsupported": return [];
@@ -41,7 +52,8 @@ export interface Tally { finished: number; ok: number; failed: number }
 
 export function tallyEvents(events: readonly ImportEvent[]): Tally {
   const ok = events.filter((e) => e.kind === "Done").length;
-  return { finished: events.length, ok, failed: events.length - ok };
+  const failed = events.filter((e) => e.kind === "Failed").length;
+  return { finished: ok + failed, ok, failed };
 }
 
 export function outcomeOf(events: readonly ImportEvent[], source: string): ImportEvent | null {

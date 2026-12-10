@@ -8,10 +8,10 @@ use exif::Tag;
 use image::{RgbImage, RgbaImage};
 use tempfile::TempDir;
 
-use super::import::{Budget, Camera, Candidate, ImportEvent, ImportJob, ImportSummary, Importing, run, run_with_budget, scan};
+use super::import::{Budget, Camera, Candidate, ImportEvent, ImportJob, ImportSummary, Importing, run, run_with_budget, scan, thumbnail};
 use super::process::identify;
 use super::store::{PhotoId, RepoPaths, Write};
-use super::test_images::{ascii, gps_fields, jpeg, png_rgba, solid, tiff_rgb16};
+use super::test_images::{ascii, gps_fields, jpeg, jpeg_with_thumbnail, png_rgba, short, solid, tiff_rgb16};
 
 struct Repo {
     dir: TempDir,
@@ -84,7 +84,7 @@ fn done_ids(events: &[ImportEvent]) -> Vec<String> {
         .iter()
         .filter_map(|e| match e {
             ImportEvent::Done { id, .. } => Some(id.clone()),
-            ImportEvent::Failed { .. } => None,
+            ImportEvent::Started { .. } | ImportEvent::Failed { .. } => None,
         })
         .collect()
 }
@@ -225,7 +225,7 @@ fn run_imports_and_reports_each_photo() {
         .iter()
         .filter_map(|e| match e {
             ImportEvent::Done { source, .. } => Some(source.clone()),
-            ImportEvent::Failed { .. } => None,
+            ImportEvent::Started { .. } | ImportEvent::Failed { .. } => None,
         })
         .collect();
     sources.sort();
@@ -447,4 +447,76 @@ fn a_picked_fifo_is_unsupported_instead_of_hanging() {
     let (found, summary) = rx.recv_timeout(std::time::Duration::from_secs(10)).expect("scan and run must not hang on a FIFO");
     assert!(!unsupported_reason(&found[0]).is_empty());
     assert_eq!(summary.failed, 1);
+}
+
+fn small_jpeg(width: u32, height: u32) -> Vec<u8> {
+    jpeg(&solid(width, height, [200, 40, 40]), &[], None)
+}
+
+#[test]
+fn thumbnail_is_the_jpeg_embedded_in_exif() {
+    let r = repo();
+    let thumb = small_jpeg(16, 8);
+    let path = r.put("DSC_0001.JPG", &jpeg_with_thumbnail(&solid(64, 32, [10, 10, 10]), &[ascii(Tag::DateTimeOriginal, "2024:05:01 09:30:00")], &thumb));
+    assert_eq!(thumbnail(&path), Some(thumb));
+}
+
+#[test]
+fn thumbnail_is_none_without_an_embedded_one() {
+    let r = repo();
+    let plain = r.put("DSC_0001.JPG", &shot("2024:05:01 09:30:00"));
+    let text = r.put("notes.txt", b"hello");
+    assert_eq!(thumbnail(&plain), None);
+    assert_eq!(thumbnail(&text), None);
+    assert_eq!(thumbnail(&r.originals().join("missing.jpg")), None);
+    assert_eq!(thumbnail(&r.originals()), None);
+}
+
+#[test]
+fn thumbnail_of_a_rotated_photo_is_turned_upright() {
+    let r = repo();
+    let fields = [ascii(Tag::DateTimeOriginal, "2024:05:01 09:30:00"), short(Tag::Orientation, 6)];
+    let path = r.put("DSC_0001.JPG", &jpeg_with_thumbnail(&solid(64, 32, [10, 10, 10]), &fields, &small_jpeg(16, 8)));
+    let bytes = thumbnail(&path).expect("thumbnail");
+    let upright = image::load_from_memory(&bytes).expect("decode");
+    assert_eq!((upright.width(), upright.height()), (8, 16));
+}
+
+#[test]
+fn reading_a_thumbnail_leaves_the_original_untouched() {
+    let r = repo();
+    let bytes = jpeg_with_thumbnail(&solid(64, 32, [10, 10, 10]), &[ascii(Tag::DateTimeOriginal, "2024:05:01 09:30:00")], &small_jpeg(16, 8));
+    let path = r.put("DSC_0001.JPG", &bytes);
+    let modified = fs::metadata(&path).expect("meta").modified().expect("mtime");
+    assert!(thumbnail(&path).is_some());
+    assert_eq!(fs::read(&path).expect("read"), bytes);
+    assert_eq!(fs::metadata(&path).expect("meta").modified().expect("mtime"), modified);
+}
+
+#[test]
+fn each_photo_reports_started_before_its_result() {
+    let r = repo();
+    let a = r.put("DSC_0001.JPG", &shot("2024:05:01 09:30:00"));
+    let b = r.put("DSC_0002.JPG", &shot("2024:05:01 09:31:00"));
+    let (_, events) = import(&r, vec![job(&a, Write::New), job(&b, Write::New)]);
+    for path in [&a, &b] {
+        let mine: Vec<&ImportEvent> = events.iter().filter(|e| event_source(e) == source(path)).collect();
+        assert!(matches!(mine.as_slice(), [ImportEvent::Started { .. }, ImportEvent::Done { .. }]), "{mine:?}");
+    }
+}
+
+#[test]
+fn photos_cancelled_before_they_start_never_report_started() {
+    let r = repo();
+    let a = r.put("DSC_0001.JPG", &shot("2024:05:01 09:30:00"));
+    let events = Mutex::new(Vec::new());
+    let summary = run(&r.paths, vec![job(&a, Write::New)], &AtomicBool::new(true), |e| events.lock().expect("events").push(e));
+    assert_eq!(summary.cancelled, 1);
+    assert!(events.into_inner().expect("events").is_empty());
+}
+
+fn event_source(e: &ImportEvent) -> String {
+    match e {
+        ImportEvent::Started { source } | ImportEvent::Done { source, .. } | ImportEvent::Failed { source, .. } => source.clone(),
+    }
 }

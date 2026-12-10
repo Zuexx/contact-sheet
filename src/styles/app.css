@@ -130,7 +130,12 @@ button.primary { background: var(--accent); border-color: var(--accent); color: 
 .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; flex: 0 0 auto; }
 .seg button { border: 0; border-radius: 0; background: none; color: var(--dim); padding: 3px 10px; font-size: 12px; }
 .seg button.on { background: var(--bg-3); color: var(--fg); }
-.tag { font-size: 11px; padding: 1px 6px; border: 1px solid var(--line); border-radius: 4px; color: var(--dim); flex: 0 0 auto; }
+.spinner {
+  display: inline-block; width: .9em; height: .9em; margin-right: 8px; vertical-align: -.1em;
+  border: 2px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: spin .8s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+.busy { color: var(--fg); }
 .prog { height: 4px; margin: 10px 0; background: var(--line); border-radius: 2px; overflow: hidden; }
 .prog i { display: block; height: 100%; background: var(--accent); transition: width .2s; }
 .dlg-note { font-size: 12px; margin-top: 10px; color: var(--dim); }

@@ -4,7 +4,7 @@ mod test_images;
 
 use exif::Tag;
 use image::RgbImage;
-use test_images::{ascii, gps_fields, jpeg, rational, short};
+use test_images::{ascii, gps_fields, jpeg, jpeg_with_thumbnail, rational, short, solid};
 
 struct Shot {
     file: &'static str,
@@ -13,13 +13,14 @@ struct Shot {
     model: &'static str,
     from: [u8; 3],
     to: [u8; 3],
+    thumbnail: bool,
 }
 
 const SHOTS: [Shot; 4] = [
-    Shot { file: "R0001201.JPG", taken: "2026:11:30 16:42:10", make: "RICOH", model: "RICOH GR III", from: [107, 90, 72], to: [44, 38, 32] },
-    Shot { file: "R0001208.JPG", taken: "2026:11:30 16:55:02", make: "RICOH", model: "RICOH GR III", from: [61, 74, 82], to: [27, 33, 38] },
-    Shot { file: "DJI_0042.JPG", taken: "2026:11:21 18:33:05", make: "DJI", model: "FC8482", from: [110, 79, 92], to: [38, 26, 32] },
-    Shot { file: "DJI_0045.JPG", taken: "2026:11:21 18:41:20", make: "DJI", model: "FC8482", from: [154, 103, 72], to: [46, 29, 18] },
+    Shot { file: "R0001201.JPG", taken: "2026:11:30 16:42:10", make: "RICOH", model: "RICOH GR III", from: [107, 90, 72], to: [44, 38, 32], thumbnail: false },
+    Shot { file: "R0001208.JPG", taken: "2026:11:30 16:55:02", make: "RICOH", model: "RICOH GR III", from: [61, 74, 82], to: [27, 33, 38], thumbnail: false },
+    Shot { file: "DJI_0042.JPG", taken: "2026:11:21 18:33:05", make: "DJI", model: "FC8482", from: [110, 79, 92], to: [38, 26, 32], thumbnail: true },
+    Shot { file: "DJI_0045.JPG", taken: "2026:11:21 18:41:20", make: "DJI", model: "FC8482", from: [154, 103, 72], to: [46, 29, 18], thumbnail: false },
 ];
 
 fn gradient(from: [u8; 3], to: [u8; 3]) -> RgbImage {
@@ -45,7 +46,12 @@ fn main() {
             short(Tag::PhotographicSensitivity, 200),
         ];
         fields.extend(gps_fields());
-        let bytes = jpeg(&gradient(shot.from, shot.to), &fields, None);
+        let image = gradient(shot.from, shot.to);
+        let bytes = if shot.thumbnail {
+            jpeg_with_thumbnail(&image, &fields, &jpeg(&solid(160, 120, shot.from), &[], None))
+        } else {
+            jpeg(&image, &fields, None)
+        };
         std::fs::write(out.join(shot.file), bytes).expect("write jpeg");
     }
     std::fs::write(out.join("IMG_2231.HEIC"), b"\0\0\0\x18ftypheic\0\0\0\0mif1heic").expect("write heic");

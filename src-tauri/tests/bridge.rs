@@ -165,6 +165,7 @@ fn every_registered_command_is_reachable_through_the_bridge() {
             "update_text",
             "remove_photo",
             "photo_image",
+            "import_thumbnail",
             "scan_import",
             "run_import",
             "cancel_import",
@@ -325,6 +326,8 @@ fn photo_commands_work_through_the_bridge_and_images_come_back_as_raw_bytes() {
     assert!(image.head.contains("content-type: application/octet-stream"), "{}", image.head);
     assert_eq!(image.raw, webp);
     assert_eq!(b.invoke("photo_image", serde_json::json!({ "id": "../../x", "size": 640 })).code, 500);
+    let missing = repo.0.join("missing.jpg").to_string_lossy().into_owned();
+    assert_eq!(b.invoke("import_thumbnail", serde_json::json!({ "source": missing })).code, 500);
 
     let edited = b.invoke("update_text", serde_json::json!({ "id": id, "title": "標題", "caption": "說明" }));
     assert_eq!(edited.json()["title"], "標題", "{}", edited.body);
@@ -362,6 +365,9 @@ fn import_commands_scan_run_and_report_progress_through_the_bridge() {
         summary.json(),
         serde_json::json!({ "done": 1, "failed": 0, "cancelled": 0, "unknown_cameras": [] })
     );
+    let started = rx.recv_timeout(Duration::from_secs(10)).unwrap();
+    assert_eq!(started["payload"]["kind"], "Started", "{started}");
+    assert_eq!(started["payload"]["source"], photo.to_string_lossy().as_ref());
     let event = rx.recv_timeout(Duration::from_secs(10)).unwrap();
     assert_eq!(event["payload"]["kind"], "Done", "{event}");
     assert_eq!(event["payload"]["source"], photo.to_string_lossy().as_ref());

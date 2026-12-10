@@ -122,6 +122,23 @@ pub fn identify<R: BufRead + Seek>(mut source: R, file_name: &str, fallback_time
     Ok(Origin::new(&taken(exif.as_ref(), fallback_time), file_name, &shot.make, &shot.model))
 }
 
+pub fn embedded_thumbnail<R: BufRead + Seek>(mut source: R) -> Option<Vec<u8>> {
+    let exif = exif::Reader::new().read_from_container(&mut source).ok()?;
+    let at = |tag| exif.get_field(tag, In::THUMBNAIL).and_then(|f| f.value.get_uint(0)).and_then(|v| usize::try_from(v).ok());
+    let start = at(Tag::JPEGInterchangeFormat)?;
+    let jpeg = exif.buf().get(start..start.checked_add(at(Tag::JPEGInterchangeFormatLength)?)?)?;
+    if !jpeg.starts_with(&[0xFF, 0xD8]) {
+        return None;
+    }
+    if orientation(Some(&exif)).is_none() {
+        return Some(jpeg.to_vec());
+    }
+    let upright = orient(image::load_from_memory_with_format(jpeg, ImageFormat::Jpeg).ok()?, Some(&exif)).into_rgb8();
+    let mut out = Vec::new();
+    image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, 85).encode_image(&upright).ok()?;
+    Some(out)
+}
+
 pub fn pixels<R: BufRead + Seek>(source: R) -> Result<u64, ProcessError> {
     let reader = ImageReader::new(source).with_guessed_format().map_err(|e| ProcessError::Decode(e.to_string()))?;
     let (width, height) = reader.into_dimensions().map_err(|e| ProcessError::Decode(e.to_string()))?;
@@ -232,20 +249,19 @@ fn to_srgb(mut image: DynamicImage, icc: Option<&[u8]>) -> DynamicImage {
     image
 }
 
-fn orient(image: DynamicImage, exif: Option<&Exif>) -> DynamicImage {
-    let orientation = exif
-        .and_then(|e| e.get_field(Tag::Orientation, In::PRIMARY))
+fn orientation(exif: Option<&Exif>) -> Option<Orientation> {
+    exif.and_then(|e| e.get_field(Tag::Orientation, In::PRIMARY))
         .and_then(|f| f.value.get_uint(0))
         .and_then(|v| u8::try_from(v).ok())
-        .and_then(Orientation::from_exif);
-    match orientation {
-        None | Some(Orientation::NoTransforms) => image,
-        Some(o) => {
-            let mut image = image;
-            image.apply_orientation(o);
-            image
-        }
+        .and_then(Orientation::from_exif)
+        .filter(|o| *o != Orientation::NoTransforms)
+}
+
+fn orient(mut image: DynamicImage, exif: Option<&Exif>) -> DynamicImage {
+    if let Some(o) = orientation(exif) {
+        image.apply_orientation(o);
     }
+    image
 }
 
 fn fit_inside(width: u32, height: u32, bound: u32, enlarge: bool) -> (u32, u32) {

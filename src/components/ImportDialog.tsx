@@ -1,12 +1,42 @@
 import { tr } from "../i18n";
 import type { Candidate } from "../ipc/bindings";
-import { fileName, importButton, outcomeOf, tallyEvents } from "../importPlan";
+import { fileName, importButton, outcomeOf, tallyEvents, type Choice, type Choices } from "../importPlan";
 import type { ImportApi } from "../hooks/useImport";
-import { usePhotoImage } from "../hooks/usePhotoImage";
+import { useImportThumbnail, usePhotoImage } from "../hooks/usePhotoImage";
+
+function Thumb({ url }: { url: string | null }) {
+  return <div className="row-thumb">{url !== null && <img src={url} alt="" />}</div>;
+}
 
 function Existing({ id }: { id: string }) {
-  const url = usePhotoImage(id, 640);
-  return <div className="row-thumb">{url !== null && <img src={url} alt="" />}</div>;
+  return <Thumb url={usePhotoImage(id, 640)} />;
+}
+
+function Embedded({ source }: { source: string }) {
+  return <Thumb url={useImportThumbnail(source)} />;
+}
+
+function thumbOf(c: Candidate) {
+  switch (c.kind) {
+    case "Duplicate": return <Existing id={c.id} />;
+    case "New": return <Embedded source={c.source} />;
+    case "DuplicateInBatch":
+    case "Unsupported": return <Thumb url={null} />;
+    default: {
+      const _exhaustive: never = c;
+      return _exhaustive;
+    }
+  }
+}
+
+function Pick({ api, source, choices, options }: { api: ImportApi; source: string; choices: Choices; options: readonly [Choice, string][] }) {
+  return (
+    <span className="seg" role="group">
+      {options.map(([choice, label]) => (
+        <button key={choice} className={choices[source] === choice ? "on" : ""} onClick={() => api.choose(source, choice)}>{label}</button>
+      ))}
+    </span>
+  );
 }
 
 function status(c: Candidate): string {
@@ -33,18 +63,13 @@ function Review({ api }: { api: ImportApi }) {
       <div className="dlg-rows">
         {candidates.map((c) => (
           <div key={c.source} className={`dlg-row ${c.kind}`} data-source={fileName(c.source)}>
-            {c.kind === "Duplicate" ? <Existing id={c.id} /> : <div className="row-thumb" />}
+            {thumbOf(c)}
             <div className="grow">
               <div className="mono">{fileName(c.source)}</div>
               <div className={c.kind === "Unsupported" ? "row-status err" : "row-status"}>{status(c)}</div>
             </div>
-            {c.kind === "Duplicate" && (
-              <span className="seg" role="group">
-                <button className={choices[c.source] !== "replace" ? "on" : ""} onClick={() => api.choose(c.source, "skip")}>{tr("略過")}</button>
-                <button className={choices[c.source] === "replace" ? "on" : ""} onClick={() => api.choose(c.source, "replace")}>{tr("取代")}</button>
-              </span>
-            )}
-            {c.kind === "New" && <span className="tag">{tr("新增")}</span>}
+            {c.kind === "Duplicate" && <Pick api={api} source={c.source} choices={choices} options={[["skip", tr("略過")], ["replace", tr("取代")]]} />}
+            {c.kind === "New" && <Pick api={api} source={c.source} choices={choices} options={[["skip", tr("略過")], ["import", tr("新增")]]} />}
           </div>
         ))}
       </div>
@@ -65,6 +90,7 @@ function Progress({ api }: { api: ImportApi }) {
   return (
     <>
       <h3>
+        {s.kind === "running" && <span className="spinner" aria-hidden />}
         {s.kind === "running"
           ? tr("處理中 {done}／{total}", { done: tally.finished, total })
           : tr("匯入完成：{ok} 張成功、{failed} 張失敗", { ok: tally.ok, failed: tally.failed })}
@@ -73,7 +99,8 @@ function Progress({ api }: { api: ImportApi }) {
       <div className="dlg-rows">
         {s.jobs.map((job) => {
           const o = outcomeOf(s.events, job.source);
-          if (o === null) return <div key={job.source} className="mono dim">… {fileName(job.source)}</div>;
+          if (o === null) return <div key={job.source} className="mono dim waiting">· {fileName(job.source)} · {tr("等待中")}</div>;
+          if (o.kind === "Started") return <div key={job.source} className="mono busy"><span className="spinner" aria-hidden />{fileName(job.source)} · {tr("處理中…")}</div>;
           if (o.kind === "Done") return <div key={job.source} className="mono ok">✓ {fileName(job.source)} · {tr("已移除 metadata")}</div>;
           return <div key={job.source} className="mono err">✗ {fileName(job.source)} · {o.reason}</div>;
         })}
@@ -106,7 +133,7 @@ export function ImportDialog({ api }: { api: ImportApi }) {
   return (
     <div className="scrim">
       <div className="dlg import-dlg">
-        {s.kind === "scanning" && <h3>{tr("讀取 {source}…", { source: s.source })}</h3>}
+        {s.kind === "scanning" && <h3 className="scanning"><span className="spinner" aria-hidden />{tr("讀取 {source}…", { source: s.source })}</h3>}
         {s.kind === "failed" && (
           <>
             <h3>{tr("匯入失敗")}</h3>

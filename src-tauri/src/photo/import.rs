@@ -33,6 +33,7 @@ pub struct ImportJob {
 #[derive(Serialize, Deserialize, specta::Type, tauri_specta::Event, Debug, Clone, PartialEq, Eq)]
 #[serde(tag = "kind")]
 pub enum ImportEvent {
+    Started { source: String },
     Done { source: String, id: String },
     Failed { source: String, reason: String },
 }
@@ -117,6 +118,10 @@ fn local_date(at: SystemTime) -> String {
     jiff::Zoned::try_from(at).map(|z| z.strftime("%Y-%m-%d").to_string()).unwrap_or_default()
 }
 
+pub fn thumbnail(source: &Path) -> Option<Vec<u8>> {
+    process::embedded_thumbnail(Original::new(source.to_path_buf()).open().ok()?)
+}
+
 fn shown(path: &Path) -> String {
     path.to_string_lossy().into_owned()
 }
@@ -159,7 +164,7 @@ pub(crate) fn run_with_budget(
                     return Outcome::Failed;
                 }
             };
-            match import_one(paths, &job, claims, budget, cancel) {
+            match import_one(paths, &job, claims, budget, cancel, &emit) {
                 Ok(None) => Outcome::Cancelled,
                 Ok(Some(record)) => {
                     emit(ImportEvent::Done { source: job.source, id: record.id });
@@ -218,6 +223,7 @@ fn import_one(
     claims: &Claims,
     budget: &Budget,
     cancel: &AtomicBool,
+    emit: &(impl Fn(ImportEvent) + Sync),
 ) -> Result<Option<PhotoRecord>, String> {
     let original = Original::new(PathBuf::from(&job.source));
     let (id, mode) = claims.claim(origin_of(&original)?, job.mode)?;
@@ -227,6 +233,7 @@ fn import_one(
         if cancel.load(Ordering::SeqCst) {
             return Ok(None);
         }
+        emit(ImportEvent::Started { source: job.source.clone() });
         let bytes = original.read().map_err(|e| e.to_string())?;
         let modified = original.modified().map_err(|e| e.to_string())?;
         process(&bytes, original.file_name(), modified, &id).map_err(|e| e.to_string())?
