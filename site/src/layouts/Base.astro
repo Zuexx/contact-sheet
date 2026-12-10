@@ -1,7 +1,7 @@
 ---
 import '../styles/global.css';
 import { photos, camera } from '../lib/photos';
-import { name } from '../data/site.json';
+import { name, tagline } from '../data/site.json';
 
 interface Props {
   title?: string;
@@ -9,8 +9,8 @@ interface Props {
   image?: string;
   wide?: boolean;
 }
-const { title, description = `${name} — zuexx 的隨身相機日常`, image, wide = false } = Astro.props;
-const fullTitle = title ? `${title} — ${name}` : name;
+const { title, description = `${name} — ${tagline}`, image, wide = false } = Astro.props;
+const fullTitle = title ? `${title} — ${name}` : `${name} — ${tagline}`;
 const cameraCount = new Set(photos.map((p) => camera(p).slug)).size;
 const path = Astro.url.pathname;
 const nav = [

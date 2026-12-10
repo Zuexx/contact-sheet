@@ -2,13 +2,13 @@ import rss from '@astrojs/rss';
 import type { APIContext } from 'astro';
 import { getPosts, coverOf } from '../lib/posts';
 import { src } from '../lib/photos';
-import { name } from '../data/site.json';
+import { name, tagline } from '../data/site.json';
 
 export async function GET(context: APIContext) {
   const posts = (await getPosts()).filter((p) => !p.data.draft);
   return rss({
     title: name,
-    description: '隨身相機的日常紀錄',
+    description: tagline,
     site: context.site!,
     items: posts.map((post) => {
       const cover = coverOf(post);
