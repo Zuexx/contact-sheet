@@ -1,6 +1,26 @@
 # Contact Sheet 交接
 
 ## 下一個 session（2026-12-10，模型：opus）
+- 目標：修匯入視窗三個問題＋dev 版圖片處理太慢，一個 PR（PLAN.md「待辦」最後兩條）。做完合併後，用 `/grill-me` 問 app 內的文章編輯器（見「已定案」），不要在這個 PR 做編輯器。
+- 現況：main 在 `d1bee84`（#21 合併），沒有開著的 worktree、PR 或分支，main 工作目錄乾淨。第一次發布完成（#19），網站自動部署正常（#20、#21 合併後都自己上線，約 40 秒）。最後一次本機全測見下面舊段落（#18）；#20 加了 1 個 Rust 測試 `publish_tests::content_only_pull_requests_skip_the_test_workflow`。
+- 下一步：開 worktree `contact-sheet/.claude/worktrees/import-ux`（分支 `fix/import-ux`）→ 先寫會紅的測試 → 修下面四件 → `pnpm build && pnpm test && pnpm test:rust && pnpm lint && pnpm lint:rust && pnpm deny`、`pnpm e2e:browser` 全過 → 更新 PLAN.md（進度加一行、待辦刪掉這兩條）→ PR（`gh pr create` 附測試數字）→ CI 全過 → `gh pr merge <n> --merge --repo Zuexx/contact-sheet`（單獨一行）→ 清 worktree → 開始 grill-me。
+  1. 新照片沒有小圖：`src/components/ImportDialog.tsx` 的 `Review` 只有 `Duplicate` 列用 `usePhotoImage` 顯示網站上的圖，`New` 是空的 `row-thumb`。改成讀原圖 JPEG 內嵌的 EXIF 縮圖（`kamadak-exif` 讀 IFD1 的 JPEGInterchangeFormat／Length，或 `scan` 時一起回傳），不要解碼原圖（24MP 很慢）。沒有內嵌縮圖的維持空格。原圖只讀（外接硬碟、中文路徑：user 這次是 `/Volumes/Dockcase/Lightroom Export/蘆竹-海湖-義芳化學工廠/`）。
+  2. 處理中像當掉：`Progress` 只在 `ImportEvent` Done／Failed 時更新，沒做完的顯示「… 檔名」不會動。正在處理的要看得出在動（例如「處理中…」＋動畫，或後端多送開始事件）。另外 user 選完檔案到確認視窗出現之間也覺得沒反應：`useImport.pick` 在 `scanImport` 期間有 `scanning` 狀態（「讀取 {source}…」），確認它真的有顯示。
+  3. 新照片不能取消勾選：`Review` 只有 `Duplicate` 有略過／取代；`New` 要能勾掉（`importPlan.ts` 的 `defaultChoices`／`jobsFor`／`importButton` 要跟著改，有 vitest）。選資料夾時才不會只能全收。
+  4. dev 版很慢：`src-tauri/Cargo.toml` 加 `[profile.dev.package."*"] opt-level = 3`；同步 `tauri-template`（Home 的 `./tauri-template`，另開 PR）。
+- 已定案（user 2026-12-10，不要再問）：
+  - 先做匯入這三個＋dev profile，再做編輯器。
+  - 文章編輯器做精簡版：frontmatter 做成表單（標題、日期、摘要、封面、`photos:`、草稿），內文是純 Markdown 文字框，照片條點一下在游標插入 `![](photo:<id>)`，近似預覽（照片顯示成圖），存進 `site/src/content/posts/`，沿用現有發布鍵。不做所見即所得、不在 app 裡跑 Astro。細節（預覽多像網站、刪文章、照片被哪些文章用到、草稿標示）留給 grill-me 問。
+  - 首頁 Sheet 只列文章是設計，不改。網站照片最大 2048 px，要不要加大圖 user 還沒決定，不要主動做。
+  - 舊段落的已定案都還有效（UUID、「已經匯入過」的比對規則、960、e2e `many` 超時就重跑、規格全部、畫面照 `design/app-main.html` 等）。
+- 注意：
+  - Cloudflare：Build watch paths 的 Include 一定要是 `*`，空的會讓自動部署永遠 queued（12-09 到 12-10 踩過，見 `site/README.md`「部署」）。wrangler 已登出，不要自己 `wrangler login`（權限太大）；真的要查就請 user 開只有 Pages 權限的 token。
+  - 不要自己推 `content` 分支，也不要對真的 GitHub repo 跑發布。
+  - user 開 app 用 `pnpm tauri dev`（dev 版），所以第 4 件會直接影響 user 的體感。
+  - worktree 沒有 `site/node_modules`：`ln -s ../../../../site/node_modules site/node_modules`，commit 前刪。pre-commit 會跑 `pnpm check`（build、lint、vitest、clippy），commit 要幾分鐘。
+  - GitHub macOS runner 排不到就 `gh run rerun <id> --failed`。`cargo fmt --check` 本來就不過。repo 是 public。
+
+## 2026-12-10 第一次發布後修部署、紅叉時的紀錄（已合：#20、#21）
 - 目標：修第一次發布發現的問題（PLAN.md「待辦」最後四條）。建議順序：(1) 匯入視窗：新照片小圖、處理中提示、新照片可取消勾選 (2) dev profile 最佳化依賴（同步 tauri-template）。Cloudflare 自動部署已修好（watch paths include 空的，改成 `*`）。
 - 現況：第一次發布完成（PR #19 合併 `e465dac`，網站 `/version.txt` 對、3 張 960.webp 乾淨），結果寫在 PLAN.md「目前進度」（PR：`docs/first-publish`）。
   - Cloudflare：從 GitHub 觸發的部署從 12-09 21:10 起全部卡 queued，API／dashboard 手動觸發就會建好。12-10 早上用 wrangler 取消了 32 個卡住的，之後已登出（不要再 `wrangler login`，權限太大；要查就請 user 開只有 Pages 權限的 token）。專案設定：watch paths 空、Preview none、root `site`。

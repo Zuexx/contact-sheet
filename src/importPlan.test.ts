@@ -11,8 +11,13 @@ const heic: Candidate = { kind: "Unsupported", source: "/p/IMG.HEIC", reason: "�
 const all = [fresh, fresh2, dup, dup2, twin, heic];
 
 describe("defaultChoices", () => {
-  it("已經匯入過的預設略過", () => {
-    expect(defaultChoices(all)).toEqual({ [dup.source]: "skip", [dup2.source]: "skip" });
+  it("新照片預設匯入、已經匯入過的預設略過", () => {
+    expect(defaultChoices(all)).toEqual({
+      [fresh.source]: "import",
+      [fresh2.source]: "import",
+      [dup.source]: "skip",
+      [dup2.source]: "skip",
+    });
   });
 });
 
@@ -25,12 +30,19 @@ describe("jobsFor", () => {
       { source: dup2.source, mode: "Replace" },
     ]);
   });
+  it("新照片選略過的不匯入", () => {
+    const choices = { ...defaultChoices(all), [fresh.source]: "skip" as const };
+    expect(jobsFor(all, choices)).toEqual([{ source: fresh2.source, mode: "New" }]);
+  });
 });
 
 describe("importButton：「匯入 N 張」", () => {
   it("新照片加上選取代的", () => {
     expect(importButton(all, defaultChoices(all))).toEqual({ count: 2, enabled: true });
-    expect(importButton(all, { [dup.source]: "replace", [dup2.source]: "replace" })).toEqual({ count: 4, enabled: true });
+    expect(importButton(all, { ...defaultChoices(all), [dup.source]: "replace", [dup2.source]: "replace" })).toEqual({ count: 4, enabled: true });
+  });
+  it("新照片全部略過、沒有選取代時不能按", () => {
+    expect(importButton(all, { ...defaultChoices(all), [fresh.source]: "skip", [fresh2.source]: "skip" })).toEqual({ count: 0, enabled: false });
   });
   it("全部都已經匯入過、都略過時不能按", () => {
     expect(importButton([dup, dup2, heic], defaultChoices([dup, dup2, heic]))).toEqual({ count: 0, enabled: false });
@@ -61,9 +73,12 @@ describe("sourceLabel", () => {
 describe("進度", () => {
   const done: ImportEvent = { kind: "Done", source: fresh.source, id: "3f2b8c1e-9a4d-4e7f-8b21-6c0d5e9a1f47" };
   const failed: ImportEvent = { kind: "Failed", source: fresh2.source, reason: "壞掉的檔案" };
+  const started: ImportEvent = { kind: "Started", source: fresh.source };
+  const started2: ImportEvent = { kind: "Started", source: fresh2.source };
 
-  it("tallyEvents：完成幾張、失敗幾張", () => {
-    expect(tallyEvents([done, failed])).toEqual({ finished: 2, ok: 1, failed: 1 });
+  it("tallyEvents：完成幾張、失敗幾張，開始處理的不算完成", () => {
+    expect(tallyEvents([started, started2, done, failed])).toEqual({ finished: 2, ok: 1, failed: 1 });
+    expect(tallyEvents([started])).toEqual({ finished: 0, ok: 0, failed: 0 });
     expect(tallyEvents([])).toEqual({ finished: 0, ok: 0, failed: 0 });
   });
 
@@ -72,5 +87,10 @@ describe("進度", () => {
     expect(outcomeOf(events, fresh.source)).toEqual(done);
     expect(outcomeOf(events, fresh2.source)).toEqual(failed);
     expect(outcomeOf(events, dup.source)).toBeNull();
+  });
+
+  it("outcomeOf：開始處理還沒做完的是 Started", () => {
+    expect(outcomeOf([started, started2, done], fresh2.source)).toEqual(started2);
+    expect(outcomeOf([started, started2, done], fresh.source)).toEqual(done);
   });
 });

@@ -31,13 +31,21 @@ export function readRecord(repo: string, id: string): { title: string; caption: 
   return JSON.parse(readFileSync(dataFile(repo, id), "utf8")) as { title: string; caption: string };
 }
 
-export function idOfFile(repo: string, file: string): string {
+function idsOfFile(repo: string, file: string): string[] {
   const dir = join(repo, "site", "src", "data", "photos");
-  const ids = readdirSync(dir)
+  return readdirSync(dir)
     .filter((name) => name.endsWith(".json"))
     .map((name) => JSON.parse(readFileSync(join(dir, name), "utf8")) as { id: string; file: string })
     .filter((r) => r.file === file)
     .map((r) => r.id);
+}
+
+export function wasImported(repo: string, file: string): boolean {
+  return idsOfFile(repo, file).length > 0;
+}
+
+export function idOfFile(repo: string, file: string): string {
+  const ids = idsOfFile(repo, file);
   if (ids.length !== 1) throw new Error(`${file}: expected one imported photo, found ${ids.length}`);
   return ids[0];
 }

@@ -37,13 +37,21 @@ pub fn solid(width: u32, height: u32, rgb: [u8; 3]) -> RgbImage {
 }
 
 pub fn jpeg(img: &RgbImage, fields: &[Field], icc: Option<Vec<u8>>) -> Vec<u8> {
+    jpeg_with_exif(img, (!fields.is_empty()).then(|| exif_tiff(fields)), icc)
+}
+
+pub fn jpeg_with_thumbnail(img: &RgbImage, fields: &[Field], thumbnail: &[u8]) -> Vec<u8> {
+    jpeg_with_exif(img, Some(exif_tiff_with_thumbnail(fields, Some(thumbnail))), None)
+}
+
+fn jpeg_with_exif(img: &RgbImage, exif: Option<Vec<u8>>, icc: Option<Vec<u8>>) -> Vec<u8> {
     let mut plain = Vec::new();
     JpegEncoder::new_with_quality(&mut plain, 95)
         .write_image(img.as_raw(), img.width(), img.height(), image::ExtendedColorType::Rgb8)
         .expect("encode jpeg");
     let mut jpeg = Jpeg::from_bytes(Bytes::from(plain)).expect("parse jpeg");
-    if !fields.is_empty() {
-        jpeg.set_exif(Some(Bytes::from(exif_tiff(fields))));
+    if let Some(exif) = exif {
+        jpeg.set_exif(Some(Bytes::from(exif)));
     }
     if let Some(icc) = icc {
         jpeg.set_icc_profile(Some(Bytes::from(icc)));
@@ -104,9 +112,16 @@ pub fn tiff_rgb16(width: u32, height: u32, rgb: [u16; 3]) -> Vec<u8> {
 }
 
 pub fn exif_tiff(fields: &[Field]) -> Vec<u8> {
+    exif_tiff_with_thumbnail(fields, None)
+}
+
+fn exif_tiff_with_thumbnail(fields: &[Field], thumbnail: Option<&[u8]>) -> Vec<u8> {
     let mut writer = exif::experimental::Writer::new();
     for f in fields {
         writer.push_field(f);
+    }
+    if let Some(thumbnail) = thumbnail {
+        writer.set_jpeg(thumbnail, In::THUMBNAIL);
     }
     let mut tiff = std::io::Cursor::new(Vec::new());
     writer.write(&mut tiff, false).expect("write exif");

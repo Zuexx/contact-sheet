@@ -18,6 +18,7 @@ export const commands = {
 	updateText: (id: string, title: string, caption: string, options?: InvokeOptions) => __TAURI_INVOKE<PhotoRecord_Serialize>("update_text", { id, title, caption }, options),
 	removePhoto: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("remove_photo", { id }, options),
 	photoImage: (id: string, size: number, options?: InvokeOptions) => __TAURI_INVOKE<ArrayBuffer>("photo_image", { id, size }, options),
+	importThumbnail: (source: string, options?: InvokeOptions) => __TAURI_INVOKE<ArrayBuffer>("import_thumbnail", { source }, options),
 	scanImport: (paths: string[], options?: InvokeOptions) => __TAURI_INVOKE<Candidate[]>("scan_import", { paths }, options),
 	runImport: (jobs: ImportJob[], options?: InvokeOptions) => __TAURI_INVOKE<ImportSummary>("run_import", { jobs }, options),
 	cancelImport: (options?: InvokeOptions) => __TAURI_INVOKE<boolean>("cancel_import", undefined, options),
@@ -53,7 +54,7 @@ export type Checks = { kind: "Unknown" } | { kind: "Pending" } | { kind: "Failed
 
 export type Greeted = string;
 
-export type ImportEvent = { kind: "Done"; source: string; id: string } | { kind: "Failed"; source: string; reason: string };
+export type ImportEvent = { kind: "Started"; source: string } | { kind: "Done"; source: string; id: string } | { kind: "Failed"; source: string; reason: string };
 
 export type ImportJob = {
 	source: string,

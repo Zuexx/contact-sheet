@@ -180,6 +180,16 @@ pub async fn photo_image(active: State<'_, ActiveRepo>, id: String, size: u32) -
 
 #[tauri::command]
 #[specta::specta]
+pub async fn import_thumbnail(source: String) -> Result<RawBytes, String> {
+    tauri::async_runtime::spawn_blocking(move || import::thumbnail(&PathBuf::from(source)))
+        .await
+        .map_err(|e| e.to_string())?
+        .map(RawBytes)
+        .ok_or_else(|| tr!("沒有內嵌的縮圖", "No embedded thumbnail").to_string())
+}
+
+#[tauri::command]
+#[specta::specta]
 pub async fn scan_import(active: State<'_, ActiveRepo>, paths: Vec<String>) -> Result<Vec<Candidate>, String> {
     let repo = active.get()?;
     let picked = paths.into_iter().map(PathBuf::from).collect();
