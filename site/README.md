@@ -20,10 +20,12 @@ npm run dev
 
 ## 文章寫法
 
+在 app 工具列的「文章」裡寫（表單、Markdown、點照片插入），存檔就是 `src/content/posts/<網址>.md`。想用別的編輯器手寫也可以，範本在 `docs/post-template.md`：
+
 ```md
 ---
 title: 標題
-date: 2026-12-05
+date: 2026-12-05T14:30+08:00   # 帶時區；網站照 src/data/site.json 的 timeZone（台灣）顯示日期
 description: 一句話摘要（選填）
 cover: <photo id>        # 選填，預設用內文第一張
 photos: [<id>, <id>]     # 選填，文末以印樣排列

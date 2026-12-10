@@ -1,0 +1,66 @@
+import { afterEach, describe, expect, it } from "vitest";
+import cases from "../site/src/lib/dates.cases.json";
+import { postDateLabel, stampDate, toLocalInput } from "./postDate";
+
+const originalTz = process.env.TZ;
+function inZone<T>(tz: string, run: () => T): T {
+  process.env.TZ = tz;
+  return run();
+}
+afterEach(() => {
+  process.env.TZ = originalTz;
+});
+
+describe("stampDate：寫進 frontmatter 的日期帶電腦的時區", () => {
+  it("台灣", () => {
+    expect(inZone("Asia/Taipei", () => stampDate(new Date(2026, 11, 10, 14, 30, 59)))).toBe("2026-12-10T14:30+08:00");
+  });
+  it("東京", () => {
+    expect(inZone("Asia/Tokyo", () => stampDate(new Date(2026, 11, 10, 9, 5)))).toBe("2026-12-10T09:05+09:00");
+  });
+  it("紐約冬令", () => {
+    expect(inZone("America/New_York", () => stampDate(new Date(2026, 11, 10, 14, 30)))).toBe("2026-12-10T14:30-05:00");
+  });
+  it("紐約夏令", () => {
+    expect(inZone("America/New_York", () => stampDate(new Date(2026, 6, 4, 8, 0)))).toBe("2026-07-04T08:00-04:00");
+  });
+  it("UTC 寫成 +00:00", () => {
+    expect(inZone("UTC", () => stampDate(new Date(2026, 0, 1, 0, 0)))).toBe("2026-01-01T00:00+00:00");
+  });
+  it("半小時時區", () => {
+    expect(inZone("Asia/Kolkata", () => stampDate(new Date(2026, 0, 1, 0, 0)))).toBe("2026-01-01T00:00+05:30");
+  });
+  it("寫出來的字串換回同一個時刻（分鐘）", () => {
+    inZone("America/New_York", () => {
+      const at = new Date(2026, 2, 8, 3, 15);
+      expect(new Date(stampDate(at)).getTime()).toBe(at.getTime());
+    });
+  });
+});
+
+describe("toLocalInput：給 datetime-local 用的電腦時間", () => {
+  it("同時區照原樣", () => {
+    expect(inZone("Asia/Taipei", () => toLocalInput("2026-12-10T14:30+08:00"))).toBe("2026-12-10T14:30");
+  });
+  it("別的時區換成電腦的時間（同一個時刻）", () => {
+    expect(inZone("Asia/Taipei", () => toLocalInput("2026-12-11T00:30+09:00"))).toBe("2026-12-10T23:30");
+  });
+  it("有秒、有 Z", () => {
+    expect(inZone("Asia/Taipei", () => toLocalInput("2026-12-10T06:30:00Z"))).toBe("2026-12-10T14:30");
+  });
+  it("只有日期當成 UTC 午夜（和網站一樣）", () => {
+    expect(inZone("Asia/Taipei", () => toLocalInput("2026-12-05"))).toBe("2026-12-05T08:00");
+  });
+  it.each(["", "昨天", "2026/12/10", "2026-13-01", "2026-12-10 14:30", "2026-12-10T25:00+08:00", "12-10-2026"])("認不得 %j", (s) => {
+    expect(toLocalInput(s)).toBeNull();
+  });
+});
+
+describe("postDateLabel：和網站 fmtPostDate 同一組案例", () => {
+  it.each(cases)("$date 在 $timeZone 是 $label", ({ date, timeZone, label }) => {
+    expect(postDateLabel(date, timeZone)).toBe(label);
+  });
+  it("讀不懂的日期照原樣顯示", () => {
+    expect(postDateLabel("昨天", "Asia/Taipei")).toBe("昨天");
+  });
+});

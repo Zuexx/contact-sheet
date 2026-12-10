@@ -1,6 +1,21 @@
 # Contact Sheet 交接
 
 ## 下一個 session（2026-12-10，模型：opus）
+- 目標：實作文章編輯器單位 1 `post-format`（frontmatter 讀寫、日期帶時區、網址規則；網站文章日期改用 `site.json` 的 `Asia/Taipei` 格式化），app 和網站同一個 PR，合進 main。
+- 現況：main 在 `3170a76`（#30 計畫合併），沒有開著的 worktree、PR 或分支。main 工作目錄只有這份 `contact-sheet/HANDOFF.md` 沒提交（開 worktree 時帶過去一起提交，main 再 `git checkout HANDOFF.md`）。#30 的 CI（changes、deny、site、e2e-app、test mac／windows）全過。最後一次本機全測見下面 #22 那段（vitest 171、cargo lib 150 等）。
+- 下一步：讀計畫 `contact-sheet/docs/plans/2026-12-10-post-editor.md`（「已實測的前提」「做法比較」「資料形狀／前端」的 `postFile.ts`／`postDate.ts`／`postSlug.ts`、「### 1. `post-format`」「和規格不一樣、agent 決定的地方」）和規格 `contact-sheet/docs/specs/2026-12-10-post-editor-design.md` → 開 worktree `contact-sheet/.claude/worktrees/post-format`（分支 `feat/post-format`）→ 先寫會紅的 vitest／`node:test` → 實作 → `pnpm build && pnpm test && pnpm test:rust && pnpm lint && pnpm lint:rust && pnpm deny`、`pnpm e2e:browser`、`cd site && npm run check` 全過 → 計畫單位 1 底下補「實作完和上面寫的不一樣的地方」、PLAN.md「目前進度」加一行 → PR（`gh pr create --body-file`，附測試數字）→ CI 全過 → `gh pr merge <n> --merge --repo Zuexx/contact-sheet`（單獨一行）→ 清 worktree → `/next-session --repo contact-sheet --task impl --name "文章編輯器 單位2 實作"`（單位 1 不需要獨立審查）。
+- 已定案（user 2026-12-10，不要再問）：規格全部（見下面「寫計畫時的紀錄」的已定案）。
+- agent 決定、user 沒逐項確認：計畫「和規格不一樣、agent 決定的地方」六條（插入照片放在行尾之後、網站不放測試文章改用 `node:test` 走 Astro 的 `parseFrontmatter`、只改內文時 frontmatter 原樣寫回、原始 HTML 預覽不畫、`commitMessage` 分新增／更新／刪除文章、後端也擋已發布文章改網址）。user 有異議就照 user 的改計畫。
+- 注意：
+  - Astro 7 用 `yaml` 套件解析 frontmatter：`parseDocument(src, { customTags: ["timestamp"], merge: true, schema: "core" })`（`site/node_modules/@astrojs/internal-helpers/dist/yaml.js`）。app 根目錄加 `yaml` 時版本對齊 `site/package-lock.json`（目前 2.9.1）。`2026-12-10T14:30+08:00`（沒有秒）在 Astro 是字串、`2026-12-05` 是 `Date`，`z.coerce.date()` 兩種都吃。
+  - `site/docs/post-template.md` 還是舊的 id 格式（不是 UUID），這個單位一起改。
+  - `stampDate` 要測不同時區（`TZ`），vitest 怎麼切時區實作時挑能動的方法，寫進「不一樣的地方」。
+  - 新 worktree 第一次 commit 時 pre-commit 冷編譯約 6–10 分鐘，commit 用 `run_in_background`。commit 訊息用檔案（`git commit -F <檔>`）。
+  - worktree 沒有 `site/node_modules`：`ln -s ../../../../site/node_modules site/node_modules`，commit 前刪。
+  - `gh pr checks --watch` 在 checks 還沒註冊時會直接結束（印「no checks reported」），開 PR 後等一下再 watch。
+  - 不要自己推 `content` 分支，也不要對真的 GitHub repo 跑發布。GitHub macOS runner 排不到就 `gh run rerun <id> --failed`。`cargo fmt --check` 本來就不過。repo 是 public。
+
+## 2026-12-10 寫文章編輯器計畫時的紀錄（已合：#30）
 - 目標：照規格 `contact-sheet/docs/specs/2026-12-10-post-editor-design.md` 寫 app 內文章編輯器的實作計畫，放 `contact-sheet/docs/plans/2026-12-10-post-editor.md`，拆成一個單位一個 PR（格式照 `contact-sheet/docs/plans/2026-12-09-app-v1.md`：資料形狀、每個單位的範圍／測試／要不要獨立審查、「實作完和上面寫的不一樣的地方」）。計畫寫完開 PR 合併，再交給實作 session。
 - 現況：main 在 `ce229d4`（#29 合併），沒有開著的 worktree、PR 或分支。main 工作目錄只有這份 `contact-sheet/HANDOFF.md` 沒提交（開 worktree 時帶過去一起提交，main 再 `git checkout HANDOFF.md`）。
   - #22（`fix/import-ux`）：匯入視窗新照片顯示 EXIF 內嵌縮圖（指令 `import_thumbnail`）、後端送 `ImportEvent::Started` 顯示「處理中…」轉圈、新照片可略過；`src-tauri/Cargo.toml` 加 `[profile.dev] opt-level = 1`＋`[profile.dev.package."*"] opt-level = 3`（dev 版 24MP 照片 35 秒 → 0.9 秒；第一次全部重編約 10–11 分鐘，之後有快取）。tauri-template #27 同步。#25 補回 PLAN.md 的「## 待辦」標題。#29 規格。
