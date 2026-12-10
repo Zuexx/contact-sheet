@@ -7,7 +7,7 @@ use super::process::Processed;
 use super::record::PhotoRecord;
 use super::store::{
     PhotoId, RemoveError, RepoPaths, Step, StoreError, Write, album, clean_leftovers, commit_photo, commit_photo_with,
-    image_bytes, imported, remove_photo, update_text,
+    image_bytes, imported, mentions, remove_photo, update_text,
 };
 
 const ID: &str = "3f2b8c1e-9a4d-4e7f-8b21-6c0d5e9a1f47";
@@ -420,20 +420,29 @@ fn photo_listed_in_photos_cannot_be_removed() {
     assert_eq!(blocked_by(&r), vec!["list.md".to_string(), "list2.md".to_string()]);
 }
 
+#[derive(serde::Deserialize)]
+struct MentionCase {
+    text: String,
+    id: String,
+    expected: bool,
+}
+
 #[test]
-fn longer_id_that_contains_this_id_does_not_block() {
+fn mentions_follows_the_shared_cases() {
+    let cases: Vec<MentionCase> =
+        serde_json::from_str(include_str!("../../tests/fixtures/mentions.json")).expect("mentions.json");
+    assert!(cases.len() >= 10);
+    for case in cases {
+        assert_eq!(mentions(&case.text, &case.id), case.expected, "{:?}", case.text);
+    }
+}
+
+#[test]
+fn a_longer_id_in_a_post_does_not_block_removal() {
     let r = repo();
     existing(&r);
     post(&r, "a.md", &format!("![](photo:{ID}2)\n![](photo:{ID}-b)\n![](photo:x{ID})\n"));
     remove_photo(&r.paths, ID).expect("not blocked by other ids");
-}
-
-#[test]
-fn id_next_to_cjk_text_still_blocks() {
-    let r = repo();
-    existing(&r);
-    post(&r, "a.md", &format!("見{ID}這張\n"));
-    assert_eq!(blocked_by(&r), vec!["a.md".to_string()]);
 }
 
 #[test]

@@ -50,6 +50,12 @@ macro_rules! specta_runtime {
                             crate::commands::publish_push,
                             crate::commands::sync_main,
                             crate::commands::publish_progress,
+                            crate::commands::list_posts,
+                            crate::commands::create_post,
+                            crate::commands::save_post,
+                            crate::commands::rename_post,
+                            crate::commands::delete_post,
+                            crate::commands::site_info,
                         ])
                         .events(crate::events::collect())
                         .error_handling(ErrorHandlingMode::Throw)

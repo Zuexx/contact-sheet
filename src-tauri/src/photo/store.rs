@@ -17,7 +17,7 @@ const TMP_EDIT: &str = ".tmp-edit-";
 
 static WRITES: Mutex<()> = Mutex::new(());
 
-fn one_writer() -> MutexGuard<'static, ()> {
+pub(crate) fn one_writer() -> MutexGuard<'static, ()> {
     WRITES.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
@@ -300,6 +300,12 @@ pub fn clean_leftovers(paths: &RepoPaths) -> io::Result<u32> {
             cleaned += 1;
         }
     }
+    for name in names_in(&paths.posts_dir())? {
+        if name.starts_with(crate::posts::TMP_PREFIX) && name.ends_with(crate::posts::TMP_SUFFIX) {
+            remove_file_if_exists(&paths.posts_dir().join(name))?;
+            cleaned += 1;
+        }
+    }
     Ok(cleaned)
 }
 
@@ -348,7 +354,7 @@ fn posts_using(paths: &RepoPaths, id: &PhotoId) -> io::Result<Vec<String>> {
             let path = entry?.path();
             if path.is_dir() {
                 pending.push(path);
-            } else if path.extension().is_some_and(|e| e == "md") && mentions(&fs::read_to_string(&path)?, &id.0) {
+            } else if path.extension().is_some_and(|e| e == "md") && mentions(&String::from_utf8_lossy(&fs::read(&path)?), &id.0) {
                 let relative = path.strip_prefix(&root).unwrap_or(&path);
                 found.push(relative.to_string_lossy().replace('\\', "/"));
             }
@@ -358,7 +364,7 @@ fn posts_using(paths: &RepoPaths, id: &PhotoId) -> io::Result<Vec<String>> {
     Ok(found)
 }
 
-fn mentions(text: &str, id: &str) -> bool {
+pub(crate) fn mentions(text: &str, id: &str) -> bool {
     let joins_id = |c: Option<char>| c.is_some_and(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-');
     text.match_indices(id).any(|(at, _)| {
         let before = text[..at].chars().next_back();

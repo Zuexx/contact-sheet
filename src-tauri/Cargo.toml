@@ -49,6 +49,7 @@ tauri-build = { version = "2", features = [] }
 tauri = { version = "2", features = [] }
 tauri-plugin-opener = "2"
 tauri-plugin-dialog = "2"
+icu_normalizer = { version = "2.4", default-features = false, features = ["compiled_data"] }
 tauri-plugin-log = "2.10"
 log = "0.4"
 specta = "=2.0.0-rc.28"
@@ -66,6 +67,7 @@ lcms2 = "6"
 jiff = "0.2"
 base64 = "0.22"
 rayon = "1"
+sha2 = "0.10"
 uuid = { version = "1", features = ["v4"] }
 
 # Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration

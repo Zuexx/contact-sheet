@@ -34,3 +34,6 @@ e2e/out-browser/
 # app 匯入照片時的暫存資料夾
 site/public/photos/.tmp-*/
 site/src/data/photos/.tmp-*.json
+
+# app 寫文章時的暫存檔
+site/src/content/posts/.tmp-*

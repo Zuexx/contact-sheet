@@ -198,6 +198,27 @@ export function problems(posts: readonly PostFile[], photoIds: ReadonlySet<strin
   - 同時存一篇用到照片 X 的文章和移除照片 X：不會兩個都成功（拿同一把鎖，用兩條執行緒跑多次）。
 - bridge 測試：`create_post` → `list_posts` → `save_post` → `delete_post` 走一次。
 
+#### 實作完和上面寫的不一樣的地方
+- **`list` 回 `Posts { posts, unreadable }`，不是 `Vec<PostFile>`**：不是 UTF-8 的 `.md`（例如 Big5）如果用 lossy 轉成字串給前端，版本是原檔的雜湊，存檔會比對成功、把亂碼寫回去。改成不列進 `posts`、檔名放 `unreadable`（和照片的 `Album.unreadable` 一樣），單位 3 要顯示出來。
+- **`list` 只列一般檔**：名字是 `.md` 的資料夾、符號連結、`.` 開頭的檔（含 `.tmp-*.part`）都不列。`PostName` 擋空字串、`.` 開頭、`/`、`\`、`\0`。
+- **`save` 時檔案在 app 外被刪掉回 `NotFound`**，不重新建檔（不然外面刪掉的文章會被自動存寫回來）。單位 3 決定畫面怎麼說。
+- **`create` 是「鎖內先看有沒有、再暫存檔＋rename」**，不是 `OpenOptions::create_new`：`create_new` 會先建一個空的 `.md` 再寫，網站或 git 可能讀到空檔。app 自己的寫入都在同一把鎖裡；外面的程式剛好在這一瞬間建同名檔會被蓋掉，和 `save` 的「比對完、rename 前」一樣可以接受。
+- **`rename` 檢查順序**：網址不合規則 `Invalid` → 原檔不在 `NotFound` → 已發布 `Locked` → 目標已有 `Exists` → 版本不符 `Conflict`。`from == to` 時只比對版本、不動檔案。
+- **錯誤訊息**：io 錯誤的 `NotFound` 對應 `PostError::NotFound`，其他是 `Failed { message }`（`trf!` 中英文）。`list_posts` 等五個指令的錯誤型別是 `PostError`；還沒選 repo 時是 `Failed`。`site_info` 回 `{ time_zone }`（和 `Library.total_bytes` 一樣 snake_case）。
+- **「同時存文章和移除照片」測試**：計畫寫「不會兩個都成功」，但先移除照片、再存一篇用到它的文章本來就是兩個都成功（之後由單位 5 的發布前檢查擋）。改成確定性的測試：存檔拿著鎖時（`save_with` 的注入點）另一條執行緒移除照片，移除要等存檔寫完，看到新內容而回 `Blocked`。另外兩條執行緒用同一個舊版本存同一篇，只有一個成功。
+- **`mentions` 共用案例**：`src-tauri/tests/fixtures/mentions.json`（13 筆 `{ text, id, expected }`），`store_tests::mentions_follows_the_shared_cases` 讀它；原本兩個 id 邊界測試搬進去，只留一個「較長的 id 不擋移除」的整合測試。
+- **測試數字**：cargo lib 150 → 179（`posts_tests` 28、`progress` 的 `site_time_zone` 1、`store` 淨增 0），bridge 15 → 16（`create_post` → `list_posts` → `save_post`（含 `Conflict`）→ `rename_post` → `delete_post`、`site_info`）。改壞檢查：拿掉 `save` 的版本比對，4 個測試變紅。
+- **本機編譯**：worktree 用 `CARGO_TARGET_DIR=<main 的 src-tauri/target>` 共用快取，不用冷編譯 7–10 分鐘（只重編自己的 crate 和 `sha2`）。
+- **獨立審查 6 條發現全修**（`.decisions/audit-posts-store.md`；每條先寫會紅的測試，修完再用審查的 bridge 腳本重跑一次）：
+  1. NFD 檔名（`café.md`）的已發布文章判成沒發布、能改網址：macOS 的 git 存 NFC，`read_dir` 是 NFD。`published` 比對兩邊都先轉 NFC（`icu_normalizer`，依賴樹裡本來就有，關掉預設 feature 不多拉 crate）。
+  2. 外面存成非 UTF-8 時 `Conflict` 帶 lossy 文字、存回去變亂碼：新增 `PostError::Unreadable`，`save`／`rename` 比對到這種檔回它、不回 `Conflict`（和 `list` 的 `unreadable` 一致）。單位 3 要顯示「這篇不是 UTF-8，請在別的編輯器另存」並停止自動存。
+  3. 一篇讀不了（沒權限）讓整個 `list` 失敗：讀不了的放進 `unreadable`，讀之前被刪的跳過。
+  4. macOS 上 `Tokyo → tokyo` 回 `Exists`：目標「存在」時，只差大小寫、而且資料夾裡沒有一個名字剛好是 `tokyo.md` 的檔，就當成是自己、照常改名；大小寫有分的磁碟上兩個檔都在仍回 `Exists`（這個測試只在 Linux CI 真的跑得到）。
+  5. 網址沒有長度上限、246–250 字元時暫存檔名太長：`PostSlug` 最長 200 bytes（`MAX_SLUG_LEN`），前端 `postSlug.ts` 的 `isSlug` 同步 `MAX_SLUG_LENGTH = 200`。
+  6. （main 就有）非 UTF-8 文章讓所有照片都移除不了：`store::posts_using` 改讀位元組、lossy 後找 id（id 是 ASCII，lossy 不影響比對）。
+  - 審查沒能實測的 Windows 項目：`PostName` 也擋 `:`（磁碟前綴、替代資料流）和 `CON`／`PRN`／`AUX`／`NUL`／`COM1–9`／`LPT1–9`（不分大小寫、後面接 `.` 或空白也算）。只有純解析測試，Windows 上真的寫檔沒測。
+  - 測試數字：`posts_tests` 28 → 36（加 8 個，其中一個只在大小寫有分的磁碟上真的比對），cargo lib 179 → 187。
+
 ### 3. `posts-editor`：「文章」模式、列表、表單、文字框、自動存（審查；觀感，截圖給 user）
 - 工具列加「文章」；`Mode`、`View.post`；`useLibraryKeys` 在文章模式暫停。
 - `src/components/Posts.tsx`（左列表：新到舊、草稿標「草稿」、最上面「新文章」）、`PostForm.tsx`（標題、日期時間、摘要、封面〔只能清掉〕、文末印樣〔排順序、移除〕、草稿、網址〔已發布時唯讀並寫原因〕）、文字框。這個單位先不放預覽和照片條（版面留位置）。

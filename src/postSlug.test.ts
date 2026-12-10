@@ -1,11 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { defaultSlug, isSlug, slugProblem } from "./postSlug";
+import { defaultSlug, isSlug, MAX_SLUG_LENGTH, slugProblem } from "./postSlug";
 
 describe("isSlug：網址只接受小寫英數和 -", () => {
   it.each(["2026-12-10", "a", "first-roll", "x1-2-3"])("接受 %j", (s) => expect(isSlug(s)).toBe(true));
   it.each(["", "A", "First", "a b", "第一捲", "-a", "a-", "a--b", "a_b", "a.b", "../x", "a/b", ".x", "é"])("不接受 %j", (s) =>
     expect(isSlug(s)).toBe(false),
   );
+  it("最長 200 字元，和後端 MAX_SLUG_LEN 一樣", () => {
+    expect(MAX_SLUG_LENGTH).toBe(200);
+    expect(isSlug("a".repeat(200))).toBe(true);
+    expect(isSlug("a".repeat(201))).toBe(false);
+  });
 });
 
 describe("defaultSlug：新文章的網址是日期", () => {

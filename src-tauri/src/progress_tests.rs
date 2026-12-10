@@ -2,7 +2,7 @@ use std::time::{Duration, Instant};
 
 use serde_json::json;
 
-use crate::progress::{ApiCache, Checks, ci_checks, live_checks, parse_version, repo_slug, site_url};
+use crate::progress::{ApiCache, Checks, ci_checks, live_checks, parse_version, repo_slug, site_time_zone, site_url};
 
 #[test]
 fn slug_from_common_remote_urls() {
@@ -132,4 +132,18 @@ fn live_when_the_deployed_commit_contains_the_published_one() {
     assert_eq!(live_checks(dir.path(), &published, Some(&published)), Checks::Passed);
     assert_eq!(live_checks(dir.path(), &published, Some(&merge)), Checks::Passed);
     assert_eq!(live_checks(dir.path(), &published, Some("0123456789abcdef0123456789abcdef01234567")), Checks::Pending);
+}
+
+#[test]
+fn site_time_zone_comes_from_site_json_and_defaults_to_taipei() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    assert_eq!(site_time_zone(dir.path()), "Asia/Taipei");
+    let data = dir.path().join("site/src/data");
+    std::fs::create_dir_all(&data).expect("mkdir");
+    std::fs::write(data.join("site.json"), r#"{ "timeZone": "Asia/Tokyo" }"#).expect("write");
+    assert_eq!(site_time_zone(dir.path()), "Asia/Tokyo");
+    for broken in [r#"{ "timeZone": "" }"#, r#"{ "timeZone": 9 }"#, "{", "{}"] {
+        std::fs::write(data.join("site.json"), broken).expect("write");
+        assert_eq!(site_time_zone(dir.path()), "Asia/Taipei", "{broken}");
+    }
 }
