@@ -48,6 +48,7 @@ pub struct PostFile {
     pub text: String,
     pub version: String,
     pub published: bool,
+    pub encoding: Option<String>,
 }
 
 #[derive(Serialize, specta::Type, Clone, Debug, PartialEq, Eq)]
@@ -80,6 +81,22 @@ impl From<io::Error> for PostError {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SaveStep {
     Written,
+}
+
+pub(crate) fn decode(bytes: &[u8]) -> Option<(String, Option<&'static str>)> {
+    if let Ok(text) = std::str::from_utf8(bytes) {
+        return Some((text.to_string(), None));
+    }
+    let encoding = match encoding_rs::Encoding::for_bom(bytes) {
+        Some((with_bom, _)) => with_bom,
+        None => {
+            let mut detector = chardetng::EncodingDetector::new(chardetng::Iso2022JpDetection::Deny);
+            detector.feed(bytes, true);
+            detector.guess(Some(b"tw"), chardetng::Utf8Detection::Deny)
+        }
+    };
+    let (text, _, had_errors) = encoding.decode(bytes);
+    (!had_errors).then(|| (text.into_owned(), Some(encoding.name())))
 }
 
 pub fn version_of(bytes: &[u8]) -> String {
@@ -135,9 +152,11 @@ pub fn list(paths: &RepoPaths) -> Result<Posts, PostError> {
             }
         };
         let version = version_of(&bytes);
-        match String::from_utf8(bytes) {
-            Ok(text) => posts.push(PostFile { published: published.contains(&nfc(&name)), name, text, version }),
-            Err(_) => unreadable.push(file_name),
+        match decode(&bytes) {
+            Some((text, encoding)) => {
+                posts.push(PostFile { published: published.contains(&nfc(&name)), name, text, version, encoding: encoding.map(str::to_string) });
+            }
+            None => unreadable.push(file_name),
         }
     }
     posts.sort_by(|a, b| a.name.cmp(&b.name));
@@ -165,7 +184,7 @@ fn ensure_unchanged(paths: &RepoPaths, name: &str, base: &str) -> Result<(), Pos
     if version == base {
         return Ok(());
     }
-    let text = String::from_utf8(bytes).map_err(|_| PostError::Unreadable)?;
+    let (text, _) = decode(&bytes).ok_or(PostError::Unreadable)?;
     Err(PostError::Conflict { text, version })
 }
 

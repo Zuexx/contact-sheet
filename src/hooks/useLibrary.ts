@@ -12,6 +12,7 @@ export interface LibraryApi {
   pick(): Promise<string | null>;
   saved(record: PhotoRecord_Serialize): void;
   reload(): Promise<void>;
+  refreshPending(): Promise<void>;
 }
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -75,5 +76,14 @@ export function useLibrary(): LibraryApi {
     }
   }, []);
 
-  return { state, pick, saved, reload };
+  const refreshPending = useCallback(async () => {
+    try {
+      const pending = await commands.pendingChanges();
+      setState((s) => (s.kind === "ready" ? { ...s, pending } : s));
+    } catch (e) {
+      console.warn(message(e));
+    }
+  }, []);
+
+  return { state, pick, saved, reload, refreshPending };
 }

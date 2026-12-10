@@ -169,6 +169,7 @@ fn every_registered_command_is_reachable_through_the_bridge() {
             "scan_import",
             "run_import",
             "cancel_import",
+            "pending_changes",
             "publish_state",
             "publish_commit",
             "publish_push",
@@ -366,7 +367,13 @@ fn post_commands_create_list_save_and_delete_through_the_bridge() {
     let list = b.invoke("list_posts", serde_json::json!({})).json();
     assert_eq!(
         list,
-        serde_json::json!({ "posts": [{ "name": "2026-12-10", "text": "---\ntitle: 新\n---\n", "version": version, "published": false }], "unreadable": [] })
+        serde_json::json!({ "posts": [{ "name": "2026-12-10", "text": "---\ntitle: 新\n---\n", "version": version, "published": false, "encoding": null }], "unreadable": [] })
+    );
+
+    let pending = b.invoke("pending_changes", serde_json::json!({})).json();
+    assert!(
+        pending.as_array().unwrap().contains(&serde_json::json!({ "path": "site/src/content/posts/2026-12-10.md", "kind": "Added" })),
+        "{pending}"
     );
 
     let saved = b.invoke("save_post", serde_json::json!({ "name": "2026-12-10", "text": "改過\n", "base": version }));

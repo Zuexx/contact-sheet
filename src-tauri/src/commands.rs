@@ -237,6 +237,12 @@ async fn with_repo<T: Send + 'static>(
 
 #[tauri::command]
 #[specta::specta]
+pub async fn pending_changes(active: State<'_, ActiveRepo>) -> Result<Vec<Change>, String> {
+    with_repo(active, publish::pending).await
+}
+
+#[tauri::command]
+#[specta::specta]
 pub async fn publish_state(active: State<'_, ActiveRepo>) -> Result<PublishState, String> {
     with_repo(active, publish::state).await
 }

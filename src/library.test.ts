@@ -82,17 +82,17 @@ describe("rowOf", () => {
 });
 
 describe("View：格狀和單張共用目前這張", () => {
-  const grid: View = { mode: "grid", current: null };
+  const grid: View = { mode: "grid", current: null, post: null };
 
   it("選一張只換 current，不換模式", () => {
-    expect(select(grid, a.id)).toEqual({ mode: "grid", current: a.id });
+    expect(select(grid, a.id)).toEqual({ mode: "grid", current: a.id, post: null });
   });
 
   it("A → C → A，目前這張不變", () => {
     const picked = select(grid, b.id);
     const single = enterSingle(picked);
-    expect(single).toEqual({ mode: "single", current: b.id });
-    expect(backToGrid(single)).toEqual({ mode: "grid", current: b.id });
+    expect(single).toEqual({ mode: "single", current: b.id, post: null });
+    expect(backToGrid(single)).toEqual({ mode: "grid", current: b.id, post: null });
   });
 
   it("沒有目前這張時進不了單張", () => {

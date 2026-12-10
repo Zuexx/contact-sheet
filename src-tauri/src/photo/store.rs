@@ -354,7 +354,7 @@ fn posts_using(paths: &RepoPaths, id: &PhotoId) -> io::Result<Vec<String>> {
             let path = entry?.path();
             if path.is_dir() {
                 pending.push(path);
-            } else if path.extension().is_some_and(|e| e == "md") && mentions(&String::from_utf8_lossy(&fs::read(&path)?), &id.0) {
+            } else if path.extension().is_some_and(|e| e == "md") && mentions(&readable(&fs::read(&path)?), &id.0) {
                 let relative = path.strip_prefix(&root).unwrap_or(&path);
                 found.push(relative.to_string_lossy().replace('\\', "/"));
             }
@@ -362,6 +362,10 @@ fn posts_using(paths: &RepoPaths, id: &PhotoId) -> io::Result<Vec<String>> {
     }
     found.sort();
     Ok(found)
+}
+
+fn readable(bytes: &[u8]) -> String {
+    crate::posts::decode(bytes).map_or_else(|| String::from_utf8_lossy(bytes).into_owned(), |(text, _)| text)
 }
 
 pub(crate) fn mentions(text: &str, id: &str) -> bool {

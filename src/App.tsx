@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useState } from "react";
 import { FirstRun } from "./components/FirstRun";
 import { Grid } from "./components/Grid";
+import { Posts } from "./components/Posts";
 import { EditPanel } from "./components/EditPanel";
 import { ImportDialog } from "./components/ImportDialog";
 import { PublishDialog } from "./components/PublishDialog";
@@ -18,7 +19,7 @@ import { backToGrid, enterSingle, neighbor, newestFirst, select, type Mode, type
 export default function App() {
   const library = useLibrary();
   const { state } = library;
-  const [view, setView] = useState<View>({ mode: "grid", current: null });
+  const [view, setView] = useState<View>({ mode: "grid", current: null, post: null });
   const importer = useImport(library.reload);
   const publisher = usePublish(library.reload, state.kind === "ready");
 
@@ -33,17 +34,23 @@ export default function App() {
     const next = neighbor(order, v.current ?? order[0] ?? null, delta);
     return next === null ? v : select(v, next);
   }), [order]);
-  useLibraryKeys({ mode: shown.mode, enter, back, step, paused: importer.state.kind !== "closed" || publisher.open });
+  useLibraryKeys({ mode: shown.mode, enter, back, step, paused: shown.mode === "posts" || importer.state.kind !== "closed" || publisher.open });
+  const selectPost = useCallback((post: string | null) => setView((v) => ({ ...v, post })), []);
+  const { refreshPending } = library;
+  const postFilesChanged = useCallback(() => void refreshPending(), [refreshPending]);
 
   if (state.kind === "loading") return <main className="loading" />;
   if (state.kind === "choose") return <FirstRun error={state.error} onPick={() => void library.pick()} />;
 
-  const pickMode = (mode: Mode) => setView((v) => (mode === "grid" ? backToGrid(v) : enterSingle({ ...v, current: current?.id ?? null })));
+  const pickMode = (mode: Mode) => setView((v) => {
+    if (mode === "posts") return { ...v, mode };
+    return mode === "grid" ? backToGrid(v) : enterSingle({ ...v, current: current?.id ?? null });
+  });
   const choose = (id: string) => setView((v) => select(v, id));
   const open = (id: string) => setView((v) => enterSingle(select(v, id)));
   const removed = (id: string) => {
     const next = nextAfterRemoval(order, id);
-    setView((v) => ({ mode: next === null ? "grid" : v.mode, current: next }));
+    setView((v) => ({ ...v, mode: next === null ? "grid" : v.mode, current: next }));
     void library.reload();
   };
 
@@ -64,7 +71,8 @@ export default function App() {
         progress={publisher.progress}
         onPublish={() => void publisher.show()}
       />
-      {shown.mode === "single" && current !== null ? (
+      <Posts key={state.repo} active={shown.mode === "posts"} current={view.post} onSelect={selectPost} onFilesChanged={postFilesChanged} />
+      {shown.mode === "posts" ? null : shown.mode === "single" && current !== null ? (
         <Single photos={photos} photo={current} unpublished={state.unpublished} onSelect={choose} onSaved={library.saved} onRemoved={removed} />
       ) : (
         <div className="library">

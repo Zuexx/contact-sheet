@@ -45,6 +45,7 @@ macro_rules! specta_runtime {
                             crate::commands::scan_import,
                             crate::commands::run_import::<$runtime>,
                             crate::commands::cancel_import,
+                            crate::commands::pending_changes,
                             crate::commands::publish_state,
                             crate::commands::publish_commit,
                             crate::commands::publish_push,

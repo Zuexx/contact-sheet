@@ -1,6 +1,6 @@
 # 文章編輯器 Implementation Plan
 
-**Goal:** 在 app 裡寫一篇文章：填表單、打 Markdown、點照片插入、看近似預覽，用現有的發布鍵發布。
+**Goal:** 在 app 裡寫一篇文章：填表單、打 Markdown（工具列加格式、顏色）、點照片插入、選字型，用現有的發布鍵發布。（2026-12-10 看過單元 3 截圖後拿掉預覽，見「看過單元 3 截圖後改的範圍」。）
 
 **Spec:** `docs/specs/2026-12-10-post-editor-design.md`（user 2026-12-10 定案）。沒有小樣：畫面照規格「畫面」，沿用 `design/app-main.html` 的深色、字型和元件（編輯欄、照片條、對話框）。
 
@@ -27,6 +27,7 @@
 選 A。後端只看到整份文字，只有一份 YAML 實作（修根因：不讓兩個解析器各說各話）。代價是「移除照片時擋下」繼續用後端現有的「全文找 id 字串」（本來就不解析 YAML，範圍已經包含 `photos:`、`cover:`）。
 
 ### Markdown 預覽用哪個套件
+（2026-12-10 user 決定不做預覽，這段作廢，留著當紀錄。）
 | | A. `unified`＋`remark-parse`＋`remark-gfm`＋`remark-smartypants`＋`remark-rehype`＋`hast-util-to-jsx-runtime`（**選這個**） | B. `marked` | C. `markdown-it` |
 |---|---|---|---|
 | 和網站一致 | 和 Astro 同一個解析器、同一組外掛：段落怎麼切、「只有照片的段落」怎麼判斷都一樣 | 自己的解析器，表格、清單、斷行的邊界不一樣 | 同 B |
@@ -228,17 +229,66 @@ export function problems(posts: readonly PostFile[], photoIds: ReadonlySet<strin
 - vitest：`postSave.test.ts` 照上面的表格每條一個案例，加「saving 中又打字，存完要再存一次」「conflict 時打字不會觸發存檔」。
 - e2e（`e2e/flows/`）：`post-new`（按新文章不打字 → 沒有檔；打字 → 0.5 秒後檔案內容是預期的 frontmatter＋內文、`draft: true`、網址是今天）、`post-conflict`（外面改檔 → app 打字 → 出現提示 → 選「用 app 裡的版本」→ 檔案是 app 的內容；再來一次選檔案的版本）、`post-delete`、`post-slug`（改網址後舊檔不在；`origin/main` 有的文章網址欄是唯讀）。截圖給 user 看「文章」模式。
 
-### 4. `posts-preview`：預覽和照片條
-- 根目錄 `package.json` 加 `unified`、`remark-parse`、`remark-gfm`、`remark-smartypants`、`remark-rehype`、`hast-util-to-jsx-runtime`（版本對齊 `site/package-lock.json`）。
-- `src/postPreview.ts`＋`PostPreview.tsx`：日期（`postDateLabel`＋`site_info` 的時區）、標題、摘要；`photo:` 照片 960、全寬、直幅縮窄、alt 當說明；文末印樣排成格子、內文已有的略過；找不到的照片紅字「找不到照片 `<id>`」。打字時預覽 debounce 150 ms，不卡輸入。
-- 照片條 `PostStrip.tsx`：全部照片新到舊、橫向虛擬捲動、切換「只看這篇用到的」（`photosOf`）；點照片 `insertPhoto`；每張「加到文末印樣」「設為封面」（改表單欄位，走同一個自動存）。
-- vitest：`postPreview`（只有照片的段落變 figure、段落裡夾字的照片也變 figure、找不到的 id 變紅字節點、印樣略過內文已有的、alt 當說明）；`insertPhoto`（空文件、游標在行中間 → 插在行尾後、前後已經有空行不重複補、在文件結尾、CRLF 文件用 `\r\n`）；`photosOf`；`visibleRange`。
-- e2e：`post-photo`（打字 → 點照片 → 文字框多一段 `![](photo:<id>)` → 預覽有圖 → 檔案內容正確；「設為封面」後 frontmatter 有 `cover:`；「只看這篇用到的」只剩那張）。1,000 張的照片條：沿用 `many` 的假資料量切到文章模式的時間，記在 PR。
+#### 實作完和上面寫的不一樣的地方
+- **多一個純函式檔 `src/postEdit.ts`**：`bodyOf`／`withBody`（文字框不顯示結尾 `---` 後面的那個換行，寫回時補回去；只改內文走 `writeRaw`，frontmatter 一個字都不動，讀不了的 frontmatter 也一樣）、`withFields`（frontmatter 讀不了時回 `null`，表單不能改）、`entryOf`／`newestPosts`（列表：日期新到舊，沒有日期或讀不懂的放最後）、`postError`（把 IPC 丟出來的東西變成 `PostError`）。
+- **reducer 多兩個狀態**：`unreadable`（存檔回 `Unreadable`）、`gone`（存檔回 `NotFound`，檔案在外面被刪掉）。兩個都停止自動存、打字不存。`gone` 有「用 app 裡的內容重新建立」（用原本的網址 `create_post`）。回到前景重讀時檔案又讀得到（改成 UTF-8 了、被放回來了）→ 進 `conflict` 讓 user 選版本，不直接蓋掉 app 的內容。`conflict`／`unreadable`／`gone` 在 `clean` 也進得去（改網址時 `rename_post` 發現檔案被改過）。
+- **其他錯誤 → dirty＋`held`**：`held` 時計時器不排，下次打字清掉 `held` 才再存（表格的「下次打字再試」）；錯誤訊息留到存成功才清。
+- **新文章的網址被外面先建了（`create_post` 回 `Exists`）**：換成 `<網址>-2` 再存（修審查後：一直被佔就往下找，見下面審查第 4 條）。
+- **hook 自己存一份最新狀態（ref）**，不從 React state 讀：計時器、flush、改網址、刪除都排在同一條 promise 佇列，讀到的一定是上一個動作做完的狀態，不會用舊的 version 存兩次。
+- **「文章」模式的元件一直掛著（`hidden`）**：切到格狀／單張時編輯器的狀態和排著的存檔都還在，不用在切模式時 flush；切到別篇／新文章前 `await flush()`，存完不是 `clean`（衝突、讀不了、被刪）就不切，提示留在畫面上。關視窗用 `pagehide` 觸發 flush（不等結果，Tauri 真的關視窗時有沒有寫進去沒有實測）。
+- **改網址是「改網址」按鈕或 Enter**，不是每打一個字就改名。還沒建檔的新文章只換要建的檔名。已發布的網址欄唯讀，寫「已發布，網址不能改（改了舊網址會失效）」。
+- **列表**：讀不了的文章（`unreadable`）列在列表下面，寫「不是 UTF-8 或沒有權限，請在別的編輯器另存成 UTF-8」；frontmatter 讀不了的標「frontmatter 有錯」，點開後表單換成錯誤訊息＋原始 frontmatter，內文照樣能改。日期照 `site_info` 的時區顯示（和網站一樣）。
+- **待發布數**：~~存檔的路徑不在 `pending` 裡時才重讀相簿~~ 修審查後改成每次只跑 `pending_changes`（見下面審查第 3 條）。
+- **版面**：上面是表單（格狀：標題；日期｜網址｜草稿；摘要；封面｜文末印樣），下面是整寬的文字框，底下一列是存檔狀態和「刪除文章…」。預覽和照片條留給單位 4。
+- **lint**：元件裡不能寫 effect（`niwa/effects-in-hooks-dir`），列表和選擇的邏輯放 `src/hooks/usePosts.ts`，網址欄用 `key={slug}` 重設，不用 effect。
+- **e2e**：`post-conflict` 另外驗「已存的狀態回到前景（`focus` 事件）會重讀檔案」。
+- **測試數字**：vitest 276 → 304（`postSave` 19、`postEdit` 9），e2e:browser 12 → 16 個流程。
+- **user 看過截圖**：版面沒意見，但覺得「用 Markdown 寫太工程化」，要工具列和字型，範圍改成下面的單元 4–6。
+- **獨立審查 4 條發現全修**（`.decisions/audit-posts-editor.md`；每條先寫會紅的測試，e2e `post-outside` 在舊程式上逐條實測變紅）：
+  1. 在格狀／單張時外面改了文章，回來點開是舊內容：`focus` 不管在哪個模式、目前這篇什麼狀態都重讀列表；目前這篇只在重讀前後狀態沒變（同一個物件）時才照 `loaded` 規則更新，存檔中途回來的舊列表不會蓋掉剛存好的內容。點開別篇時先用列表裡的內容立刻打開，再重讀一次，user 還沒打字就換成檔案現在的內容（先等重讀再開會讓 user 打的字落在上一篇的欄位，`post-slug` 就是這樣紅的）。
+  2. CRLF 文章改一個字整段變 LF：`withBody` 在原本內文的換行全是 CRLF 時（內文沒有換行就看 frontmatter）把文字框給的 LF 轉回 CRLF；LF 和 CRLF 混著的檔不轉（文字框已經分不出來原本哪一行是哪種）。
+  3. 改回原樣待發布數停在 1：新增指令 `pending_changes`（只跑 `git status`），文章每次存檔、建立、改名、刪除後只更新 `pending`，不重讀整個相簿。
+  4. 網址和 `-2` 都被外面先建時變 `-2-2`：hook 記住這篇新文章第一次試的網址和試過被拒的網址，從第一次的網址往下找（`-3`）；改網址或換篇時清掉。
+- **非 UTF-8 的文章直接轉（user 2026-12-10：「不是 UTF-8，就轉啊」）**：後端 `posts::decode` 先試 UTF-8，再看 BOM（UTF-16），都不是就用 `chardetng` 猜（頂級網域提示 `tw`，偏向 Big5），用 `encoding_rs` 解，解碼有錯才算讀不了。`PostFile.encoding` 帶原本的編碼名稱（UTF-8 是 `null`），畫面寫「這篇原本是 Big5，存檔時會轉成 UTF-8」；只打開不寫檔，改了字自動存時寫成 UTF-8。版本還是原檔位元組的雜湊，外面改成別的編碼時 `Conflict` 帶解好的文字。`unreadable` 現在只剩解碼失敗（實際上幾乎只有沒權限）。照片移除檢查「被哪篇用到」也用同一個解碼（UTF-16 的文章原本找不到 id）。
+- **測試數字（修審查後）**：vitest 304 → 312（`postEdit` +5、`postSave` +3），cargo lib 187 → 189（`posts_tests` 改 2、加 2；另 1 個 `--release`），bridge 16（指令清單加 `pending_changes`、文章流程驗它列出新文章），e2e:browser 16 → 17 個流程（`post-outside`）。
+- **`.gitattributes` 把 `e2e/fixtures/posts/` 標成 binary**：Windows CI 的 `core.autocrlf=true` 會把 Big5 範例檔轉成 CRLF，app 照原檔換行寫回 CRLF，`post-outside` 比對 LF 失敗（第一次 PR CI 的 `e2e-app` 就是這樣紅的）。
 
-### 5. `posts-links`：「用在」、發布前檢查、草稿提醒（審查）
+### 2026-12-10 看過單元 3 截圖後改的範圍（user 決定）
+user 看過「文章」模式截圖：「用 Markdown 寫太工程化」，要工具列按鈕（粗體、顏色等）和 Google 字型。決定（不要再問）：保留 Markdown 文字框，上面加工具列，按鈕一看就知道是什麼格式；**不做預覽**；顏色只有四種固定色（橘紅、琥珀黃、綠、淡灰）；每篇文章選一種字型（預設、思源宋體、霞鶩文楷、芫荽），要涵蓋中英日，字型檔下載下來跟網站一起部署；不插入照片以外的檔案（圖片從照片庫挑）。規格已跟著改（「工具列」「顏色」「字型」）。
+
+所以原本的單元 4 `posts-preview` 拆掉：預覽不做，照片條變成新的單元 5，原本的單元 5 變成單元 6。預覽用的 `unified`／remark 套件不加。
+
+#### 做法比較：顏色存成什麼
+| | A. HTML `<span class="ink-accent">字</span>`（**選這個**） | B. `remark-directive` 的 `:ink[字]{.accent}` | C. 任意 `style="color:…"` |
+|---|---|---|---|
+| 網站要改什麼 | 只加四個 CSS class（Astro 本來就照畫 Markdown 裡的 HTML） | 加 remark 外掛＋轉成 span | 不用改，但顏色不受控 |
+| 文字框裡看起來 | 看得到標籤，但按鈕幫你加、再按一次拿掉 | 比較短，但不是標準 Markdown，別的編輯器不認得 | 最長 |
+| 只有四種顏色 | class 名稱固定，發布前檢查可以擋不認得的 | 一樣 | 擋不住 |
+
+選 A。class：`ink-accent`、`ink-amber`、`ink-green`、`ink-dim`。
+
+#### 做法比較：字型怎麼放
+- 用 `@fontsource/noto-serif-tc`、`@fontsource/lxgw-wenkai-tc`、`@fontsource/iansui`（Google Fonts 同一份字型、已經照 unicode-range 切片；版本實作時查）。只放 400、700 兩個字重。實作第一步：確認三款都有日文假名和拉丁字母，沒有的話用 `font-family` 後備（例如假名退回 Noto Serif JP 的同類字型），結果寫回這裡。
+- 只在 `font:` 是那款的文章頁載入那款的 CSS（Astro 會把 import 的 CSS 合進整個頁面類型，實作時實測：可能要在建置時把字型檔複製到 `public/fonts/<字型>/`，文章頁用 `<link>` 載入）。
+- 檔案數：每款每個字重約一百多個切片。Cloudflare Pages 一次部署上限 20,000 檔，照片一張約 6 檔；實作後把字型檔數寫進 PLAN.md 待辦的「3,000 張照片搬 R2」那條，門檻跟著調。
+
+### 4. `posts-toolbar`：工具列、顏色、字型（app＋網站同一個 PR；觀感，截圖給 user）
+- `src/postToolbar.ts`（純函式，vitest）：`wrap(text, selection, marker)`（粗體 `**`、斜體 `*`、刪除線 `~~`、行內程式碼 `` ` ``；選取已經包著就拿掉；沒選取插入預設字並選起來）、`toggleLines(text, selection, prefix)`（`## `、`### `、`- `、`1. `、`> `；作用在選取範圍碰到的每一行；標題互換時換掉舊的 `#`）、`insertRule`（分隔線自成一段）、`link(text, selection, url)`、`ink(text, selection, color)`（包 `<span class="ink-…">`，同色再按一次拿掉，換色就換 class）。CRLF 文件照樣用 `\r\n`。回傳新文字和新選取範圍，文字框用它設游標。
+- `src/components/PostToolbar.tsx`：按鈕用圖示或字（**B**、*I*、~~S~~、H2、H3、清單、編號、引言、`<>`、分隔線、連結、四個色塊），`title` 寫名稱和快速鍵（⌘B、⌘I、⌘K）。改文字走同一個 `api.edit`，自動存照常。
+- 字型：`Fields` 加 `font`（`postFile.ts` 固定順序放在 `draft` 前；沒寫或預設不寫），表單加下拉選單，選項用那款字型顯示自己的名字（app 也要載入這三款字型的少量切片，或只用文字說明，實作時看 bundle 大小決定）。網站 `content.config.ts` 加 `font: z.enum(["serif", "kai", "iansui"]).optional()`，文章頁套 class 並載入字型；`global.css` 加 `--ink-amber`、`--ink-green` 和 `.ink-*`。
+- vitest：每個按鈕的有選取／沒選取／再按一次拿掉／多行／CRLF；`font` 的讀寫（不認得的值算 `field` 錯誤，和網站的 enum 一致）。
+- 網站：`npm run check` 過；放一篇用三款字型和四種顏色的暫存文章跑 `astro build`，看輸出 HTML 有 class、只載入那款字型的 CSS，跑完刪掉。
+- e2e `post-toolbar`：打字 → 選取 → 按粗體、橘紅 → 檔案內容對；選字型 → frontmatter 有 `font:`。截圖給 user 看工具列。
+
+### 5. `posts-strip`：照片條（原單元 4 去掉預覽）
+- 照片條 `PostStrip.tsx`：全部照片新到舊、橫向虛擬捲動、切換「只看這篇用到的」（`photosOf`）；點照片 `insertPhoto`；每張「加到文末印樣」「設為封面」（改表單欄位，走同一個自動存）。工具列的「插入圖片」按鈕捲到照片條、提示點一張。
+- vitest：`insertPhoto`（空文件、游標在行中間 → 插在行尾後、前後已經有空行不重複補、在文件結尾、CRLF 文件用 `\r\n`）；`photosOf`；`visibleRange`。
+- e2e：`post-photo`（打字 → 點照片 → 文字框多一段 `![](photo:<id>)` → 檔案內容正確；「設為封面」後 frontmatter 有 `cover:`；「只看這篇用到的」只剩那張）。1,000 張的照片條：沿用 `many` 的假資料量切到文章模式的時間，記在 PR。
+
+### 6. `posts-links`：「用在」、發布前檢查、草稿提醒（審查）
 - `src/postUse.ts`（`mentions` 讀共用案例）、`src/postCheck.ts`。
 - 編輯欄（格狀、單張）加「用在：〈標題〉…」，點了切到文章模式那篇。文章列表和相簿都在 `App` 裡，`list_posts` 在開啟、發布後、回到前景時讀。
-- 發布視窗：`problems()` 不是空的就列出（哪篇、什麼問題）、發布鍵停用；待發布裡有草稿就列出那幾篇和「草稿在 GitHub 上看得到，網站上看不到」。開視窗時重讀文章（不用 app 裡的舊資料）。
+- 發布視窗：`problems()` 不是空的就列出（另外擋不認得的 `ink-` class 和 `font:` 值）（哪篇、什麼問題）、發布鍵停用；待發布裡有草稿就列出那幾篇和「草稿在 GitHub 上看得到，網站上看不到」。開視窗時重讀文章（不用 app 裡的舊資料）。
 - `commitMessage` 的 `posts` 分成新增／更新／刪除（「新增 1 篇文章」比「更新 1 篇文章」準），vitest 跟著改。
 - vitest：`postCheck`（空標題、只有空白的標題、沒有 title 欄位、日期 `2026-13-01`、內文／`photos:`／`cover:` 各引用一張不存在的照片、草稿也擋、解析不了）；`usedIn`（共用案例）；`commitMessage`。
 - e2e：`post-publish`（寫一篇引用不存在照片的文章 → 發布視窗列出問題、不能按 → 修好 → 列出草稿提醒 → 發布到本機 bare repo）、`post-used`（單張的「用在」點了跳到那篇）。

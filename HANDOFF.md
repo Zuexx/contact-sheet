@@ -1,27 +1,39 @@
 # Contact Sheet 交接
 
-## 下一個 session（2026-12-10，模型：opus）
-- 目標：修文章編輯器單位 2 `posts-store` 的審查發現，然後讓它合進 main。
-- 現況：worktree `contact-sheet/.claude/worktrees/posts-store`，分支 `feat/posts-store`（沒 push、沒開 PR），比 main `15d6773` 多實作 `34dc5eb` 和交接 `1ca47d9`，沒有沒提交的改動。審查 session 沒改程式。上次本機全測（實作 session）：vitest 275、cargo lib 179（另 1 個 `--release`）、bridge 16、bridge bin 7、bindings 1、panic_log 1；build、lint、clippy、deny 全過；`pnpm e2e:browser` 12 個流程全過。審查時 `cargo test --lib posts` 30 過。
-- 審查報告：`contact-sheet/.decisions/audit-posts-store.md`（gitignored）。重現腳本 `contact-sheet/.decisions/audit-posts-store-probe/`（Python 透過 HTTP 呼叫真的 `bridge`；`drive.py` 的 `BIN`、`SCRATCH` 要改成當下路徑；`bridge` 先用 `cargo build --features bridge --bin bridge` 重編）。發現：
-  1. （中）檔名是 NFD 的已發布文章（`café.md`），git 存成 NFC，`published_names` 比對不到 → `published: false`、`rename_post` 改得動已上線的網址。
-  2. （中）外面把檔存成非 UTF-8 時，`save` 的 `Conflict` 回 lossy 文字＋原始位元組的版本，拿這組存回去會把原檔寫成 U+FFFD（`ensure_unchanged` 用 `from_utf8_lossy`；`list` 有擋、這條路沒擋）。
-  3. （低）一個沒讀取權限的 `.md` 讓整個 `list_posts` 回 `Failed`（`fs::read(...)?`）；同理讀之前被刪會整個回 `NotFound`。
-  4. （低）macOS 上 `rename Tokyo → tokyo` 回 `Exists`（`exists()` 找到自己）。
-  5. （很低）網址 246–250 字元：`.md` 放得下、`.tmp-<name>.part` 放不下，`create_post` 回 `File name too long`；`PostSlug` 沒長度上限。
-  6. （既有，main 就有）posts 裡有一篇非 UTF-8 文章，`remove_photo` 全部失敗（`store::posts_using` 的 `read_to_string(...)?`）。
-  - 沒能實測：Windows 上 `PostName` 允許 `:`（`C:x` 會換掉整條路徑、`x:y` 是替代資料流）和 `CON` 等保留字。
-- 下一步：照 Home `.claude/skills/pstack/SKILL.md`「新的實作 session 收到報告後」逐條判斷 → 在 worktree 先寫會紅的 Rust 測試再修（不修的寫明理由進計畫 `contact-sheet/docs/plans/2026-12-10-post-editor.md` 單位 2「實作完和上面寫的不一樣的地方」）→ `pnpm bindings`（型別有變時）→ `pnpm build && pnpm test && pnpm test:rust && pnpm lint && pnpm lint:rust && pnpm deny`、`pnpm e2e:browser` 全過 → PLAN.md 單位 2 那行補審查結果 → merge main → push、`gh pr create --body-file`（附測試數字）→ CI 全過 → `gh pr merge <n> --merge --repo Zuexx/contact-sheet`（單獨一行）→ 清 worktree → `/next-session --repo contact-sheet --task impl --name "文章編輯器 單位3 實作"`。
-- 已定案（user 2026-12-10，不要再問）：規格全部（見下面「寫計畫時的紀錄」的已定案）。「已發布」＝`origin/main` 有檔（fetch 前過期是設計，審查已捨棄）。
-- agent 決定、user 沒逐項確認：計畫「和規格不一樣、agent 決定的地方」六條；單位 1、單位 2「實作完和上面寫的不一樣的地方」。
+## 2026-12-10 文章編輯器單位 3 修審查時的紀錄（4 條全修＋非 UTF-8 直接轉，見計畫單位 3）
+- 結果：4 條發現每條先寫會紅的測試（vitest `postEdit`、e2e `post-outside` 在舊程式上逐條紅）再修；user 中途說「不是 UTF-8，就轉啊」，後端改成猜編碼解開（`encoding_rs`＋`chardetng`），改了字存成 UTF-8。下面是這個 session 開始時拿到的交接。
+- 目標：修文章編輯器單位 3 `posts-editor` 的審查發現，合進 main。報告 `contact-sheet/.decisions/audit-posts-editor.md`（gitignored）。照 Home `.claude/skills/pstack/SKILL.md`「新的實作 session 收到報告後」逐條判斷：成立的先寫會紅的測試（vitest 或 e2e 流程）再修；不修的寫明理由進計畫單位 3「實作完和上面寫的不一樣的地方」。
+- 現況：worktree `contact-sheet/.claude/worktrees/posts-editor`，分支 `feat/posts-editor`（沒 push、沒開 PR），實作 `7c9e157`＋交接 `68ee5af`，從 main `844f51b` 長出來。沒有沒提交的改動（審查沒改程式；暫時的 e2e 流程和 symlink 都刪了）。上次本機全測：vitest 304、cargo lib 187（另 1 個 `--release`）、bridge 16；build、lint、clippy、deny 全過；`pnpm e2e:browser` 16 個流程全過。
+- 四條發現（細節和重現步驟在報告）：
+  1. （中）在格狀／單張時外面改了文章，回 app 再點開那篇，文字框是舊內容（`usePosts.choose` 用列表快取開檔，`focus` 只在文章模式、而且目前這篇 `clean` 時才 `refresh`）；接著打字進衝突，選「用 app 裡的版本」就蓋掉外面寫的。方向：開文章時重讀，或切進文章模式／`focus` 時不管目前狀態都更新列表（只有目前這篇照 `canReload` 規則）。
+  2. （中低）CRLF 文章改一個字，內文每行 CRLF → LF（`<textarea>` 會把 `\r\n` 正規化）。frontmatter／BOM 正常。方向：`bodyOf` 記下原本換行，`withBody` 寫回時照原檔換行（內文原本全是 CRLF 才轉回）。vitest 測得到。
+  3. （低）改了又改回原樣，待發布數停在 1（`App.tsx` `postFilesChanged` 只在路徑不在 `pending` 時重讀）。
+  4. （很低）新文章網址被外面先建、`-2` 也被佔時變成 `-2-2`（`failedOn` 的 `Exists` 拿目前的 slug 當基底）。
+  - 附註（設計，不是 bug，不用修，收尾時順帶問 user）：`unreadable` 狀態沒有任何按鈕，不能切篇也不能開新文章，只能切模式或重開 app。
+- 下一步：修 → `pnpm build && pnpm test && pnpm test:rust && pnpm lint && pnpm lint:rust && pnpm deny`、`pnpm e2e:browser` 全過 → 計畫 `contact-sheet/docs/plans/2026-12-10-post-editor.md` 單位 3「不一樣的地方」補修審查、PLAN.md「目前進度」加單位 3 一行（附審查結果）→ commit（`git commit -F <檔>`）→ merge main → push → PR（`gh pr create --body-file`，附測試數字）→ CI 全過 → `gh pr merge <n> --merge --repo Zuexx/contact-sheet`（單獨一行）→ 清 worktree → `/next-session --repo contact-sheet --task impl --name "文章編輯器 單位4 實作"`（單元 4 `posts-toolbar`）。
+- 已定案（user 2026-12-10，不要再問）：
+  - 規格全部（`contact-sheet/docs/specs/2026-12-10-post-editor-design.md`）。「已發布」＝`origin/main` 有檔。
+  - **user 看過單元 3 截圖後改範圍**：「用 Markdown 寫太工程化」。保留 Markdown 文字框，上面加工具列（粗體、斜體、刪除線、標題大中、清單、編號、引言、行內程式碼、分隔線、連結、插入圖片）；**不做預覽**；顏色只有四種（橘紅、琥珀黃、綠、淡灰）；每篇選一種字型（預設、思源宋體、霞鶩文楷、芫荽），字型檔跟網站一起部署；不插入照片以外的檔案。規格和計畫已改（單元 4 `posts-toolbar`、5 `posts-strip`、6 `posts-links`）。這次不做。
+- agent 決定、user 沒逐項確認：計畫單元 3「實作完和上面寫的不一樣的地方」（`unreadable`／`gone` 狀態、衝突時不讓切篇、`Posts` 一直掛著、改網址按鈕、`Exists` 換 `-2`）；顏色存成 `<span class="ink-…">`、字型用 `@fontsource` 只放 400／700。
 - 注意：
-  - **編譯快取**：worktree 跑 cargo 前 `export CARGO_TARGET_DIR=/Users/zuexx/Documents/labs/ai-projects/contact-sheet/src-tauri/target`（重編約 10 秒–2 分鐘）。`pnpm e2e:browser` 寫死找 worktree 的 `src-tauri/target/debug/bridge`，跑之前 `ln -s <上面那個路徑> src-tauri/target`，commit 前刪掉。
+  - **e2e 環境**：worktree 已經有一個真的 `src-tauri/target/` 資料夾（裡面沒有 bridge）。審查時的做法：`ln -s /Users/zuexx/Documents/labs/ai-projects/contact-sheet/src-tauri/target/debug/bridge src-tauri/target/debug/bridge`，`pnpm exec vite build --logLevel warn` 後 `node e2e/run-browser.ts --no-build <flow>`（這個分支沒動 `src-tauri/`，main 的 bridge 可用）。用完刪 symlink。跑 cargo 前 `export CARGO_TARGET_DIR=/Users/zuexx/Documents/labs/ai-projects/contact-sheet/src-tauri/target`。
+  - e2e 的 `s.type` 是整個換掉（fill）。要在尾端「真的打字」用 `el.setSelectionRange(el.value.length, el.value.length); document.execCommand("insertText", false, t)`。回到前景：`window.dispatchEvent(new Event("focus"))`。
   - worktree 沒有 `site/node_modules`：`ln -s ../../../../site/node_modules site/node_modules`，commit 前刪。
-  - 只在 unix 才跑的測試，輔助函式也要 `#[cfg(unix)]`。NFD 測試只在 macOS 有意義（Linux CI 不會把檔名正規化），寫法要在各平台都成立。
-  - commit 訊息用檔案（`git commit -F <檔>`）。`gh pr checks --watch` 在 checks 還沒註冊時會直接結束，等一下再 watch。
-  - 不要自己推 `content` 分支，也不要對真的 GitHub repo 跑發布。GitHub macOS runner 排不到就 `gh run rerun <id> --failed`。`cargo fmt --check` 本來就不過。repo 是 public。
-  - main 工作目錄的 `contact-sheet/HANDOFF.md` 是這份交接的未提交副本；帶進分支一起提交，main 再 `git checkout HANDOFF.md`。
-  - user 問過網站 favicon 能不能換（`site/public/favicon.svg`／`.ico` 還是 Astro 預設 logo），不是這次範圍。
+  - 不要跑 `tsc -b`（會留 `*.tsbuildinfo` 等）。用 `pnpm build`。元件裡不能寫 effect（`niwa/effects-in-hooks-dir`）。
+  - `gh pr checks --watch` 在 checks 還沒註冊時會直接結束，開 PR 後等一下再 watch。GitHub macOS runner 排不到就 `gh run rerun <id> --failed`。
+  - 不要自己推 `content` 分支，也不要對真的 GitHub repo 跑發布。`cargo fmt --check` 本來就不過。repo 是 public。
+  - main 工作目錄的 `contact-sheet/HANDOFF.md` 是這份交接的未提交副本：把它複製進 worktree 一起提交，`git pull` main 前先 `git checkout HANDOFF.md`。
+
+## 2026-12-10 文章編輯器單位 3 審查時的紀錄（4 條發現，見 `.decisions/audit-posts-editor.md`）
+- 目標：獨立審查 `feat/posts-editor` `7c9e157`，只報不改。用 `pnpm e2e:browser` 暫時流程（`zz-audit-a`～`d`，已刪）在暫存 git repo 實跑。沒中的懷疑（0.5 秒內切走、佇列用舊 version、`unreadable`／`gone`、改網址衝突、鍵盤）寫在報告「捨棄的懷疑」。
+
+## 2026-12-10 文章編輯器單位 3 實作時的紀錄（已 commit：`feat/posts-editor` `7c9e157`，交給審查）
+- 目標：實作單元 3 `posts-editor`，截圖給 user 看觀感。結果：做完、測試全過；user 看了截圖改範圍（見上面「已定案」）。截圖用 `pnpm e2e:browser` 的 `e2e/out-browser/post-*/`。
+- 注意：單元 2 新增的 `PostError::Unreadable`、`save_post` 遇到外面刪檔回 `NotFound`，單元 3 已處理（`unreadable`／`gone` 狀態）。前端 `isSlug` 的 `MAX_SLUG_LENGTH = 200` 和後端一致。
+
+## 2026-12-10 文章編輯器單位 2 修審查時的紀錄（已合：#33）
+- 目標：修 `posts-store` 審查 6 條，合進 main。結果：6 條全修＋Windows `:`／裝置名，每條先寫會紅的測試，再用審查的 bridge 腳本（`.decisions/audit-posts-store-probe/`）重跑確認。細節見計畫單位 2「實作完和上面寫的不一樣的地方」和 PLAN.md。
+- 注意：審查腳本用 `python3 -I` 跑會找不到 `drive`（`-I` 不加腳本資料夾），要在腳本資料夾裡用 `python3 e1.py`。
 
 ## 2026-12-10 文章編輯器單位 2 審查時的紀錄（6 條發現，見 `.decisions/audit-posts-store.md`）
 - 目標：獨立審查 `feat/posts-store` `34dc5eb`，只報不改。用重編的 `bridge` 在暫存 git repo（含 bare origin）實跑。結果見上面「下一個 session」。
