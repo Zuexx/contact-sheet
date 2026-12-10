@@ -134,3 +134,20 @@ fn staged_then_deleted_file_is_not_pending() {
     std::fs::remove_file(dir.path().join(format!("site/src/data/photos/{B}.json"))).expect("rm");
     assert_eq!(pending(dir.path()).expect("pending"), vec![]);
 }
+
+#[test]
+fn content_only_pull_requests_skip_the_test_workflow() {
+    let workflow = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../.github/workflows/test.yml")).expect("read test.yml");
+    let ignored: Vec<&str> = workflow
+        .lines()
+        .skip_while(|l| l.trim() != "paths-ignore:")
+        .skip(1)
+        .map_while(|l| l.trim().strip_prefix("- "))
+        .collect();
+    let expected: Vec<String> = CONTENT_PATHS.iter().map(|p| format!("{p}/**")).collect();
+    let mut ignored_sorted = ignored.clone();
+    ignored_sorted.sort_unstable();
+    let mut expected_sorted = expected.clone();
+    expected_sorted.sort_unstable();
+    assert_eq!(ignored_sorted, expected_sorted, "test.yml pull_request paths-ignore must list exactly publish::CONTENT_PATHS");
+}

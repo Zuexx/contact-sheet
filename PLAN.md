@@ -43,7 +43,11 @@ zuexx 的照片與文字。一個 repo 兩個部分：
 - 2026-12-10 `site/` 不寫註解（分支 `chore/site-comments`）：`.mjs` 改成 `.ts`（`astro.config.ts`、`rehype-photos.ts`、`cameras.ts`，型別取代 JSDoc），CSS 和 `[id].astro` 的說明搬到 `site/README.md` 或改成名稱。Home lint 跟著改：`no-comments` 也查 `.js`／`.mjs`／`.cjs`，CSS 註解掃整個 repo（原本只掃 `src/`），`design/` 除外。改前改後 `site/dist` 完全一樣
 - 2026-12-10 照片 id 改成隨機 UUID v4（分支 `feat/photo-uuid`，計畫 `docs/plans/2026-12-10-uuid-and-960.md` 單位 1）：「已經匯入過」改成比對 JSON 的 `taken`、`file`（不分大小寫）、`make`、`model`，不算雜湊；取代沿用舊 id、保留 title／caption。中文檔名同一秒拍的兩張不再撞 id。匯入視窗改顯示檔名。網站不用改（`photo:<id>` 的 `[\w-]+` 接受 UUID）
 - 2026-12-10 照片多一個 960 px（分支 `feat/photo-960`，計畫單位 2）：app 產 640／960／1280／2048；網站首頁和機身頁的格子 `srcset` 最大到 960（`site/src/lib/grid.ts`）。只加 960 沒用（3 倍手機照樣挑 1280），格子封頂才有效。實測（1,000 張、慢速 4G 手機、3 次中位數）：手機首頁 LCP 3.97 → 1.77 秒、機身頁 2.17 → 1.62 秒；桌機首頁下載 1.2 MB → 689 KB、機身頁 15.3 → 9.0 MB，LCP 不變；文章和單張照片頁不變。紀錄 `docs/measurements/2026-12-10-site-and-image-quality.md`
+- 2026-12-10 第一次真的發布（PR #19，3 張照片）：app 推 `content` → bot 開 PR、auto-merge → push 那輪 CI 全過 → 合併 `e465dac` → `/version.txt` 是 `e465dac`，`/photos/` 有 3 張、標題正確，3 張 960.webp 都只有 `VP8 ` 區塊（沒有 EXIF／XMP／ICCP）。問題：Cloudflare 從 GitHub 觸發的部署從 12-09 21:10 起全部卡在 queued（12-10 早上取消 32 個，這次又卡 1 個），手動觸發才會建；`pull_request` 那輪測試因為 PR 是 `GITHUB_TOKEN` 開的要人核准，逾時變紅叉（不擋合併）。首頁 Sheet 只列文章，還沒寫文章所以是空的。同一個 PR 修：`test.yml` 的 `pull_request` 用 `paths-ignore` 跳過只動三個內容資料夾的 PR（Rust 測試確認和 `publish::CONTENT_PATHS` 一致）；單張照片頁直式照片在寬螢幕（≥ 900px）把標題和說明放右邊，原本要捲動才看得到
 
 ## 待辦
 - 照片超過 3,000 張前，把 `public/photos/` 搬到 Cloudflare R2（Pages 一次部署上限 20,000 檔、GitHub repo 建議 1–5 GB）
 - CMYK JPEG 的內嵌描述檔被忽略，顏色偏掉（image crate 用簡單公式轉 RGB）；JPEG 壓縮（YCbCr）的 TIFF 讀不了。相機不會輸出這兩種，遇到再做（審查 `.decisions/audit-photo-process.md` 第 4、6 條）
+- Cloudflare 從 GitHub 自動觸發的部署卡在 queued：查 GitHub App 授權；修好前每次發布要到 Cloudflare 手動 Retry／Create deployment（`site/README.md`「部署」）
+- 匯入：新照片沒有小圖（可讀 JPEG 內嵌的 EXIF 縮圖）；處理中只有整張做完才更新，看起來像當掉；新照片不能取消勾選，選資料夾只能全收
+- dev 版圖片處理很慢：`src-tauri/Cargo.toml` 加 `[profile.dev.package."*"] opt-level = 3`（也同步 tauri-template）
