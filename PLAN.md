@@ -46,6 +46,7 @@ zuexx 的照片與文字。一個 repo 兩個部分：
 - 2026-12-10 第一次真的發布（PR #19，3 張照片）：app 推 `content` → bot 開 PR、auto-merge → push 那輪 CI 全過 → 合併 `e465dac` → `/version.txt` 是 `e465dac`，`/photos/` 有 3 張、標題正確，3 張 960.webp 都只有 `VP8 ` 區塊（沒有 EXIF／XMP／ICCP）。問題：Cloudflare 從 GitHub 觸發的部署從 12-09 21:10 起全部卡在 queued（12-10 早上取消 32 個，這次又卡 1 個），手動觸發才會建；`pull_request` 那輪測試因為 PR 是 `GITHUB_TOKEN` 開的要人核准，逾時變紅叉（不擋合併）。首頁 Sheet 只列文章，還沒寫文章所以是空的。同一個 PR 修：`test.yml` 的 `pull_request` 用 `paths-ignore` 跳過只動三個內容資料夾的 PR（Rust 測試確認和 `publish::CONTENT_PATHS` 一致）；單張照片頁直式照片在寬螢幕（≥ 900px）把標題和說明放右邊，原本要捲動才看得到
 - 2026-12-10 Cloudflare 自動部署修好：原因是 Build watch paths 的 include 是空的 `[]`（預設 `["*"]`），GitHub 觸發的部署建出來卻永遠 queued。用 API 設成 `["*"]` 後，合併 #20 自動建置上線（`1e92709`）。`site/README.md`「部署」改正
 - 2026-12-10 匯入視窗修三件＋dev 版變快（分支 `fix/import-ux`）：新照片顯示原圖 JPEG 內嵌的 EXIF 縮圖（指令 `import_thumbnail`，只讀 EXIF 那一段、照 Orientation 轉正，沒有就留空格；user 的 Lightroom 匯出檔都有）；處理中的照片顯示轉圈＋「處理中…」（後端拿到額度開始處理時多送 `Started` 事件），還沒輪到的顯示「等待中」，讀取資料夾時也有轉圈；新照片也能選「略過」。dev profile：依賴 `opt-level = 3`、自己的 crate `opt-level = 1`。實測 dev 版一張 24MP JPEG：原本 35 秒 → 只最佳化依賴 24 秒 → 兩個都開 0.9 秒；自己的 crate 改完重編 6–8 秒（和 opt 0 一樣）；第一次全部重編約 11 分鐘。tauri-template 同步（tauri-template #27）
+- 2026-12-10 單張照片頁文字位置不再固定（分支 `feat/photo-layout`）：`site/src/lib/placement.ts` 用照片 id 的雜湊固定挑一種，橫幅「下方靠左／下方靠右／疊在圖上」、直幅「右欄／左欄／疊在圖上」；疊在圖上只在寬螢幕（≥ 900px），手機放圖下方。user 選「自動輪換」（不做每張手動選）
 - 2026-12-10 文章編輯器 grill-me 定案：規格 `docs/specs/2026-12-10-post-editor-design.md`（「文章」模式、表單＋Markdown＋近似預覽、照片條、自動存且偵測外部修改、日期帶時區且網站照台灣時間顯示）
 
 ## 待辦
