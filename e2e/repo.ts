@@ -47,7 +47,7 @@ const fakeId = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, 
 function record(p: FakePhoto) {
   const [width, height] = SIZE[p.fixture];
   return {
-    id: p.id, file: p.file, taken: p.taken, width, height, sizes: [640, 1280, 2048],
+    id: p.id, file: p.file, taken: p.taken, width, height, sizes: [640, 960, 1280, 2048],
     placeholder: "", color: "#333333", make: "RICOH", model: p.model ?? "GR III", lens: null,
     focal: 18.3, focal35: 28, aperture: 5.6, shutter: "1/500", iso: 200, ev: null,
     title: p.title ?? "", caption: p.caption ?? "",

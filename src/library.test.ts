@@ -22,7 +22,7 @@ import {
 } from "./library";
 
 const photo = (id: string, taken: string, extra: Partial<PhotoRecord> = {}): PhotoRecord => ({
-  id, file: `${id}.jpg`, taken, width: 3000, height: 2000, sizes: [640, 1280, 2048], placeholder: "", color: "#333333",
+  id, file: `${id}.jpg`, taken, width: 3000, height: 2000, sizes: [640, 960, 1280, 2048], placeholder: "", color: "#333333",
   make: "RICOH", model: "GR III", lens: null, focal: null, focal35: null, aperture: null, shutter: null, iso: null, ev: null,
   title: "", caption: "", ...extra,
 });

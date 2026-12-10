@@ -13,7 +13,7 @@ use lcms2::{ColorSpaceSignature, Intent, PixelFormat, Profile, Transform};
 use super::record::{Origin, PhotoRecord};
 use super::store::PhotoId;
 
-const SIZES: [u32; 3] = [640, 1280, 2048];
+const SIZES: [u32; 4] = [640, 960, 1280, 2048];
 const QUALITY: f32 = 82.0;
 const COLOR_SAMPLE: u32 = 64;
 const PLACEHOLDER: u32 = 24;
