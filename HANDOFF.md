@@ -1,27 +1,32 @@
 # Contact Sheet 交接
 
 ## 下一個 session（2026-12-10，模型：opus）
-- 目標：照片 id 改成隨機 UUID、照片多產一個 960 px 尺寸（user 2026-12-10 決定）。網站還沒有照片，不用搬舊資料。
-- 現況：main 在 `979f6bd`，沒有開著的 worktree、PR 或分支，CI 全綠。main 工作目錄有三個沒提交的檔：這份 `contact-sheet/HANDOFF.md`、改過的規格 `contact-sheet/docs/specs/2026-12-09-app-v1-design.md`（照片 id、縮放、匯入「已經匯入過」的判斷、取代）、新的計畫 `contact-sheet/docs/plans/2026-12-10-uuid-and-960.md`。上次全測（單位 9 合併前）：vitest 168、cargo lib 138（另 1 個 `--release`）、bridge 15、bridge bin 7、bindings 1、panic_log 1，`pnpm e2e:browser` 12 個流程。
-- 下一步：照 `contact-sheet/docs/plans/2026-12-10-uuid-and-960.md` 做，兩個單位各一個 PR。
-  1. 開 worktree `contact-sheet/.claude/worktrees/photo-uuid`（分支 `feat/photo-uuid`），把上面三個沒提交的檔複製過去一起提交，main 工作目錄再 `git checkout HANDOFF.md docs/specs/2026-12-09-app-v1-design.md` 並刪掉 `docs/plans/2026-12-10-uuid-and-960.md` → 先寫會紅的測試再實作 → `pnpm build && pnpm test && pnpm test:rust && pnpm lint && pnpm lint:rust && pnpm deny`、`cd site && npm run check`、`pnpm e2e:browser` 全過 → 更新 PLAN.md 進度（「技術路線」的 640／1280／2048 在單位 2 改）→ PR（`gh pr create` 附測試數字）→ CI 全過 → `gh pr merge <n> --merge --repo Zuexx/contact-sheet`（單獨一行）→ 清 worktree。
-  2. 從新的 main 開 `feat/photo-960`，同樣流程；量手機首頁 LCP（原本 3.97 秒）寫進 `docs/measurements/2026-12-10-site-and-image-quality.md` 和 PR；拿掉 PLAN.md「待辦」的 LCP 那條。
-  3. 都合了之後用 `/next-session` 交棒，剩下等 user 第一次真的發布。
-- 已定案（user 2026-12-10，不要再問）：
-  - id 用隨機 UUID v4。
-  - 「已經匯入過」＝已匯入照片 JSON 的 `taken`、`file`、`make`、`model` 都一樣。**不算原圖雜湊**（user 問過：雜湊要讀完整個檔案太慢，修過圖、改 metadata 就認不出來）。取代沿用舊 id、保留 title／caption。
-  - 加 960 px（不是手機格子改 640）。
-  - e2e `many` 在 CI 超時就重跑，不改測試。
-  - 2026-12-09 的：規格全部；畫面照 `design/app-main.html`；相機表在 `site/src/data/cameras.json`；移除照片時文章裡出現 id 字串就擋。
+- 目標：修第一次發布發現的問題（PLAN.md「待辦」最後四條）。建議順序：(1) `content` 的 `pull_request` 測試紅叉 (2) 匯入視窗：新照片小圖、處理中提示、新照片可取消勾選 (3) dev profile 最佳化依賴（同步 tauri-template）。Cloudflare 自動部署卡住那條要 user 查 GitHub App，開頭不要問，收尾列給 user。
+- 現況：第一次發布完成（PR #19 合併 `e465dac`，網站 `/version.txt` 對、3 張 960.webp 乾淨），結果寫在 PLAN.md「目前進度」（PR：`docs/first-publish`）。
+  - Cloudflare：從 GitHub 觸發的部署從 12-09 21:10 起全部卡 queued，API／dashboard 手動觸發就會建好。12-10 早上用 wrangler 取消了 32 個卡住的，之後已登出（不要再 `wrangler login`，權限太大；要查就請 user 開只有 Pages 權限的 token）。專案設定：watch paths 空、Preview none、root `site`。
+  - 紅叉：bot 用 `GITHUB_TOKEN` 開的 PR，`pull_request` 那輪要人核准、逾時失敗。`pull_request` 不能用 head 分支過濾，job 層 `if` 也擋不了核准，要想別的（例如 `content-pr.yml` 不開 PR 改別的方式，或接受）。先查清楚再動。
+  - 匯入：只有 Duplicate 列有小圖（`ImportDialog.tsx`），新照片是空格；進度只在整張完成時更新；Review 只有 Duplicate 有略過／取代。
+- 已定案（不要再問）：見下面舊段落。首頁 Sheet 只列文章是設計，不用改。
+- 注意：不要自己推 `content`；`cargo fmt --check` 本來就不過；worktree 的 `site/node_modules` 用 symlink，commit 前刪。
+
+## 2026-12-10 第一次發布時的紀錄（已完成，見上面）
+- 目標：user 第一次真的發布。陪 user 做、驗結果，出問題就用 `/diagnosing-bugs` 修。不用等 user 的工作都做完了，app 第一版＋UUID＋960 都在 main。
+- 現況：main 在 `158da62`（#18 合併），沒有開著的 worktree、PR 或分支，CI 全綠。main 工作目錄只有這份 `contact-sheet/HANDOFF.md` 沒提交。最後一次本機全測（#18）：vitest 168、cargo lib 143（另 1 個 `--release`）、bridge 15、bridge bin 7、bindings 1、panic_log 1，`cd site && npm run check`（node:test 13）、`pnpm e2e:browser` 12 個流程全過。
+  - #17：照片 id 改隨機 UUID v4；「已經匯入過」比對 JSON 的 `taken`、`file`（不分大小寫）、`make`、`model`；取代沿用舊 id、保留 title／caption；匯入視窗顯示檔名。和計畫不一樣的地方寫在 `contact-sheet/docs/plans/2026-12-10-uuid-and-960.md` 單位 1 底下。
+  - #18：app 產 640／960／1280／2048；網站首頁和機身頁格子的 `srcset` 最大到 960（`site/src/lib/grid.ts`）。只加 960 沒用（3 倍手機照樣挑 1280），封頂才有效。手機首頁 LCP 3.97 → 1.77 秒、機身頁 2.17 → 1.62 秒；桌機 LCP 不變、下載變少；文章和單張照片頁不動。紀錄 `contact-sheet/docs/measurements/2026-12-10-site-and-image-quality.md`「加 960 px」。
+- 下一步：開頭就跟 user 說可以發布了，列出步驟：用 app 匯入一張照片 → 發布 → 驗 CI、auto-merge、`https://zuexx.pages.dev/version.txt` 有那個 commit、狀態列走到「已上線」、`https://zuexx.pages.dev/photos/<id>/960.webp` 下載下來沒有 metadata（`webpIsClean` 或 exiftool）。結果寫進 PLAN.md「目前進度」（另開分支、PR）。
+- 已定案（user 2026-12-10，不要再問）：id 用隨機 UUID v4；「已經匯入過」＝`taken`、`file`、`make`、`model` 一樣，不算雜湊；加 960 px（不是手機格子改 640）；e2e `many` 在 CI 超時就重跑。2026-12-09 的：規格全部；畫面照 `design/app-main.html`；相機表在 `site/src/data/cameras.json`；移除照片時文章裡出現 id 字串就擋。
+- agent 決定、user 沒逐項確認：格子 `srcset` 封頂在 960（3 倍手機格子密度 3.28 → 2.46 倍；這樣 user 選的「手機格子用 960」才真的發生）；`ImportJob` 不帶 id，`run` 自己查表決定；Replace 遇到沒匯入過的照片當新照片匯入。
 - 注意：
-  - 還要 user 做：第一次真的發布（用 app 匯入一張照片 → 發布 → 驗 CI、auto-merge、`https://zuexx.pages.dev/version.txt` 有那個 commit、狀態列走到「已上線」）。建議 UUID 和 960 都合了再發布，網址才不會變。收尾時提醒，不要開頭就問。
-  - 計畫裡「`ImportJob` 要不要帶 id」沒定，實作時選簡單的，寫進計畫「實作完和上面寫的不一樣的地方」。
-  - **不要自己推 `content` 分支**，也不要對真的 GitHub repo 跑發布。
-  - GitHub 的 macOS runner 常常排不到（等滿 15 分鐘被取消、沒有步驟跑過），`gh run rerun <id> --failed` 重跑。
-  - e2e `many`（1,000 張開啟 ≤ 1 秒）在 CI macOS 偶爾超時（平常約 520 ms，看過 918、1214 ms），重跑就過。
-  - 只在 unix 才跑的測試，輔助函式也要 `#[cfg(unix)]`，不然 Windows clippy 報 dead code。
-  - worktree 沒有 `site/node_modules`：`ln -s ../../../../site/node_modules site/node_modules`，用完刪掉。根目錄 node_modules 不要用 symlink，pre-commit 的 pnpm 會想重裝而失敗，讓它自己裝。
+  - **不要自己推 `content` 分支**，也不要對真的 GitHub repo 跑發布，發布由 user 按。
+  - GitHub 的 macOS runner 常常排不到（等滿 15 分鐘被取消），`gh run rerun <id> --failed` 重跑。
+  - 只在 unix 才跑的測試，輔助函式也要 `#[cfg(unix)]`。
+  - worktree 沒有 `site/node_modules`：`ln -s ../../../../site/node_modules site/node_modules`，commit 前刪掉。根目錄 node_modules 讓 pnpm 自己裝。
+  - 量網站速度的 1,000 張假網站在 `/private/tmp/claude-501/s/658866017140/scratchpad/sitebench`（暫存，可能被清掉；方法見量測紀錄）。
   - `cargo fmt --check` 本來就不過。repo 是 public。
+
+## 2026-12-10 UUID＋960 時的紀錄（已合：#17、#18）
+- 目標：照片 id 改隨機 UUID、照片多產一個 960 px（user 2026-12-10 決定）。計畫 `contact-sheet/docs/plans/2026-12-10-uuid-and-960.md`，兩個單位各一個 PR。結果見上面「現況」。
 
 ## 2026-12-10 等 user 決定時的紀錄（id 和 960 已決定，見上面）
 - 目標：app 第一版做完了。剩下的都要 user 先做或先決定；user 回來後照 user 說的做。
