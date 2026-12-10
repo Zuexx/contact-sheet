@@ -27,6 +27,12 @@ export const commands = {
 	publishPush: (options?: InvokeOptions) => __TAURI_INVOKE<null>("publish_push", undefined, options),
 	syncMain: (options?: InvokeOptions) => __TAURI_INVOKE<null>("sync_main", undefined, options),
 	publishProgress: (options?: InvokeOptions) => __TAURI_INVOKE<Progress>("publish_progress", undefined, options),
+	listPosts: (options?: InvokeOptions) => __TAURI_INVOKE<Posts>("list_posts", undefined, options),
+	createPost: (slug: string, text: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("create_post", { slug, text }, options),
+	savePost: (name: string, text: string, base: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("save_post", { name, text, base }, options),
+	renamePost: (from: string, to: string, base: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("rename_post", { from, to, base }, options),
+	deletePost: (name: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_post", { name }, options),
+	siteInfo: (options?: InvokeOptions) => __TAURI_INVOKE<SiteInfo>("site_info", undefined, options),
 };
 
 /** Events */
@@ -132,6 +138,20 @@ export type PhotoRecord_Serialize = {
 	caption: string,
 };
 
+export type PostError = { kind: "Conflict"; text: string; version: string } | { kind: "Exists" } | { kind: "Locked" } | { kind: "Invalid" } | { kind: "NotFound" } | { kind: "Failed"; message: string };
+
+export type PostFile = {
+	name: string,
+	text: string,
+	version: string,
+	published: boolean,
+};
+
+export type Posts = {
+	posts: PostFile[],
+	unreadable: string[],
+};
+
 export type Progress = {
 	remote: Remote,
 	checks: Checks,
@@ -158,6 +178,10 @@ export type Settings_Deserialize = {
 
 export type Settings_Serialize = {
 	repo: string | null,
+};
+
+export type SiteInfo = {
+	time_zone: string,
 };
 
 export type Write = "New" | "Replace";

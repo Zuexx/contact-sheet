@@ -173,7 +173,13 @@ fn every_registered_command_is_reachable_through_the_bridge() {
             "publish_commit",
             "publish_push",
             "sync_main",
-            "publish_progress"
+            "publish_progress",
+            "list_posts",
+            "create_post",
+            "save_post",
+            "rename_post",
+            "delete_post",
+            "site_info"
         ]
     );
     let b = Bridge::start();
@@ -339,6 +345,43 @@ fn photo_commands_work_through_the_bridge_and_images_come_back_as_raw_bytes() {
     std::fs::remove_file(repo.0.join("site/src/content/posts/a.md")).unwrap();
     assert_eq!(b.invoke("remove_photo", serde_json::json!({ "id": id })).code, 200);
     assert!(!repo.0.join("site/public/photos").join(id).exists());
+}
+
+#[test]
+fn post_commands_create_list_save_and_delete_through_the_bridge() {
+    let repo = contact_sheet_repo("1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d", b"webp");
+    let b = Bridge::start();
+    let none = b.invoke("list_posts", serde_json::json!({}));
+    assert_eq!(none.code, 500);
+    assert_eq!(none.json()["kind"], "Failed", "{}", none.body);
+    let path = repo.0.to_string_lossy().into_owned();
+    assert_eq!(b.invoke("choose_repo", serde_json::json!({ "path": path })).code, 200);
+
+    let created = b.invoke("create_post", serde_json::json!({ "slug": "2026-12-10", "text": "---\ntitle: 新\n---\n" }));
+    assert_eq!(created.code, 200, "{}", created.body);
+    let version = created.json().as_str().unwrap().to_string();
+    let again = b.invoke("create_post", serde_json::json!({ "slug": "2026-12-10", "text": "x" }));
+    assert_eq!(again.json(), serde_json::json!({ "kind": "Exists" }));
+
+    let list = b.invoke("list_posts", serde_json::json!({})).json();
+    assert_eq!(
+        list,
+        serde_json::json!({ "posts": [{ "name": "2026-12-10", "text": "---\ntitle: 新\n---\n", "version": version, "published": false }], "unreadable": [] })
+    );
+
+    let saved = b.invoke("save_post", serde_json::json!({ "name": "2026-12-10", "text": "改過\n", "base": version }));
+    assert_eq!(saved.code, 200, "{}", saved.body);
+    let stale = b.invoke("save_post", serde_json::json!({ "name": "2026-12-10", "text": "x", "base": version }));
+    assert_eq!(stale.code, 500);
+    assert_eq!(stale.json(), serde_json::json!({ "kind": "Conflict", "text": "改過\n", "version": saved.json() }));
+
+    let renamed = b.invoke("rename_post", serde_json::json!({ "from": "2026-12-10", "to": "tokyo", "base": saved.json() }));
+    assert_eq!(renamed.code, 200, "{}", renamed.body);
+    assert_eq!(b.invoke("delete_post", serde_json::json!({ "name": "tokyo" })).code, 200);
+    assert_eq!(b.invoke("delete_post", serde_json::json!({ "name": "tokyo" })).json(), serde_json::json!({ "kind": "NotFound" }));
+    assert!(std::fs::read_dir(repo.0.join("site/src/content/posts")).unwrap().next().is_none());
+
+    assert_eq!(b.invoke("site_info", serde_json::json!({})).json(), serde_json::json!({ "time_zone": "Asia/Taipei" }));
 }
 
 #[test]

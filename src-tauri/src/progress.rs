@@ -147,6 +147,17 @@ pub fn site_url(repo: &Path) -> Option<String> {
     url.starts_with("https://").then_some(url)
 }
 
+pub const DEFAULT_TIME_ZONE: &str = "Asia/Taipei";
+
+pub fn site_time_zone(repo: &Path) -> String {
+    std::fs::read_to_string(repo.join("site/src/data/site.json"))
+        .ok()
+        .and_then(|text| serde_json::from_str::<Value>(&text).ok())
+        .and_then(|site| site.get("timeZone")?.as_str().map(str::to_string))
+        .filter(|zone| !zone.is_empty())
+        .unwrap_or_else(|| DEFAULT_TIME_ZONE.to_string())
+}
+
 pub fn parse_version(body: &str) -> Option<String> {
     let sha = body.trim();
     (sha.len() >= 7 && sha.len() <= 64 && sha.chars().all(|c| c.is_ascii_hexdigit())).then(|| sha.to_ascii_lowercase())

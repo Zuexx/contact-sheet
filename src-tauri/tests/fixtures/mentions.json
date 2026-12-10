@@ -1,0 +1,15 @@
+[
+  { "text": "![](photo:3f2b8c1e-9a4d-4e7f-8b21-6c0d5e9a1f47)\n", "id": "3f2b8c1e-9a4d-4e7f-8b21-6c0d5e9a1f47", "expected": true },
+  { "text": "cover: 3f2b8c1e-9a4d-4e7f-8b21-6c0d5e9a1f47\n", "id": "3f2b8c1e-9a4d-4e7f-8b21-6c0d5e9a1f47", "expected": true },
+  { "text": "photos:\n  - \"3f2b8c1e-9a4d-4e7f-8b21-6c0d5e9a1f47\"\n", "id": "3f2b8c1e-9a4d-4e7f-8b21-6c0d5e9a1f47", "expected": true },
+  { "text": "photos: [3f2b8c1e-9a4d-4e7f-8b21-6c0d5e9a1f47]\n", "id": "3f2b8c1e-9a4d-4e7f-8b21-6c0d5e9a1f47", "expected": true },
+  { "text": "3f2b8c1e-9a4d-4e7f-8b21-6c0d5e9a1f47", "id": "3f2b8c1e-9a4d-4e7f-8b21-6c0d5e9a1f47", "expected": true },
+  { "text": "見3f2b8c1e-9a4d-4e7f-8b21-6c0d5e9a1f47這張\n", "id": "3f2b8c1e-9a4d-4e7f-8b21-6c0d5e9a1f47", "expected": true },
+  { "text": "![](photo:3f2b8c1e-9a4d-4e7f-8b21-6c0d5e9a1f472)\n", "id": "3f2b8c1e-9a4d-4e7f-8b21-6c0d5e9a1f47", "expected": false },
+  { "text": "![](photo:3f2b8c1e-9a4d-4e7f-8b21-6c0d5e9a1f47-b)\n", "id": "3f2b8c1e-9a4d-4e7f-8b21-6c0d5e9a1f47", "expected": false },
+  { "text": "![](photo:x3f2b8c1e-9a4d-4e7f-8b21-6c0d5e9a1f47)\n", "id": "3f2b8c1e-9a4d-4e7f-8b21-6c0d5e9a1f47", "expected": false },
+  { "text": "_3f2b8c1e-9a4d-4e7f-8b21-6c0d5e9a1f47\n", "id": "3f2b8c1e-9a4d-4e7f-8b21-6c0d5e9a1f47", "expected": false },
+  { "text": "3f2b8c1e-9a4d-4e7f-8b21-6c0d5e9a1f472 3f2b8c1e-9a4d-4e7f-8b21-6c0d5e9a1f47.", "id": "3f2b8c1e-9a4d-4e7f-8b21-6c0d5e9a1f47", "expected": true },
+  { "text": "3F2B8C1E-9A4D-4E7F-8B21-6C0D5E9A1F47\n", "id": "3f2b8c1e-9a4d-4e7f-8b21-6c0d5e9a1f47", "expected": false },
+  { "text": "沒有照片\n", "id": "3f2b8c1e-9a4d-4e7f-8b21-6c0d5e9a1f47", "expected": false }
+]

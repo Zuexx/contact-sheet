@@ -10,6 +10,7 @@ use crate::ipc::RawBytes;
 use crate::photo::import::{self, Candidate, ImportJob, ImportSummary, Importing};
 use crate::photo::record::PhotoRecord;
 use crate::photo::store::{self, RemoveError, RepoPaths};
+use crate::posts::{self, PostError, Posts};
 use crate::publish::{self, Change, PublishState};
 use crate::settings::{self, Settings};
 
@@ -266,4 +267,55 @@ pub async fn publish_progress(
 ) -> Result<crate::progress::Progress, String> {
     let cache = std::sync::Arc::clone(&cache);
     with_repo(active, move |repo| crate::progress::progress(repo, &cache, std::time::Instant::now())).await
+}
+
+async fn with_posts<T: Send + 'static>(
+    active: State<'_, ActiveRepo>,
+    work: impl FnOnce(&RepoPaths) -> Result<T, PostError> + Send + 'static,
+) -> Result<T, PostError> {
+    let repo = active.get().map_err(|message| PostError::Failed { message })?;
+    tauri::async_runtime::spawn_blocking(move || work(&repo))
+        .await
+        .map_err(|e| PostError::Failed { message: e.to_string() })?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn list_posts(active: State<'_, ActiveRepo>) -> Result<Posts, PostError> {
+    with_posts(active, posts::list).await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn create_post(active: State<'_, ActiveRepo>, slug: String, text: String) -> Result<String, PostError> {
+    with_posts(active, move |repo| posts::create(repo, &slug, &text)).await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn save_post(active: State<'_, ActiveRepo>, name: String, text: String, base: String) -> Result<String, PostError> {
+    with_posts(active, move |repo| posts::save(repo, &name, &text, &base)).await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn rename_post(active: State<'_, ActiveRepo>, from: String, to: String, base: String) -> Result<(), PostError> {
+    with_posts(active, move |repo| posts::rename(repo, &from, &to, &base)).await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn delete_post(active: State<'_, ActiveRepo>, name: String) -> Result<(), PostError> {
+    with_posts(active, move |repo| posts::delete(repo, &name)).await
+}
+
+#[derive(Serialize, specta::Type, Debug, PartialEq, Eq)]
+pub struct SiteInfo {
+    time_zone: String,
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn site_info(active: State<'_, ActiveRepo>) -> Result<SiteInfo, String> {
+    with_repo(active, |repo| Ok(SiteInfo { time_zone: crate::progress::site_time_zone(repo) })).await
 }

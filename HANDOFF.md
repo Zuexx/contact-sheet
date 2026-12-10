@@ -1,6 +1,22 @@
 # Contact Sheet 交接
 
 ## 下一個 session（2026-12-10，模型：opus）
+- 目標：實作文章編輯器單位 2 `posts-store`（後端：`src-tauri/src/posts.rs` 列出／建立／存（SHA-256 版本比對外部修改）／改名（已發布鎖住）／刪除文章，5 個指令＋`site_info`），做完交給獨立審查（計畫標「審查」）。
+- 現況：main 在 `15d6773`（#31 單位 1 合併），沒有開著的 worktree、PR 或分支。main 工作目錄只有這份 `contact-sheet/HANDOFF.md` 沒提交（開 worktree 時帶過去一起提交，main 再 `git checkout HANDOFF.md`）。#31 CI 全過。最後一次本機全測（#31）：vitest 275、cargo lib 150（另 1 個 `--release`）、bridge 15、bridge bin 7、bindings 1、panic_log 1；build、lint、clippy、deny 全過；`cd site && npm run check`（node:test 25）過；`pnpm e2e:browser` 12 個流程全過。
+- 下一步：讀計畫 `contact-sheet/docs/plans/2026-12-10-post-editor.md`（「做法比較」的外部修改／新文章建檔／「用在」、「資料形狀／後端」、「### 2. `posts-store`」、單位 1 底下「實作完和上面寫的不一樣的地方」）、`contact-sheet/src-tauri/src/photo/store.rs`（`one_writer`、`mentions`、`clean_leftovers`、`commit_photo_with` 的失敗注入、`posts_dir`）、`src-tauri/src/publish.rs`（git 呼叫方式）、`src-tauri/src/progress.rs`（`site_url`）、`src-tauri/src/commands.rs`（`ActiveRepo`）、`src-tauri/tests/bridge.rs` → 開 worktree `contact-sheet/.claude/worktrees/posts-store`（分支 `feat/posts-store`）→ 先寫會紅的 Rust 測試（計畫單位 2 列的每一條）→ 實作 → `pnpm bindings` → `pnpm build && pnpm test && pnpm test:rust && pnpm lint && pnpm lint:rust && pnpm deny`、`pnpm e2e:browser` 全過 → 計畫單位 2 底下補「實作完和上面寫的不一樣的地方」、PLAN.md「目前進度」加一行 → commit（不開 PR）→ `/next-session --repo contact-sheet --task review --name "文章編輯器 單位2 審查"`（審查 session 照 Home pstack「拷問改動」，報告寫 `contact-sheet/.decisions/audit-posts-store.md`）。
+- 已定案（user 2026-12-10，不要再問）：規格全部（見下面「寫計畫時的紀錄」的已定案）。
+- agent 決定、user 沒逐項確認：計畫「和規格不一樣、agent 決定的地方」六條；計畫單位 1「實作完和上面寫的不一樣的地方」（`writeRaw` 拆出來、錯誤是型別 `FrontError`、日期沒改沿用原節點、`newPost` 內文是 `"\n"` 等）。
+- 注意：
+  - `mentions` 共用案例放 `src-tauri/tests/fixtures/mentions.json`，單位 5 的前端 `postUse.ts` 也會讀它；格式要讓 vitest 好讀（JSON 陣列，每筆 text、id、expected）。
+  - 寫入一律拿 `store` 的同一把鎖（`one_writer()` 改 `pub(crate)`）；std Mutex 不能重入，已經拿鎖的函式裡不要再呼叫會拿鎖的函式。
+  - 暫存檔 `posts/.tmp-<name>.part`（不是 `.md`），`.gitignore` 加 `site/src/content/posts/.tmp-*`。
+  - 只在 unix 才跑的測試（唯讀資料夾），輔助函式也要 `#[cfg(unix)]`，不然 Windows clippy 報 dead code。
+  - 新 worktree 第一次 cargo 編譯約 7–10 分鐘（這次 `pnpm test:rust`＋clippy 7 分半），用 `run_in_background`。commit 訊息用檔案（`git commit -F <檔>`）。pre-commit 會再跑 `pnpm check`。
+  - worktree 沒有 `site/node_modules`：`ln -s ../../../../site/node_modules site/node_modules`，commit 前刪。
+  - `gh pr checks --watch` 在 checks 還沒註冊時會直接結束，開 PR 後等一下再 watch。
+  - 不要自己推 `content` 分支，也不要對真的 GitHub repo 跑發布。GitHub macOS runner 排不到就 `gh run rerun <id> --failed`。`cargo fmt --check` 本來就不過。repo 是 public。
+
+## 2026-12-10 文章編輯器單位 1 實作時的紀錄（已合：#31）
 - 目標：實作文章編輯器單位 1 `post-format`（frontmatter 讀寫、日期帶時區、網址規則；網站文章日期改用 `site.json` 的 `Asia/Taipei` 格式化），app 和網站同一個 PR，合進 main。
 - 現況：main 在 `3170a76`（#30 計畫合併），沒有開著的 worktree、PR 或分支。main 工作目錄只有這份 `contact-sheet/HANDOFF.md` 沒提交（開 worktree 時帶過去一起提交，main 再 `git checkout HANDOFF.md`）。#30 的 CI（changes、deny、site、e2e-app、test mac／windows）全過。最後一次本機全測見下面 #22 那段（vitest 171、cargo lib 150 等）。
 - 下一步：讀計畫 `contact-sheet/docs/plans/2026-12-10-post-editor.md`（「已實測的前提」「做法比較」「資料形狀／前端」的 `postFile.ts`／`postDate.ts`／`postSlug.ts`、「### 1. `post-format`」「和規格不一樣、agent 決定的地方」）和規格 `contact-sheet/docs/specs/2026-12-10-post-editor-design.md` → 開 worktree `contact-sheet/.claude/worktrees/post-format`（分支 `feat/post-format`）→ 先寫會紅的 vitest／`node:test` → 實作 → `pnpm build && pnpm test && pnpm test:rust && pnpm lint && pnpm lint:rust && pnpm deny`、`pnpm e2e:browser`、`cd site && npm run check` 全過 → 計畫單位 1 底下補「實作完和上面寫的不一樣的地方」、PLAN.md「目前進度」加一行 → PR（`gh pr create --body-file`，附測試數字）→ CI 全過 → `gh pr merge <n> --merge --repo Zuexx/contact-sheet`（單獨一行）→ 清 worktree → `/next-session --repo contact-sheet --task impl --name "文章編輯器 單位2 實作"`（單位 1 不需要獨立審查）。
