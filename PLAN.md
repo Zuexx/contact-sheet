@@ -15,7 +15,7 @@ zuexx 的照片與文字。一個 repo 兩個部分：
 ## 技術路線
 - app：Tauri 2（Rust 後端）＋ React + TypeScript ＋ Vite ＋ pnpm。介面文字一律 `tr("中文")`，英文放 `src/locales/en.ts`；後端訊息用 `tr!`／`trf!`
 - 網站：Astro 7、TypeScript strict
-- 照片 id 是隨機 UUID v4（第一次匯入時產生，之後不變）。照片處理在 app 的 Rust（`src-tauri/src/photo/`：640／1280／2048 px WebP、移除 metadata、記拍攝參數、模糊佔位圖）；2026-12-09 拿掉 `site/scripts/photos.mjs`
+- 照片 id 是隨機 UUID v4（第一次匯入時產生，之後不變）。照片處理在 app 的 Rust（`src-tauri/src/photo/`：640／960／1280／2048 px WebP、移除 metadata、記拍攝參數、模糊佔位圖）；2026-12-09 拿掉 `site/scripts/photos.mjs`
 
 ## 功能範圍（app）
 - 第一版（2026-12-09 定案，規格 `docs/specs/2026-12-09-app-v1-design.md`）：匯入照片（Rust 處理，取代 `photos.mjs`）、標題／說明編輯、從網站移除、發布（commit ＋ push）、複製 `photo:<id>` 語法。只做 Mac
@@ -42,8 +42,8 @@ zuexx 的照片與文字。一個 repo 兩個部分：
 - 2026-12-10 app 第一版完成，等 user 第一次真的發布
 - 2026-12-10 `site/` 不寫註解（分支 `chore/site-comments`）：`.mjs` 改成 `.ts`（`astro.config.ts`、`rehype-photos.ts`、`cameras.ts`，型別取代 JSDoc），CSS 和 `[id].astro` 的說明搬到 `site/README.md` 或改成名稱。Home lint 跟著改：`no-comments` 也查 `.js`／`.mjs`／`.cjs`，CSS 註解掃整個 repo（原本只掃 `src/`），`design/` 除外。改前改後 `site/dist` 完全一樣
 - 2026-12-10 照片 id 改成隨機 UUID v4（分支 `feat/photo-uuid`，計畫 `docs/plans/2026-12-10-uuid-and-960.md` 單位 1）：「已經匯入過」改成比對 JSON 的 `taken`、`file`（不分大小寫）、`make`、`model`，不算雜湊；取代沿用舊 id、保留 title／caption。中文檔名同一秒拍的兩張不再撞 id。匯入視窗改顯示檔名。網站不用改（`photo:<id>` 的 `[\w-]+` 接受 UUID）
+- 2026-12-10 照片多一個 960 px（分支 `feat/photo-960`，計畫單位 2）：app 產 640／960／1280／2048；網站首頁和機身頁的格子 `srcset` 最大到 960（`site/src/lib/grid.ts`）。只加 960 沒用（3 倍手機照樣挑 1280），格子封頂才有效。實測（1,000 張、慢速 4G 手機、3 次中位數）：手機首頁 LCP 3.97 → 1.77 秒、機身頁 2.17 → 1.62 秒；桌機首頁下載 1.2 MB → 689 KB、機身頁 15.3 → 9.0 MB，LCP 不變；文章和單張照片頁不變。紀錄 `docs/measurements/2026-12-10-site-and-image-quality.md`
 
 ## 待辦
-- 手機首頁 LCP 約 4 秒（慢速 4G，Google 的「差」是 > 4 秒）：手機 3 倍螢幕每格都載 1280 px（約 100–140 KB），9 張搶頻寬。可以加 960 px 尺寸或手機格子改用 640 px（畫質取捨，等 user 決定）。量法見 `docs/measurements/2026-12-10-site-and-image-quality.md`
 - 照片超過 3,000 張前，把 `public/photos/` 搬到 Cloudflare R2（Pages 一次部署上限 20,000 檔、GitHub repo 建議 1–5 GB）
 - CMYK JPEG 的內嵌描述檔被忽略，顏色偏掉（image crate 用簡單公式轉 RGB）；JPEG 壓縮（YCbCr）的 TIFF 讀不了。相機不會輸出這兩種，遇到再做（審查 `.decisions/audit-photo-process.md` 第 4、6 條）

@@ -20,7 +20,7 @@ const DATA_URL = `data:image/webp;base64,${Buffer.from(CLEAN).toString("base64")
 
 function record(id: string, extra: Record<string, unknown> = {}): string {
   return JSON.stringify({
-    id, file: "R0001201.JPG", taken: "2026-11-30T16:42:10", width: 3000, height: 2000, sizes: [640, 1280],
+    id, file: "R0001201.JPG", taken: "2026-11-30T16:42:10", width: 3000, height: 2000, sizes: [640, 960, 1280],
     placeholder: DATA_URL, color: "#333333", make: "RICOH", model: "RICOH GR III", lens: null, focal: 18.3, focal35: 28,
     aperture: 5.6, shutter: "1/500", iso: 200, ev: null, title: "", caption: "", ...extra,
   });
@@ -31,7 +31,7 @@ const ID = "6f1c2a3b-4d5e-4f60-8a7b-9c0d1e2f3a4b";
 function library(over: Partial<PhotoFiles> = {}): PhotoFiles {
   return {
     records: { [`${ID}.json`]: record(ID) },
-    images: { [ID]: { "640.webp": CLEAN, "1280.webp": CLEAN } },
+    images: { [ID]: { "640.webp": CLEAN, "960.webp": CLEAN, "1280.webp": CLEAN } },
     ...over,
   };
 }
@@ -66,7 +66,7 @@ describe("auditPhotos", () => {
   });
 
   it("flags an image carrying metadata", () => {
-    const problems = auditPhotos(library({ images: { [ID]: { "640.webp": CLEAN, "1280.webp": WITH_EXIF } } }));
+    const problems = auditPhotos(library({ images: { [ID]: { "640.webp": CLEAN, "960.webp": CLEAN, "1280.webp": WITH_EXIF } } }));
     assert.deepEqual(problems, [`${ID}/1280.webp: not a clean WebP`]);
   });
 
@@ -95,8 +95,8 @@ describe("auditPhotos", () => {
   it("flags images without a record, records without images, and stray files", () => {
     assert.deepEqual(auditPhotos(library({ records: {} })), [`${ID}/: no record`]);
     assert.deepEqual(auditPhotos(library({ images: {} })), [`${ID}.json: no images`]);
-    assert.deepEqual(auditPhotos(library({ images: { [ID]: { "640.webp": CLEAN } } })), [`${ID}/1280.webp: missing`]);
-    assert.deepEqual(auditPhotos(library({ images: { [ID]: { "640.webp": CLEAN, "1280.webp": CLEAN, "IMG_0001.JPG": CLEAN } } })), [
+    assert.deepEqual(auditPhotos(library({ images: { [ID]: { "640.webp": CLEAN, "960.webp": CLEAN } } })), [`${ID}/1280.webp: missing`]);
+    assert.deepEqual(auditPhotos(library({ images: { [ID]: { "640.webp": CLEAN, "960.webp": CLEAN, "1280.webp": CLEAN, "IMG_0001.JPG": CLEAN } } })), [
       `${ID}/IMG_0001.JPG: not a published size`,
     ]);
   });

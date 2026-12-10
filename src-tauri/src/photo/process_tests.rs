@@ -85,11 +85,12 @@ fn identify_reads_time_name_and_camera_like_processing() {
 }
 
 #[test]
-fn three_sizes_for_large_photo() {
+fn four_sizes_for_large_photo() {
     let p = run(&jpeg(&solid(2100, 1000, [120, 60, 30]), &[], None));
-    assert_eq!(p.record.sizes, vec![640, 1280, 2048]);
+    assert_eq!(p.record.sizes, vec![640, 960, 1280, 2048]);
     assert_eq!((p.record.width, p.record.height), (2100, 1000));
     assert_eq!(image_of(&p, 640).dimensions(), (640, 305));
+    assert_eq!(image_of(&p, 960).dimensions(), (960, 457));
     assert_eq!(image_of(&p, 1280).dimensions(), (1280, 610));
     assert_eq!(image_of(&p, 2048).dimensions(), (2048, 975));
 }
@@ -99,6 +100,10 @@ fn small_photo_is_not_enlarged() {
     let p = run(&jpeg(&solid(800, 600, [120, 60, 30]), &[], None));
     assert_eq!(p.record.sizes, vec![640]);
     assert_eq!(image_of(&p, 640).dimensions(), (640, 480));
+
+    let mid = run(&jpeg(&solid(700, 1000, [120, 60, 30]), &[], None));
+    assert_eq!(mid.record.sizes, vec![640, 960]);
+    assert_eq!(image_of(&mid, 960).dimensions(), (672, 960));
 
     let tiny = run(&jpeg(&solid(500, 300, [120, 60, 30]), &[], None));
     assert_eq!(tiny.record.sizes, vec![640]);
@@ -111,7 +116,7 @@ fn outputs_carry_no_metadata_even_with_gps_input() {
     fields.push(ascii(Tag::BodySerialNumber, "SN-123456"));
     fields.push(ascii(Tag::DateTimeOriginal, "2024:05:01 13:45:09"));
     let p = run(&jpeg(&solid(1400, 900, [10, 200, 90]), &fields, Some(adobe_rgb_icc())));
-    assert_eq!(p.images.len(), 2);
+    assert_eq!(p.images.len(), 3);
     for (size, bytes) in &p.images {
         assert!(!webp_has_metadata(bytes), "{size}.webp has metadata");
         assert!(exif::Reader::new().read_from_container(&mut std::io::Cursor::new(bytes)).is_err());

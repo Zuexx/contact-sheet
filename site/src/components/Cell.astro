@@ -1,4 +1,5 @@
 ---
+import { gridSrcset } from '../lib/grid';
 import { src, type Photo } from '../lib/photos';
 
 interface Props {
@@ -17,7 +18,7 @@ const { href, photo, frame, meta = '', title, eager = false } = Astro.props;
     {photo && (
       <img
         src={src(photo, 640)}
-        srcset={photo.sizes.filter((s) => s <= 1280).map((s) => `/photos/${photo.id}/${s}.webp ${s}w`).join(', ')}
+        srcset={gridSrcset(photo)}
         sizes="(min-width: 1100px) 340px, (min-width: 600px) 45vw, 100vw"
         width={photo.width}
         height={photo.height}
