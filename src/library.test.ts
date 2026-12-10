@@ -27,14 +27,16 @@ const photo = (id: string, taken: string, extra: Partial<PhotoRecord> = {}): Pho
   title: "", caption: "", ...extra,
 });
 
-const a = photo("20261130-164210-a", "2026-11-30T16:42:10");
-const b = photo("20261130-171944-b", "2026-11-30T17:19:44");
-const c = photo("20261128-093012-c", "2026-11-28T09:30:12");
-const d = photo("20261201-000005-d", "2026-12-01T00:00:05");
+const uid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+
+const a = photo(uid(10), "2026-11-30T16:42:10");
+const b = photo(uid(30), "2026-11-30T17:19:44");
+const c = photo(uid(40), "2026-11-28T09:30:12");
+const d = photo(uid(50), "2026-12-01T00:00:05");
 
 describe("newestFirst", () => {
   it("新的在前，同一秒用 id 排", () => {
-    const twin = photo("20261130-171944-a", "2026-11-30T17:19:44");
+    const twin = photo(uid(20), "2026-11-30T17:19:44");
     expect(newestFirst([c, a, twin, b]).map((p) => p.id)).toEqual([b.id, twin.id, a.id, c.id]);
   });
 });
@@ -53,14 +55,14 @@ describe("layoutRows", () => {
   });
 
   it("一天的照片超過一列就換列，不跨到別天", () => {
-    const day = [1, 2, 3, 4, 5].map((n) => photo(`20261130-10000${n}-x`, `2026-11-30T10:00:0${n}`));
+    const day = [1, 2, 3, 4, 5].map((n) => photo(uid(100 + n), `2026-11-30T10:00:0${n}`));
     const rows = layoutRows([...day, c], 2);
     expect(rows.map((r) => (r.kind === "day" ? r.date : r.ids.length))).toEqual(["2026-11-30", 2, 2, 1, "2026-11-28", 1]);
   });
 
   it("跨午夜的兩張分在不同天", () => {
-    const late = photo("20261130-235959-x", "2026-11-30T23:59:59");
-    const early = photo("20261201-000000-y", "2026-12-01T00:00:00");
+    const late = photo(uid(60), "2026-11-30T23:59:59");
+    const early = photo(uid(70), "2026-12-01T00:00:00");
     expect(layoutRows([late, early], 4).filter((r) => r.kind === "day")).toHaveLength(2);
   });
 
@@ -149,7 +151,7 @@ describe("照片資訊", () => {
     expect(takenLabel(a)).toBe("2026-11-30 16:42");
   });
   it("文章語法", () => {
-    expect(photoSyntax(a.id)).toBe("![](photo:20261130-164210-a)");
+    expect(photoSyntax(a.id)).toBe(`![](photo:${uid(10)})`);
   });
 });
 

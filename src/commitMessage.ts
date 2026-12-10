@@ -3,8 +3,9 @@ import { tr } from "./i18n";
 
 export interface Tally { added: number; replaced: number; captions: number; removed: number; posts: number }
 
-const DATA = /^site\/src\/data\/photos\/(\d{8}-\d{6}-[a-z0-9]*)\.json$/;
-const IMAGE = /^site\/public\/photos\/(\d{8}-\d{6}-[a-z0-9]*)\//;
+const PHOTO_ID = "([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})";
+const DATA = new RegExp(`^site/src/data/photos/${PHOTO_ID}\\.json$`);
+const IMAGE = new RegExp(`^site/public/photos/${PHOTO_ID}/`);
 const POSTS = "site/src/content/posts/";
 
 interface PerPhoto { json?: Change["kind"]; images: boolean }

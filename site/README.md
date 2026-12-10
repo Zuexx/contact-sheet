@@ -32,7 +32,7 @@ draft: false             # true 只在 npm run dev 看得到
 
 文字……
 
-![照片說明](photo:20261130-164210-r0001201)
+![照片說明](photo:6f1c2a3b-4d5e-4f60-8a7b-9c0d1e2f3a4b)
 ```
 
 單張照片的標題和說明在 app 裡改（存在 `src/data/photos/<id>.json` 的 `title`、`caption`）。

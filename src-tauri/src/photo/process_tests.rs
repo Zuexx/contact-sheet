@@ -4,7 +4,9 @@ use base64::Engine;
 use exif::Tag;
 use image::{GenericImageView, RgbImage};
 
-use super::process::{Processed, identify, photo_id, process, round_focal, shutter, webp_has_metadata};
+use super::process::{Processed, identify, process, round_focal, shutter, webp_has_metadata};
+use super::record::Origin;
+use super::store::PhotoId;
 use super::test_images::{
     adobe_rgb_icc, ascii, broken_rgb_icc, exif_tiff, gps_fields, jpeg, png_claiming_size, png_rgba, rational, short, solid,
     srational, tiff_rgb16,
@@ -12,8 +14,14 @@ use super::test_images::{
 
 const NO_FILE_TIME: SystemTime = SystemTime::UNIX_EPOCH;
 
+const ID: &str = "3f2b8c1e-9a4d-4e7f-8b21-6c0d5e9a1f47";
+
+fn id() -> PhotoId {
+    PhotoId::parse(ID).expect("id")
+}
+
 fn run(bytes: &[u8]) -> Processed {
-    process(bytes, "DSC_0012.JPG", NO_FILE_TIME).expect("process")
+    process(bytes, "DSC_0012.JPG", NO_FILE_TIME, &id()).expect("process")
 }
 
 fn decode(webp: &[u8]) -> image::DynamicImage {
@@ -26,7 +34,7 @@ fn image_of(p: &Processed, size: u32) -> image::DynamicImage {
 }
 
 #[test]
-fn id_from_date_time_original() {
+fn taken_from_date_time_original_and_id_from_the_caller() {
     let src = jpeg(
         &solid(16, 8, [90, 90, 90]),
         &[ascii(Tag::DateTimeOriginal, "2024:05:01 13:45:09"), ascii(Tag::DateTimeDigitized, "2023:01:01 00:00:00")],
@@ -34,23 +42,23 @@ fn id_from_date_time_original() {
     );
     let p = run(&src);
     assert_eq!(p.record.taken, "2024-05-01T13:45:09");
-    assert_eq!(p.record.id, "20240501-134509-dsc0012");
+    assert_eq!(p.record.id, ID);
 }
 
 #[test]
-fn id_from_create_date_when_no_original() {
+fn taken_from_create_date_when_no_original() {
     let src = jpeg(&solid(16, 8, [90, 90, 90]), &[ascii(Tag::DateTimeDigitized, "2023:12:31 23:59:58")], None);
-    assert_eq!(run(&src).record.id, "20231231-235958-dsc0012");
+    assert_eq!(run(&src).record.taken, "2023-12-31T23:59:58");
 }
 
 #[test]
-fn id_from_file_time_when_no_exif_time() {
+fn taken_from_file_time_when_no_exif_time() {
     let src = jpeg(&solid(16, 8, [90, 90, 90]), &[], None);
     let file_time = SystemTime::UNIX_EPOCH + Duration::from_secs(1_700_000_000);
-    let p = process(&src, "IMG_1.jpg", file_time).expect("process");
+    let p = process(&src, "IMG_1.jpg", file_time, &id()).expect("process");
     let local = jiff::Zoned::try_from(file_time).expect("zoned").strftime("%Y-%m-%dT%H:%M:%S").to_string();
     assert_eq!(p.record.taken, local);
-    assert_eq!(p.record.id, photo_id(&local, "IMG_1.jpg"));
+    assert_eq!(identify(std::io::Cursor::new(&src), "IMG_1.jpg", file_time).expect("identify"), p.record.origin());
 }
 
 #[test]
@@ -64,10 +72,16 @@ fn invalid_exif_time_falls_through() {
 }
 
 #[test]
-fn photo_id_matches_photos_mjs() {
-    assert_eq!(photo_id("2024-05-01T13:45:09", "DSC_0012.JPG"), "20240501-134509-dsc0012");
-    assert_eq!(photo_id("2024-05-01T13:45:09", "旅行 Photo-01.jpeg"), "20240501-134509-photo01");
-    assert_eq!(photo_id("2024-05-01T13:45:09", "a.b.tif"), "20240501-134509-ab");
+fn identify_reads_time_name_and_camera_like_processing() {
+    let src = jpeg(
+        &solid(16, 8, [90, 90, 90]),
+        &[ascii(Tag::DateTimeOriginal, "2024:05:01 13:45:09"), ascii(Tag::Make, " RICOH IMAGING "), ascii(Tag::Model, "RICOH GR III")],
+        None,
+    );
+    let origin = identify(std::io::Cursor::new(&src), "DSC_0012.JPG", NO_FILE_TIME).expect("identify");
+    assert_eq!(origin, run(&src).record.origin());
+    assert_eq!(origin, Origin::new("2024-05-01T13:45:09", "dsc_0012.jpg", "RICOH IMAGING", "RICOH GR III"));
+    assert_ne!(origin, Origin::new("2024-05-01T13:45:09", "dsc_0013.jpg", "RICOH IMAGING", "RICOH GR III"));
 }
 
 #[test]
@@ -273,7 +287,7 @@ fn placeholder_and_color_describe_the_photo() {
 
 #[test]
 fn rejects_non_images() {
-    assert!(process(b"hello", "notes.txt", NO_FILE_TIME).is_err());
+    assert!(process(b"hello", "notes.txt", NO_FILE_TIME, &id()).is_err());
 }
 
 #[test]
@@ -321,14 +335,14 @@ fn broken_rgb_profile_is_ignored() {
 
 #[test]
 fn oversized_photo_is_rejected_before_decoding() {
-    let err = process(&png_claiming_size(20_000, 20_000), "huge.png", NO_FILE_TIME).err().expect("rejected");
+    let err = process(&png_claiming_size(20_000, 20_000), "huge.png", NO_FILE_TIME, &id()).err().expect("rejected");
     assert!(err.to_string().contains("20000"), "{err}");
 }
 
 #[test]
 #[ignore = "allocates ~1 GB; run with cargo test --release -- --ignored"]
 fn large_16_bit_tiff_is_read() {
-    let p = process(&tiff_rgb16(11_648, 8_736, [51_400, 25_700, 12_850]), "gfx.tif", NO_FILE_TIME).expect("process");
+    let p = process(&tiff_rgb16(11_648, 8_736, [51_400, 25_700, 12_850]), "gfx.tif", NO_FILE_TIME, &id()).expect("process");
     assert_eq!((p.record.width, p.record.height), (11_648, 8_736));
 }
 
@@ -343,8 +357,8 @@ fn webp_exif_with_libvips_prefix_is_read() {
     let mut exif = b"Exif\0\0".to_vec();
     exif.extend(exif_tiff(&[short(Tag::Orientation, 6), ascii(Tag::DateTimeOriginal, "2024:05:01 13:45:09")]));
     let src = riff(&[(b"VP8X", vp8x), (b"VP8 ", vp8_payload(&plain)), (b"EXIF", exif)]);
-    let p = process(&src, "a.webp", NO_FILE_TIME).expect("process");
+    let p = process(&src, "a.webp", NO_FILE_TIME, &id()).expect("process");
     assert_eq!((p.record.width, p.record.height), (20, 40));
     assert_eq!(p.record.taken, "2024-05-01T13:45:09");
-    assert_eq!(identify(std::io::Cursor::new(&src), "a.webp", NO_FILE_TIME).expect("identify"), p.record.id);
+    assert_eq!(identify(std::io::Cursor::new(&src), "a.webp", NO_FILE_TIME).expect("identify"), p.record.origin());
 }

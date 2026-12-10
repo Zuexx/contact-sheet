@@ -37,3 +37,23 @@ fn like_javascript<S: Serializer>(n: &Option<f64>, s: S) -> Result<S::Ok, S::Err
         n => n.serialize(s),
     }
 }
+
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct Origin {
+    taken: String,
+    file: String,
+    make: String,
+    model: String,
+}
+
+impl Origin {
+    pub fn new(taken: &str, file: &str, make: &str, model: &str) -> Self {
+        Self { taken: taken.to_string(), file: file.to_lowercase(), make: make.trim().to_string(), model: model.trim().to_string() }
+    }
+}
+
+impl PhotoRecord {
+    pub fn origin(&self) -> Origin {
+        Origin::new(&self.taken, &self.file, &self.make, &self.model)
+    }
+}

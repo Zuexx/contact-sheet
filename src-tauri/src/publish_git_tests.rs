@@ -5,8 +5,8 @@ use tempfile::TempDir;
 
 use crate::publish::{self, Remote};
 
-const A: &str = "20240501-093000-a";
-const B: &str = "20240502-100000-b";
+const A: &str = "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d";
+const B: &str = "9f8e7d6c-5b4a-4c3d-9e2f-1a0b9c8d7e6f";
 
 fn run(dir: &Path, args: &[&str]) -> String {
     let out = Command::new("git").args(args).current_dir(dir).output().expect("run git");

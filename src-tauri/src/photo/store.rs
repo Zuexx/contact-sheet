@@ -1,4 +1,4 @@
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashMap};
 use std::fmt;
 use std::fs;
 use std::io;
@@ -9,7 +9,7 @@ use std::time::SystemTime;
 use serde::Deserialize;
 
 use super::process::{Processed, webp_has_metadata};
-use super::record::PhotoRecord;
+use super::record::{Origin, PhotoRecord};
 
 const TMP: &str = ".tmp-";
 const TMP_OLD: &str = ".tmp-old-";
@@ -81,11 +81,11 @@ pub struct PhotoId(String);
 
 impl PhotoId {
     pub fn parse(s: &str) -> Option<Self> {
-        let bytes = s.as_bytes();
-        let digits = |range: std::ops::Range<usize>| bytes.get(range).is_some_and(|b| b.iter().all(u8::is_ascii_digit));
-        let slug_ok = bytes.get(16..).is_some_and(|b| b.iter().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit()));
-        let shape = digits(0..8) && bytes.get(8) == Some(&b'-') && digits(9..15) && bytes.get(15) == Some(&b'-');
-        (shape && slug_ok).then(|| Self(s.to_string()))
+        uuid::Uuid::try_parse(s).ok().map(|u| u.hyphenated().to_string()).filter(|canonical| canonical == s).map(Self)
+    }
+
+    pub fn random() -> Self {
+        Self(uuid::Uuid::new_v4().hyphenated().to_string())
     }
 
     pub fn as_str(&self) -> &str {
@@ -116,7 +116,6 @@ pub enum Step {
 pub enum StoreError {
     BadId(String),
     Exists(String),
-    OtherPhoto { id: String, file: String },
     NotFound(String),
     Metadata(u32),
     Io(io::Error),
@@ -128,10 +127,6 @@ impl fmt::Display for StoreError {
         let text = match self {
             Self::BadId(id) => trf!("照片 id 格式不對：{id}", "Invalid photo id: {id}"),
             Self::Exists(id) => trf!("照片已經存在：{id}", "Photo already exists: {id}"),
-            Self::OtherPhoto { id, file } => trf!(
-                "已匯入的「{file}」也是 id {id}，這是另一張照片；改檔名再匯入",
-                "The imported \"{file}\" already has id {id} and is a different photo; rename the file and import again"
-            ),
             Self::NotFound(id) => trf!("找不到照片：{id}", "Photo not found: {id}"),
             Self::Metadata(size) => {
                 trf!("{size} px 的輸出檔帶有 metadata，已取消", "The {size} px output still has metadata; cancelled")
@@ -175,9 +170,6 @@ pub(crate) fn commit_photo_with(
         Write::New => {}
         Write::Replace => {
             if let Some(old) = read_existing(paths, &id)? {
-                if !same_original(&old.file, &record.file) {
-                    return Err(StoreError::OtherPhoto { id: id.0, file: old.file });
-                }
                 record.title = old.title;
                 record.caption = old.caption;
             }
@@ -409,26 +401,24 @@ pub fn album(paths: &RepoPaths) -> io::Result<Album> {
 }
 
 pub struct Imported {
+    pub id: PhotoId,
     pub at: SystemTime,
-    pub file: Option<String>,
 }
 
-pub fn imported(paths: &RepoPaths, id: &PhotoId) -> Result<Option<Imported>, StoreError> {
-    for path in [paths.json(id), paths.image_dir(id)] {
-        match fs::metadata(&path) {
-            Ok(meta) => {
-                let file = read_existing(paths, id)?.map(|record| record.file);
-                return Ok(Some(Imported { at: meta.modified()?, file }));
+pub fn imported(paths: &RepoPaths) -> io::Result<HashMap<Origin, Imported>> {
+    let mut found = HashMap::new();
+    for name in names_in(&paths.data_dir())? {
+        let Some(id) = name.strip_suffix(".json").and_then(PhotoId::parse) else { continue };
+        let at = fs::metadata(paths.json(&id))?.modified()?;
+        match read_existing(paths, &id) {
+            Ok(Some(record)) if record.id == id.0 => {
+                found.insert(record.origin(), Imported { id, at });
             }
-            Err(e) if e.kind() == io::ErrorKind::NotFound => {}
-            Err(e) => return Err(e.into()),
+            Ok(_) => {}
+            Err(e) => log::warn!("{name}: {e}"),
         }
     }
-    Ok(None)
-}
-
-pub fn same_original(a: &str, b: &str) -> bool {
-    a.to_lowercase() == b.to_lowercase()
+    Ok(found)
 }
 
 pub fn image_bytes(paths: &RepoPaths, id: &str, size: u32) -> Result<Vec<u8>, StoreError> {

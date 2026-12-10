@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { app } from "./app.ts";
 
@@ -8,6 +8,7 @@ export type Fixture = (typeof FIXTURES)[number];
 
 export interface FakePhoto {
   id: string;
+  file: string;
   taken: string;
   fixture: Fixture;
   title?: string;
@@ -30,10 +31,23 @@ export function readRecord(repo: string, id: string): { title: string; caption: 
   return JSON.parse(readFileSync(dataFile(repo, id), "utf8")) as { title: string; caption: string };
 }
 
+export function idOfFile(repo: string, file: string): string {
+  const dir = join(repo, "site", "src", "data", "photos");
+  const ids = readdirSync(dir)
+    .filter((name) => name.endsWith(".json"))
+    .map((name) => JSON.parse(readFileSync(join(dir, name), "utf8")) as { id: string; file: string })
+    .filter((r) => r.file === file)
+    .map((r) => r.id);
+  if (ids.length !== 1) throw new Error(`${file}: expected one imported photo, found ${ids.length}`);
+  return ids[0];
+}
+
+const fakeId = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+
 function record(p: FakePhoto) {
   const [width, height] = SIZE[p.fixture];
   return {
-    id: p.id, file: `${p.id.split("-")[2] || "photo"}.jpg`, taken: p.taken, width, height, sizes: [640, 1280, 2048],
+    id: p.id, file: p.file, taken: p.taken, width, height, sizes: [640, 1280, 2048],
     placeholder: "", color: "#333333", make: "RICOH", model: p.model ?? "GR III", lens: null,
     focal: 18.3, focal35: 28, aperture: 5.6, shutter: "1/500", iso: 200, ev: null,
     title: p.title ?? "", caption: p.caption ?? "",
@@ -67,12 +81,12 @@ export function makeRepo(photos: readonly FakePhoto[]): string {
 
 export function sixPhotos(): FakePhoto[] {
   return [
-    { id: "20261130-164210-r0001201", taken: "2026-11-30T16:42:10", fixture: "warm", title: "南京三條巷口", published: false },
-    { id: "20261130-165502-r0001208", taken: "2026-11-30T16:55:02", fixture: "slate", published: false },
-    { id: "20261128-093012-dsc04411", taken: "2026-11-28T09:30:12", fixture: "moss", model: "ILCE-7CM2", title: "霧裡的稜線", caption: "天亮前出發，到山頂時霧還沒散。" },
-    { id: "20261128-101533-dsc04430", taken: "2026-11-28T10:15:33", fixture: "sand", model: "ILCE-7CM2" },
-    { id: "20261121-183305-dji0042", taken: "2026-11-21T18:33:05", fixture: "dusk", model: "FC8482", title: "河口黃昏" },
-    { id: "20261115-142211-r0000981", taken: "2026-11-15T14:22:11", fixture: "amber" },
+    { id: "6f1c2a3b-4d5e-4f60-8a7b-9c0d1e2f3a4b", file: "R0001201.JPG", taken: "2026-11-30T16:42:10", fixture: "warm", title: "南京三條巷口", published: false },
+    { id: "b2e4c6a8-1f3d-4e5a-9b7c-0d2f4a6c8e10", file: "R0001208.JPG", taken: "2026-11-30T16:55:02", fixture: "slate", published: false },
+    { id: "3a9d7c5e-2b4f-4d6a-8c1e-5f7a9b3d1c2e", file: "DSC04411.JPG", taken: "2026-11-28T09:30:12", fixture: "moss", model: "ILCE-7CM2", title: "霧裡的稜線", caption: "天亮前出發，到山頂時霧還沒散。" },
+    { id: "e7c1a5b3-9d2f-4a8c-b6e4-1f3a5c7e9b0d", file: "DSC04430.JPG", taken: "2026-11-28T10:15:33", fixture: "sand", model: "ILCE-7CM2" },
+    { id: "0d8b6f4a-2c1e-4b9d-a7f5-3e1c9b7d5a2f", file: "DJI_0042.JPG", taken: "2026-11-21T18:33:05", fixture: "dusk", model: "FC8482", title: "河口黃昏" },
+    { id: "9c7e5a3b-1d0f-4e2c-8b6a-4f2d0e8c6a1b", file: "R0000981.JPG", taken: "2026-11-15T14:22:11", fixture: "amber" },
   ];
 }
 
@@ -80,8 +94,7 @@ export function manyPhotos(count: number): FakePhoto[] {
   const start = Date.UTC(2026, 10, 30, 18, 0, 0);
   return Array.from({ length: count }, (_, i) => {
     const t = new Date(start - i * 37 * 60 * 1000).toISOString().slice(0, 19);
-    const id = `${t.slice(0, 10).replaceAll("-", "")}-${t.slice(11).replaceAll(":", "")}-r${String(i).padStart(7, "0")}`;
-    return { id, taken: t, fixture: FIXTURES[i % FIXTURES.length] };
+    return { id: fakeId(i), file: `R${String(i).padStart(7, "0")}.JPG`, taken: t, fixture: FIXTURES[i % FIXTURES.length] };
   });
 }
 

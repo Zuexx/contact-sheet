@@ -7,10 +7,10 @@ const json = (id: string, kind: Change["kind"]): Change => ({ path: `site/src/da
 const image = (id: string, size: number, kind: Change["kind"]): Change => ({ path: `site/public/photos/${id}/${size}.webp`, kind });
 const post = (name: string, kind: Change["kind"]): Change => ({ path: `site/src/content/posts/${name}`, kind });
 
-const A = "20261130-164210-a";
-const B = "20261130-165502-b";
-const C = "20261128-093012-c";
-const D = "20261121-183305-d";
+const A = "3f2b8c1e-9a4d-4e7f-8b21-6c0d5e9a1f47";
+const B = "0b7c4d2a-1e3f-4a5b-9c6d-7e8f9a0b1c2d";
+const C = "5d6e7f80-91a2-4b3c-8d4e-5f60718293a4";
+const D = "a1b2c3d4-e5f6-4789-8abc-def012345678";
 
 afterEach(() => setLocale("zh"));
 
@@ -36,6 +36,7 @@ describe("tally", () => {
   });
   it("不是照片 id 的檔案不算", () => {
     expect(tally([{ path: "site/src/data/photos/.gitkeep", kind: "Added" }])).toEqual({ added: 0, replaced: 0, captions: 0, removed: 0, posts: 0 });
+    expect(tally([json(A.toUpperCase(), "Added"), json("20261130-164210-a", "Added"), image("20261130-164210-a", 640, "Added")])).toEqual({ added: 0, replaced: 0, captions: 0, removed: 0, posts: 0 });
   });
 });
 

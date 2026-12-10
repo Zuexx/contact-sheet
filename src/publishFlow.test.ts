@@ -77,17 +77,17 @@ describe("fileLines：發布視窗列出的檔案", () => {
   const c = (path: string, kind: Change["kind"]): Change => ({ path, kind });
   it("圖片資料夾收成一行、記檔數；JSON 和文章一個檔一行", () => {
     expect(fileLines([
-      c("site/public/photos/20261130-164210-a/1280.webp", "Added"),
-      c("site/public/photos/20261130-164210-a/640.webp", "Added"),
-      c("site/public/photos/20261130-164210-a/2048.webp", "Added"),
+      c("site/public/photos/3f2b8c1e-9a4d-4e7f-8b21-6c0d5e9a1f47/1280.webp", "Added"),
+      c("site/public/photos/3f2b8c1e-9a4d-4e7f-8b21-6c0d5e9a1f47/640.webp", "Added"),
+      c("site/public/photos/3f2b8c1e-9a4d-4e7f-8b21-6c0d5e9a1f47/2048.webp", "Added"),
       c("site/src/content/posts/a.md", "Modified"),
-      c("site/src/data/photos/20261130-164210-a.json", "Added"),
-      c("site/src/data/photos/20261128-093012-b.json", "Deleted"),
+      c("site/src/data/photos/3f2b8c1e-9a4d-4e7f-8b21-6c0d5e9a1f47.json", "Added"),
+      c("site/src/data/photos/0b7c4d2a-1e3f-4a5b-9c6d-7e8f9a0b1c2d.json", "Deleted"),
     ])).toEqual([
-      { mark: "+", path: "site/public/photos/20261130-164210-a/", files: 3 },
+      { mark: "+", path: "site/public/photos/3f2b8c1e-9a4d-4e7f-8b21-6c0d5e9a1f47/", files: 3 },
       { mark: "~", path: "site/src/content/posts/a.md", files: 1 },
-      { mark: "-", path: "site/src/data/photos/20261128-093012-b.json", files: 1 },
-      { mark: "+", path: "site/src/data/photos/20261130-164210-a.json", files: 1 },
+      { mark: "-", path: "site/src/data/photos/0b7c4d2a-1e3f-4a5b-9c6d-7e8f9a0b1c2d.json", files: 1 },
+      { mark: "+", path: "site/src/data/photos/3f2b8c1e-9a4d-4e7f-8b21-6c0d5e9a1f47.json", files: 1 },
     ]);
   });
   it("同一個資料夾有新增也有修改時記成修改", () => {

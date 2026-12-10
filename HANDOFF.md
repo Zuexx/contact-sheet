@@ -1,6 +1,46 @@
 # Contact Sheet 交接
 
 ## 下一個 session（2026-12-10，模型：opus）
+- 目標：照片 id 改成隨機 UUID、照片多產一個 960 px 尺寸（user 2026-12-10 決定）。網站還沒有照片，不用搬舊資料。
+- 現況：main 在 `979f6bd`，沒有開著的 worktree、PR 或分支，CI 全綠。main 工作目錄有三個沒提交的檔：這份 `contact-sheet/HANDOFF.md`、改過的規格 `contact-sheet/docs/specs/2026-12-09-app-v1-design.md`（照片 id、縮放、匯入「已經匯入過」的判斷、取代）、新的計畫 `contact-sheet/docs/plans/2026-12-10-uuid-and-960.md`。上次全測（單位 9 合併前）：vitest 168、cargo lib 138（另 1 個 `--release`）、bridge 15、bridge bin 7、bindings 1、panic_log 1，`pnpm e2e:browser` 12 個流程。
+- 下一步：照 `contact-sheet/docs/plans/2026-12-10-uuid-and-960.md` 做，兩個單位各一個 PR。
+  1. 開 worktree `contact-sheet/.claude/worktrees/photo-uuid`（分支 `feat/photo-uuid`），把上面三個沒提交的檔複製過去一起提交，main 工作目錄再 `git checkout HANDOFF.md docs/specs/2026-12-09-app-v1-design.md` 並刪掉 `docs/plans/2026-12-10-uuid-and-960.md` → 先寫會紅的測試再實作 → `pnpm build && pnpm test && pnpm test:rust && pnpm lint && pnpm lint:rust && pnpm deny`、`cd site && npm run check`、`pnpm e2e:browser` 全過 → 更新 PLAN.md 進度（「技術路線」的 640／1280／2048 在單位 2 改）→ PR（`gh pr create` 附測試數字）→ CI 全過 → `gh pr merge <n> --merge --repo Zuexx/contact-sheet`（單獨一行）→ 清 worktree。
+  2. 從新的 main 開 `feat/photo-960`，同樣流程；量手機首頁 LCP（原本 3.97 秒）寫進 `docs/measurements/2026-12-10-site-and-image-quality.md` 和 PR；拿掉 PLAN.md「待辦」的 LCP 那條。
+  3. 都合了之後用 `/next-session` 交棒，剩下等 user 第一次真的發布。
+- 已定案（user 2026-12-10，不要再問）：
+  - id 用隨機 UUID v4。
+  - 「已經匯入過」＝已匯入照片 JSON 的 `taken`、`file`、`make`、`model` 都一樣。**不算原圖雜湊**（user 問過：雜湊要讀完整個檔案太慢，修過圖、改 metadata 就認不出來）。取代沿用舊 id、保留 title／caption。
+  - 加 960 px（不是手機格子改 640）。
+  - e2e `many` 在 CI 超時就重跑，不改測試。
+  - 2026-12-09 的：規格全部；畫面照 `design/app-main.html`；相機表在 `site/src/data/cameras.json`；移除照片時文章裡出現 id 字串就擋。
+- 注意：
+  - 還要 user 做：第一次真的發布（用 app 匯入一張照片 → 發布 → 驗 CI、auto-merge、`https://zuexx.pages.dev/version.txt` 有那個 commit、狀態列走到「已上線」）。建議 UUID 和 960 都合了再發布，網址才不會變。收尾時提醒，不要開頭就問。
+  - 計畫裡「`ImportJob` 要不要帶 id」沒定，實作時選簡單的，寫進計畫「實作完和上面寫的不一樣的地方」。
+  - **不要自己推 `content` 分支**，也不要對真的 GitHub repo 跑發布。
+  - GitHub 的 macOS runner 常常排不到（等滿 15 分鐘被取消、沒有步驟跑過），`gh run rerun <id> --failed` 重跑。
+  - e2e `many`（1,000 張開啟 ≤ 1 秒）在 CI macOS 偶爾超時（平常約 520 ms，看過 918、1214 ms），重跑就過。
+  - 只在 unix 才跑的測試，輔助函式也要 `#[cfg(unix)]`，不然 Windows clippy 報 dead code。
+  - worktree 沒有 `site/node_modules`：`ln -s ../../../../site/node_modules site/node_modules`，用完刪掉。根目錄 node_modules 不要用 symlink，pre-commit 的 pnpm 會想重裝而失敗，讓它自己裝。
+  - `cargo fmt --check` 本來就不過。repo 是 public。
+
+## 2026-12-10 等 user 決定時的紀錄（id 和 960 已決定，見上面）
+- 目標：app 第一版做完了。剩下的都要 user 先做或先決定；user 回來後照 user 說的做。
+- 現況：main 在 `979f6bd`（#16 合併），沒有開著的 worktree、PR 或分支。main 工作目錄只有這份 HANDOFF.md 沒提交。
+  - #16：`site/` 的 `.mjs` 改成 `.ts`（`astro.config.ts`、`src/lib/rehype-photos.ts`、`src/lib/cameras.ts`），CSS 說明搬到 `site/README.md`「調整外觀」。改前改後 `site/dist` `diff -r` 完全一樣；`rehype-photos` 新舊版用同一棵 hast 樹比對輸出一樣（網站還沒有文章，build 走不到它）。CI 全過。
+  - Home lint 同時改了（niwa #26，已同步 kumiko #47、tauri-template #26，`node lint/sync.ts --check` 過）：`no-comments` 也查 `.js`／`.mjs`／`.cjs`，CSS 註解掃整個 repo，`design/` 除外。`.astro` 檔裡的註解還沒有 lint（寫在 Home `docs/coding-standards.md`「待強制」）。
+- 下一步：等 user。三件事（user 自己做／決定）：
+  1. 第一次真的發布：用 app 匯入一張照片 → 發布 → 驗 CI、auto-merge、`https://zuexx.pages.dev/version.txt` 有那個 commit、狀態列走到「已上線」。出問題就用 `/diagnosing-bugs` 修。
+  2. 兩張不同照片算出同一個 id 時，現在是擋下、要改檔名。要改 id 規則就另開 PR 改 `src-tauri/src/photo/process.rs` 的 `photo_id`（網站還沒有照片，現在改最便宜）。
+  3. 手機首頁 LCP 約 4 秒：加 960 px 尺寸，或手機格子改用 640 px（畫質取捨）。量法見 `docs/measurements/2026-12-10-site-and-image-quality.md`。
+- 已定案（user 2026-12-09，不要再問）：規格全部；畫面照 `design/app-main.html`；相機表在 `site/src/data/cameras.json`；移除照片時文章裡出現 id 字串就擋。
+- 注意：
+  - **不要自己推 `content` 分支**，也不要對真的 GitHub repo 跑發布。
+  - GitHub 的 macOS runner 常常排不到（等滿 15 分鐘被取消、沒有步驟跑過），`gh run rerun <id> --failed` 重跑；這次 tauri-template #26 連續被取消 3 次，第 4 次才跑。
+  - e2e `many`（1,000 張開啟到第一列 ≤ 1 秒）在 CI macOS 偶爾超時：平常約 520 ms，看過 918、1214 ms。同一份程式碼重跑就過。user 2026-12-10 決定不改測試，遇到就 `gh run rerun <id> --failed`，不要再提議改。
+  - worktree 沒有 `site/node_modules`：`ln -s ../../../../site/node_modules site/node_modules`，用完刪掉。根目錄 node_modules 用 symlink 時 pre-commit 的 pnpm 會想重裝而失敗，commit 前刪掉 symlink 讓它自己裝。
+  - `cargo fmt --check` 本來就不過。repo 是 public。
+
+## 2026-12-10 清 site/ 註解時的紀錄（已合：contact-sheet #16；連帶 niwa #26、kumiko #47、tauri-template #26）
 - 目標：app 第一版 10 個單位都合進 main 了。這次做 PLAN.md「待辦」裡不用等 user 的那條：清掉 `site/` 裡 lint 沒查到的註解（`site/src/styles/global.css`、`site/src/lib/rehype-photos.mjs`、`site/astro.config.mjs`），改成名稱，或把說明移到 `site/README.md`。同一個 PR 順手修 PLAN.md「目前進度」：單位 8、9 那兩行還寫著「待審查」，改成已合（PR #14、#15），最後加一行「2026-12-10 app 第一版完成，等 user 第一次真的發布」。
 - 現況：main 在 `e158bc9`（#15 合併），沒有開著的 worktree、PR 或分支。main 工作目錄只有這份 `contact-sheet/HANDOFF.md` 沒提交。單位 9 合併前的本機全測：vitest 168、cargo lib 138（另外 1 個要 `--release` 才跑）、bridge 15、bridge bin 7、bindings 1、panic_log 1；build、lint、clippy、deny、`cd site && npm run check` 全過；`pnpm e2e:browser` 12 個流程全過。PR #15 的 CI（mac、windows、e2e-app、site、deny）全過。
 - 下一步：開 worktree `contact-sheet/.claude/worktrees/site-comments`（分支 `chore/site-comments`），把這份 HANDOFF 帶過去一起提交，main 工作目錄再 `git checkout HANDOFF.md` → 改註解（網站輸出不能變：改之前和改之後各跑一次 `cd site && npm run build`，用 `diff -r` 比 `site/dist`，不同處只能是 `version.txt` 或時間戳）→ 想想能不能把「site 的 CSS／mjs 不寫註解」加進 lint（Home `lint/rules/`，照 Home AGENTS.md「修 agent 的錯」的順序；做得到就加）→ `pnpm lint`、`cd site && npm run check` 全過 → PR（`gh pr create` 附比對結果）→ CI 全過 → `gh pr merge <n> --merge --repo Zuexx/contact-sheet`（單獨一行）→ 清 worktree。
