@@ -1,6 +1,7 @@
 ---
 import '../styles/global.css';
 import { photos, camera } from '../lib/photos';
+import { name, tagline } from '../data/site.json';
 
 interface Props {
   title?: string;
@@ -8,8 +9,8 @@ interface Props {
   image?: string;
   wide?: boolean;
 }
-const { title, description = 'zuexx — 隨身相機的日常紀錄', image, wide = false } = Astro.props;
-const fullTitle = title ? `${title} — zuexx` : 'zuexx';
+const { title, description = `${name} — ${tagline}`, image, wide = false } = Astro.props;
+const fullTitle = title ? `${title} — ${name}` : `${name} — ${tagline}`;
 const cameraCount = new Set(photos.map((p) => camera(p).slug)).size;
 const path = Astro.url.pathname;
 const nav = [
@@ -32,12 +33,12 @@ const active = (href: string) => (href === '/' ? path === '/' : path.startsWith(
     <meta property="og:title" content={fullTitle} />
     <meta property="og:description" content={description} />
     {image && <meta property="og:image" content={new URL(image, Astro.site)} />}
-    <link rel="alternate" type="application/rss+xml" title="zuexx" href="/rss.xml" />
+    <link rel="alternate" type="application/rss+xml" title={name} href="/rss.xml" />
     <meta name="theme-color" content="#0d0d0c" />
   </head>
   <body>
     <header class="top">
-      <a class="mark" href="/" aria-label="zuexx 首頁">zuexx</a>
+      <a class="mark" href="/" aria-label={`${name} 首頁`}>{name}</a>
       <nav>
         {nav.map((n) => <a href={n.href} aria-current={active(n.href) ? 'page' : undefined}>{n.label}</a>)}
       </nav>
