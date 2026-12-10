@@ -251,6 +251,7 @@ export function problems(posts: readonly PostFile[], photoIds: ReadonlySet<strin
   4. 網址和 `-2` 都被外面先建時變 `-2-2`：hook 記住這篇新文章第一次試的網址和試過被拒的網址，從第一次的網址往下找（`-3`）；改網址或換篇時清掉。
 - **非 UTF-8 的文章直接轉（user 2026-12-10：「不是 UTF-8，就轉啊」）**：後端 `posts::decode` 先試 UTF-8，再看 BOM（UTF-16），都不是就用 `chardetng` 猜（頂級網域提示 `tw`，偏向 Big5），用 `encoding_rs` 解，解碼有錯才算讀不了。`PostFile.encoding` 帶原本的編碼名稱（UTF-8 是 `null`），畫面寫「這篇原本是 Big5，存檔時會轉成 UTF-8」；只打開不寫檔，改了字自動存時寫成 UTF-8。版本還是原檔位元組的雜湊，外面改成別的編碼時 `Conflict` 帶解好的文字。`unreadable` 現在只剩解碼失敗（實際上幾乎只有沒權限）。照片移除檢查「被哪篇用到」也用同一個解碼（UTF-16 的文章原本找不到 id）。
 - **測試數字（修審查後）**：vitest 304 → 312（`postEdit` +5、`postSave` +3），cargo lib 187 → 189（`posts_tests` 改 2、加 2；另 1 個 `--release`），bridge 16（指令清單加 `pending_changes`、文章流程驗它列出新文章），e2e:browser 16 → 17 個流程（`post-outside`）。
+- **`.gitattributes` 把 `e2e/fixtures/posts/` 標成 binary**：Windows CI 的 `core.autocrlf=true` 會把 Big5 範例檔轉成 CRLF，app 照原檔換行寫回 CRLF，`post-outside` 比對 LF 失敗（第一次 PR CI 的 `e2e-app` 就是這樣紅的）。
 
 ### 2026-12-10 看過單元 3 截圖後改的範圍（user 決定）
 user 看過「文章」模式截圖：「用 Markdown 寫太工程化」，要工具列按鈕（粗體、顏色等）和 Google 字型。決定（不要再問）：保留 Markdown 文字框，上面加工具列，按鈕一看就知道是什麼格式；**不做預覽**；顏色只有四種固定色（橘紅、琥珀黃、綠、淡灰）；每篇文章選一種字型（預設、思源宋體、霞鶩文楷、芫荽），要涵蓋中英日，字型檔下載下來跟網站一起部署；不插入照片以外的檔案（圖片從照片庫挑）。規格已跟著改（「工具列」「顏色」「字型」）。
