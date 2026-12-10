@@ -1,10 +1,10 @@
 # Contact Sheet 交接
 
 ## 下一個 session（2026-12-10，模型：opus）
-- 目標：修第一次發布發現的問題（PLAN.md「待辦」最後四條）。建議順序：(1) `content` 的 `pull_request` 測試紅叉 (2) 匯入視窗：新照片小圖、處理中提示、新照片可取消勾選 (3) dev profile 最佳化依賴（同步 tauri-template）。Cloudflare 自動部署卡住那條要 user 查 GitHub App，開頭不要問，收尾列給 user。
+- 目標：修第一次發布發現的問題（PLAN.md「待辦」最後四條）。建議順序：(1) 匯入視窗：新照片小圖、處理中提示、新照片可取消勾選 (2) dev profile 最佳化依賴（同步 tauri-template）。Cloudflare 自動部署卡住那條要 user 查 GitHub App，開頭不要問，收尾列給 user。
 - 現況：第一次發布完成（PR #19 合併 `e465dac`，網站 `/version.txt` 對、3 張 960.webp 乾淨），結果寫在 PLAN.md「目前進度」（PR：`docs/first-publish`）。
   - Cloudflare：從 GitHub 觸發的部署從 12-09 21:10 起全部卡 queued，API／dashboard 手動觸發就會建好。12-10 早上用 wrangler 取消了 32 個卡住的，之後已登出（不要再 `wrangler login`，權限太大；要查就請 user 開只有 Pages 權限的 token）。專案設定：watch paths 空、Preview none、root `site`。
-  - 紅叉：bot 用 `GITHUB_TOKEN` 開的 PR，`pull_request` 那輪要人核准、逾時失敗。`pull_request` 不能用 head 分支過濾，job 層 `if` 也擋不了核准，要想別的（例如 `content-pr.yml` 不開 PR 改別的方式，或接受）。先查清楚再動。
+  - 紅叉已修（`docs/first-publish`）：`test.yml` 的 `pull_request` 加 `paths-ignore` 三個內容資料夾。
   - 匯入：只有 Duplicate 列有小圖（`ImportDialog.tsx`），新照片是空格；進度只在整張完成時更新；Review 只有 Duplicate 有略過／取代。
 - 已定案（不要再問）：見下面舊段落。首頁 Sheet 只列文章是設計，不用改。
 - 注意：不要自己推 `content`；`cargo fmt --check` 本來就不過；worktree 的 `site/node_modules` 用 symlink，commit 前刪。

@@ -7,6 +7,10 @@ on:
     branches: [main, content]
   pull_request:
     branches: [main, chore/home-repo]
+    paths-ignore:
+      - site/public/photos/**
+      - site/src/data/photos/**
+      - site/src/content/posts/**
 
 concurrency:
   group: test-${{ github.ref }}

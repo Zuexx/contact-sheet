@@ -17,7 +17,7 @@ const usedIn = (await getPosts()).filter((post) => postPhotos(post).some((x) => 
 ---
 
 <Base title={p.title || `${cam.name} · ${fmtDate(p.taken)}`} description={p.caption || undefined} image={src(p, 1280)} wide>
-  <figure class="single" style={`--ratio: ${p.width / p.height}`}>
+  <figure class:list={["single", { portrait: p.height > p.width }]} style={`--ratio: ${p.width / p.height}`}>
     <div class="finder">
       <img
         src={src(p, 2048)}
@@ -67,6 +67,17 @@ const usedIn = (await getPosts()).filter((post) => postPhotos(post).some((x) => 
   .single { margin: 0 auto; width: min(100%, calc((100dvh - 15rem) * var(--ratio))); }
   .single img { width: 100%; }
   figcaption { margin-top: 1.2rem; max-width: 42rem; }
+  @media (min-width: 900px) {
+    .single.portrait {
+      display: grid;
+      grid-template-columns: min(calc(100% - 20.5rem), calc((100dvh - 12rem) * var(--ratio))) 18rem;
+      gap: 2.5rem;
+      align-items: end;
+      justify-content: center;
+      width: 100%;
+    }
+    .single.portrait figcaption { margin-top: 0; }
+  }
   figcaption .hud { margin: 0; display: flex; }
   figcaption h1 { margin: 1rem 0 0; font-size: 1.2rem; font-weight: 700; }
   .caption { margin: 0.5rem 0 0; color: var(--fg-dim); }
