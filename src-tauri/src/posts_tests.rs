@@ -406,3 +406,104 @@ fn concurrent_saves_of_one_post_never_lose_a_write_silently() {
     assert_eq!(outcomes.iter().filter(|ok| **ok).count(), 1, "{outcomes:?}");
     assert_eq!(entries(&r.paths.posts_dir()), vec!["a.md".to_string()]);
 }
+
+#[test]
+fn a_published_post_with_a_decomposed_file_name_is_published_and_locked() {
+    let r = repo();
+    git_repo(&r);
+    let decomposed = "cafe\u{301}";
+    write_post(&r, &format!("{decomposed}.md"), "c\n");
+    let _origin = publish_with_origin(&r);
+    let on_disk = posts::list(&r.paths).expect("list").posts;
+    assert_eq!(on_disk.len(), 1);
+    assert!(on_disk[0].published, "{:?}", on_disk[0].name.as_bytes());
+    let base = on_disk[0].version.clone();
+    assert_eq!(posts::rename(&r.paths, &on_disk[0].name, "cafe", &base), Err(PostError::Locked));
+    assert_eq!(entries(&r.paths.posts_dir()).len(), 1);
+}
+
+#[test]
+fn an_outside_save_that_is_not_utf8_is_unreadable_and_cannot_be_overwritten_from_a_lossy_copy() {
+    let r = repo();
+    write_post(&r, "big5.md", "---\ntitle: 台北\n---\n");
+    let base = version(&r, "big5");
+    let big5 = [0xa5, 0x78, 0xa5, 0x5f, 0x0a];
+    std::fs::write(post_path(&r, "big5.md"), big5).expect("write");
+    assert_eq!(posts::save(&r.paths, "big5", "app\n", &base), Err(PostError::Unreadable));
+    assert_eq!(posts::rename(&r.paths, "big5", "taipei", &base), Err(PostError::Unreadable));
+    assert_eq!(std::fs::read(post_path(&r, "big5.md")).expect("read"), big5);
+    assert_eq!(entries(&r.paths.posts_dir()), vec!["big5.md".to_string()]);
+}
+
+#[cfg(unix)]
+#[test]
+fn a_post_that_cannot_be_read_is_listed_as_unreadable_without_hiding_the_others() {
+    use std::os::unix::fs::PermissionsExt;
+    let r = repo();
+    write_post(&r, "a.md", "a\n");
+    write_post(&r, "b.md", "b\n");
+    std::fs::set_permissions(post_path(&r, "b.md"), std::fs::Permissions::from_mode(0o000)).expect("chmod");
+    let list = posts::list(&r.paths);
+    std::fs::set_permissions(post_path(&r, "b.md"), std::fs::Permissions::from_mode(0o644)).expect("chmod back");
+    let list = list.expect("list");
+    assert_eq!(list.posts.iter().map(|p| p.name.as_str()).collect::<Vec<_>>(), vec!["a"]);
+    assert_eq!(list.unreadable, vec!["b.md".to_string()]);
+}
+
+#[test]
+fn renaming_only_the_case_of_a_hand_written_name_works() {
+    let r = repo();
+    write_post(&r, "Tokyo.md", "t\n");
+    let base = version(&r, "Tokyo");
+    posts::rename(&r.paths, "Tokyo", "tokyo", &base).expect("rename");
+    assert_eq!(entries(&r.paths.posts_dir()), vec!["tokyo.md".to_string()]);
+    assert_eq!(read_post(&r, "tokyo.md"), "t\n");
+}
+
+#[test]
+fn renaming_the_case_onto_a_different_post_on_a_case_sensitive_disk_is_exists() {
+    let r = repo();
+    write_post(&r, "Tokyo.md", "upper\n");
+    write_post(&r, "tokyo.md", "lower\n");
+    if entries(&r.paths.posts_dir()).len() < 2 {
+        return;
+    }
+    let base = version(&r, "Tokyo");
+    assert_eq!(posts::rename(&r.paths, "Tokyo", "tokyo", &base), Err(PostError::Exists));
+    assert_eq!(read_post(&r, "Tokyo.md"), "upper\n");
+    assert_eq!(read_post(&r, "tokyo.md"), "lower\n");
+}
+
+#[test]
+fn slugs_have_a_length_limit_that_leaves_room_for_the_temporary_file() {
+    let longest = "a".repeat(posts::MAX_SLUG_LEN);
+    assert!(PostSlug::parse(&longest).is_some());
+    assert!(PostSlug::parse(&format!("{longest}a")).is_none());
+    let r = repo();
+    posts::create(&r.paths, &longest, "x\n").expect("the longest slug can be created");
+    assert_eq!(posts::create(&r.paths, &"a".repeat(250), "x\n"), Err(PostError::Invalid));
+}
+
+#[test]
+fn names_that_mean_something_else_on_windows_are_invalid() {
+    for bad in ["C:x", "x:y", "CON", "con", "Nul", "com1", "LPT9", "aux.draft", "prn "] {
+        assert!(posts::PostName::parse(bad).is_none(), "{bad:?}");
+    }
+    for good in ["console", "com", "lpt", "auxiliary", "café", "My_Post"] {
+        assert!(posts::PostName::parse(good).is_some(), "{good:?}");
+    }
+}
+
+#[test]
+fn a_post_that_is_not_utf8_does_not_stop_removing_photos_and_still_blocks_its_own() {
+    let r = repo();
+    photo(&r);
+    std::fs::write(post_path(&r, "old.md"), [0xa5, 0x78, 0x0a]).expect("write");
+    remove_photo(&r.paths, PHOTO).expect("remove");
+    photo(&r);
+    let mut uses = vec![0xa5, 0x78];
+    uses.extend_from_slice(format!(" ![](photo:{PHOTO})\n").as_bytes());
+    std::fs::write(post_path(&r, "uses.md"), uses).expect("write");
+    let removed = remove_photo(&r.paths, PHOTO);
+    assert!(matches!(removed, Err(RemoveError::Blocked { ref posts }) if posts == &["uses.md".to_string()]), "{removed:?}");
+}

@@ -138,7 +138,7 @@ export type PhotoRecord_Serialize = {
 	caption: string,
 };
 
-export type PostError = { kind: "Conflict"; text: string; version: string } | { kind: "Exists" } | { kind: "Locked" } | { kind: "Invalid" } | { kind: "NotFound" } | { kind: "Failed"; message: string };
+export type PostError = { kind: "Conflict"; text: string; version: string } | { kind: "Unreadable" } | { kind: "Exists" } | { kind: "Locked" } | { kind: "Invalid" } | { kind: "NotFound" } | { kind: "Failed"; message: string };
 
 export type PostFile = {
 	name: string,

@@ -354,7 +354,7 @@ fn posts_using(paths: &RepoPaths, id: &PhotoId) -> io::Result<Vec<String>> {
             let path = entry?.path();
             if path.is_dir() {
                 pending.push(path);
-            } else if path.extension().is_some_and(|e| e == "md") && mentions(&fs::read_to_string(&path)?, &id.0) {
+            } else if path.extension().is_some_and(|e| e == "md") && mentions(&String::from_utf8_lossy(&fs::read(&path)?), &id.0) {
                 let relative = path.strip_prefix(&root).unwrap_or(&path);
                 found.push(relative.to_string_lossy().replace('\\', "/"));
             }
