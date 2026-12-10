@@ -1,6 +1,26 @@
 # Contact Sheet 交接
 
 ## 下一個 session（2026-12-10，模型：opus）
+- 目標：獨立審查文章編輯器單位 2 `posts-store`（文章檔案的後端：列出／建立／存／改名／刪除，SHA-256 版本偵測外部修改，已發布鎖網址，和照片共用寫入鎖）。你沒看過實作過程，照 Home `.claude/skills/pstack/SKILL.md`「拷問改動」做：試著弄壞、每個發現用實際執行證明，只報不改。報告寫 `contact-sheet/.decisions/audit-posts-store.md`（目標、發現附重現方式、捨棄的懷疑）。
+- 現況：worktree `contact-sheet/.claude/worktrees/posts-store`，分支 `feat/posts-store`（沒 push、沒開 PR），比 main `15d6773` 多一個 commit `34dc5eb`，沒有沒提交的改動。本機全測：vitest 275、cargo lib 179（另 1 個 `--release`）、bridge 16、bridge bin 7、bindings 1、panic_log 1；build、lint、clippy、deny 全過；`pnpm e2e:browser` 12 個流程全過；pre-commit 也過。改壞檢查：拿掉 `save` 的版本比對 → 4 個測試紅。
+- 範圍：`git diff main...feat/posts-store`。新檔 `src-tauri/src/posts.rs`、`posts_tests.rs`、`src-tauri/tests/fixtures/mentions.json`；改 `photo/store.rs`（`one_writer`、`mentions` 改 `pub(crate)`，`clean_leftovers` 清 `posts/.tmp-*.part`）、`store_tests.rs`、`progress.rs`（`site_time_zone`）、`commands.rs`（6 個指令、`with_posts`）、`ipc.rs`、`lib.rs`、`tests/bridge.rs`、`src/ipc/bindings.ts`、`Cargo.toml`（`sha2`）、`.gitignore`。計畫 `contact-sheet/docs/plans/2026-12-10-post-editor.md`「做法比較」「資料形狀／後端」「### 2. `posts-store`」和它底下「實作完和上面寫的不一樣的地方」；規格 `contact-sheet/docs/specs/2026-12-10-post-editor-design.md`。
+- 重點：
+  - 反目標「改壞或弄丟文章」：外部修改偵測（比對和 rename 之間、外面刪檔、外面把檔換成資料夾或符號連結、CRLF／BOM／非 UTF-8）；寫到一半失敗或當掉後原檔是否完整、`.tmp-*.part` 會不會被網站或 git 收進去、`clean_leftovers` 會不會刪到不該刪的。
+  - 路徑安全：`PostName`（手寫檔名：大寫、底線、空白、中文、Windows 保留字和 `:`）、`PostSlug`，能不能逃出 `site/src/content/posts/`。
+  - 鎖：std Mutex 不能重入，有沒有拿鎖的函式呼叫另一個拿鎖的；`rename` 在鎖裡跑 git 會不會卡住其他寫入太久。
+  - `published`：`git ls-tree origin/main` 的路徑、沒有 origin、fetch 過期、不區分大小寫的檔案系統（`A.md` vs `a`）。
+  - 指令錯誤型別 `PostError`（`kind` tag）前端拿得到；`site_info` 讀 `site.json`。
+- 下一步：審查 → 報告 → `/next-session --repo contact-sheet --task fix --name "文章編輯器 單位2 修審查"`。修審查的 session：修完 → 全測 → push、`gh pr create --body-file`（附測試數字）→ CI 全過 → `gh pr merge <n> --merge --repo Zuexx/contact-sheet`（單獨一行）→ 清 worktree → `/next-session --repo contact-sheet --task impl --name "文章編輯器 單位3 實作"`。
+- 已定案（user 2026-12-10，不要再問）：規格全部（見下面「寫計畫時的紀錄」的已定案）。
+- agent 決定、user 沒逐項確認：計畫「和規格不一樣、agent 決定的地方」六條；單位 1、單位 2 底下「實作完和上面寫的不一樣的地方」（單位 2：`list` 回 `{ posts, unreadable }`、非 UTF-8 不列、外面刪掉的文章存檔回 `NotFound` 不重建、`create` 用「鎖內先看再 rename」、鎖的測試改成確定性的）。
+- 注意：
+  - **編譯快取**：worktree 跑 cargo 前 `export CARGO_TARGET_DIR=/Users/zuexx/Documents/labs/ai-projects/contact-sheet/src-tauri/target`，就不用冷編譯 7–10 分鐘（這次 posts 改完重編約 1–2 分鐘）。`pnpm e2e:browser` 寫死找 worktree 的 `src-tauri/target/debug/bridge`，跑之前 `ln -s <上面那個路徑> src-tauri/target`，commit 前刪掉（`/target/` 規則不擋 symlink，會出現在 untracked）。
+  - 只在 unix 才跑的測試，輔助函式也要 `#[cfg(unix)]`（`posts_tests.rs` 的 `read_only` 已經是）。
+  - worktree 沒有 `site/node_modules`：`ln -s ../../../../site/node_modules site/node_modules`，commit 前刪。
+  - 不要自己推 `content` 分支，也不要對真的 GitHub repo 跑發布。GitHub macOS runner 排不到就 `gh run rerun <id> --failed`。`cargo fmt --check` 本來就不過。repo 是 public。
+  - user 在這次 session 問了網站 favicon 能不能換（`site/public/favicon.svg`／`.ico` 還是 Astro 預設 logo）；在原 session 處理，不是審查的範圍。
+
+## 2026-12-10 文章編輯器單位 2 實作時的紀錄（已 commit：`feat/posts-store` `34dc5eb`，交給審查）
 - 目標：實作文章編輯器單位 2 `posts-store`（後端：`src-tauri/src/posts.rs` 列出／建立／存（SHA-256 版本比對外部修改）／改名（已發布鎖住）／刪除文章，5 個指令＋`site_info`），做完交給獨立審查（計畫標「審查」）。
 - 現況：main 在 `15d6773`（#31 單位 1 合併），沒有開著的 worktree、PR 或分支。main 工作目錄只有這份 `contact-sheet/HANDOFF.md` 沒提交（開 worktree 時帶過去一起提交，main 再 `git checkout HANDOFF.md`）。#31 CI 全過。最後一次本機全測（#31）：vitest 275、cargo lib 150（另 1 個 `--release`）、bridge 15、bridge bin 7、bindings 1、panic_log 1；build、lint、clippy、deny 全過；`cd site && npm run check`（node:test 25）過；`pnpm e2e:browser` 12 個流程全過。
 - 下一步：讀計畫 `contact-sheet/docs/plans/2026-12-10-post-editor.md`（「做法比較」的外部修改／新文章建檔／「用在」、「資料形狀／後端」、「### 2. `posts-store`」、單位 1 底下「實作完和上面寫的不一樣的地方」）、`contact-sheet/src-tauri/src/photo/store.rs`（`one_writer`、`mentions`、`clean_leftovers`、`commit_photo_with` 的失敗注入、`posts_dir`）、`src-tauri/src/publish.rs`（git 呼叫方式）、`src-tauri/src/progress.rs`（`site_url`）、`src-tauri/src/commands.rs`（`ActiveRepo`）、`src-tauri/tests/bridge.rs` → 開 worktree `contact-sheet/.claude/worktrees/posts-store`（分支 `feat/posts-store`）→ 先寫會紅的 Rust 測試（計畫單位 2 列的每一條）→ 實作 → `pnpm bindings` → `pnpm build && pnpm test && pnpm test:rust && pnpm lint && pnpm lint:rust && pnpm deny`、`pnpm e2e:browser` 全過 → 計畫單位 2 底下補「實作完和上面寫的不一樣的地方」、PLAN.md「目前進度」加一行 → commit（不開 PR）→ `/next-session --repo contact-sheet --task review --name "文章編輯器 單位2 審查"`（審查 session 照 Home pstack「拷問改動」，報告寫 `contact-sheet/.decisions/audit-posts-store.md`）。
