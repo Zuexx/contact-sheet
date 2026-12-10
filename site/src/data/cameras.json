@@ -3,7 +3,9 @@
   "RICOH GR IIIx": { "name": "GR IIIx", "slug": "gr3x", "brand": "Ricoh" },
   "RICOH GR IV": { "name": "GR IV", "slug": "gr4", "brand": "Ricoh" },
   "GR DIGITAL IV": { "name": "GR Digital IV", "slug": "grd4", "brand": "Ricoh" },
+  "GR": { "name": "GR", "slug": "gr", "brand": "Ricoh" },
   "GXR": { "name": "GXR", "slug": "gxr", "brand": "Ricoh" },
+  "Canon EOS 5D Mark III": { "name": "5D Mark III", "slug": "5d3", "brand": "Canon" },
   "Canon EOS 5D Mark II": { "name": "5D Mark II", "slug": "5d2", "brand": "Canon" },
   "Canon EOS R5 Mark II": { "name": "R5 Mark II", "slug": "r5m2", "brand": "Canon" },
   "Canon EOS R5m2": { "name": "R5 Mark II", "slug": "r5m2", "brand": "Canon" }
