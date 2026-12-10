@@ -1,7 +1,7 @@
 # Contact Sheet 交接
 
 ## 下一個 session（2026-12-10，模型：opus）
-- 目標：修第一次發布發現的問題（PLAN.md「待辦」最後四條）。建議順序：(1) 匯入視窗：新照片小圖、處理中提示、新照片可取消勾選 (2) dev profile 最佳化依賴（同步 tauri-template）。Cloudflare 自動部署卡住那條要 user 查 GitHub App，開頭不要問，收尾列給 user。
+- 目標：修第一次發布發現的問題（PLAN.md「待辦」最後四條）。建議順序：(1) 匯入視窗：新照片小圖、處理中提示、新照片可取消勾選 (2) dev profile 最佳化依賴（同步 tauri-template）。Cloudflare 自動部署已修好（watch paths include 空的，改成 `*`）。
 - 現況：第一次發布完成（PR #19 合併 `e465dac`，網站 `/version.txt` 對、3 張 960.webp 乾淨），結果寫在 PLAN.md「目前進度」（PR：`docs/first-publish`）。
   - Cloudflare：從 GitHub 觸發的部署從 12-09 21:10 起全部卡 queued，API／dashboard 手動觸發就會建好。12-10 早上用 wrangler 取消了 32 個卡住的，之後已登出（不要再 `wrangler login`，權限太大；要查就請 user 開只有 Pages 權限的 token）。專案設定：watch paths 空、Preview none、root `site`。
   - 紅叉已修（`docs/first-publish`）：`test.yml` 的 `pull_request` 加 `paths-ignore` 三個內容資料夾。
