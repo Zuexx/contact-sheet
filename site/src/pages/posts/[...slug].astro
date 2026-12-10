@@ -3,7 +3,9 @@ import { render } from 'astro:content';
 import Base from '../../layouts/Base.astro';
 import Cell from '../../components/Cell.astro';
 import { getPosts, coverOf, camerasOf, inlineIds, type Post } from '../../lib/posts';
-import { getPhoto, fmtDate, src, camera } from '../../lib/photos';
+import { getPhoto, src, camera } from '../../lib/photos';
+import { fmtPostDate } from '../../lib/dates';
+import { timeZone } from '../../data/site.json';
 
 export async function getStaticPaths() {
   const posts = await getPosts();
@@ -24,7 +26,7 @@ const sheet = post.data.photos.filter((id) => !inline.has(id)).map(getPhoto);
 <Base title={post.data.title} description={post.data.description} image={cover && src(cover, 1280)}>
   <article>
     <header class="prose post-head">
-      <p class="mono">{fmtDate(post.data.date.toISOString())} · {camerasOf(post).join(' / ')}</p>
+      <p class="mono">{fmtPostDate(post.data.date, timeZone)} · {camerasOf(post).join(' / ')}</p>
       <h1>{post.data.title}</h1>
       {post.data.description && <p class="lede">{post.data.description}</p>}
     </header>

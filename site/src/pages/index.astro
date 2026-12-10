@@ -2,7 +2,8 @@
 import Base from '../layouts/Base.astro';
 import Cell from '../components/Cell.astro';
 import { getPosts, coverOf, camerasOf } from '../lib/posts';
-import { fmtDate } from '../lib/photos';
+import { fmtPostDate } from '../lib/dates';
+import { timeZone } from '../data/site.json';
 
 const posts = await getPosts();
 const n = posts.length;
@@ -29,7 +30,7 @@ const n = posts.length;
           href={`/posts/${post.id}/`}
           photo={coverOf(post)}
           frame={String(n - i).padStart(2, '0') + 'A'}
-          meta={`${fmtDate(post.data.date.toISOString())} · ${camerasOf(post).join(' / ')}`}
+          meta={`${fmtPostDate(post.data.date, timeZone)} · ${camerasOf(post).join(' / ')}`}
           title={post.data.title + (post.data.draft ? '（草稿）' : '')}
           eager={i < 6}
         />

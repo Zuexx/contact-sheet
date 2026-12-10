@@ -175,6 +175,16 @@ export function problems(posts: readonly PostFile[], photoIds: ReadonlySet<strin
 - 網站：`node:test` 測 `fmtPostDate`，另外用 `@astrojs/internal-helpers` 的 `parseFrontmatter`＋`new Date()` 走一次「檔案文字 → 顯示日期」。`npm run check` 照樣過。
 - 不需要獨立審查（純函式，反目標「改動內文」由 property 測試守）。
 
+#### 實作完和上面寫的不一樣的地方
+- **`writePost(post, null)` 拆成兩個函式**：`writeRaw(raw)` 原樣寫回（只改內文時用），`writePost(post, fields)` 重寫 frontmatter。讀不了的文章回 `{ ok: false, error, raw }`，`raw` 是 `RawPost`（`head`、`rawFront`、`body`），不是只有 `body`：單位 3 只改內文時要把讀不了的 frontmatter 原樣寫回去。`Parsed` 多 `head`（開頭 `---` 前的 BOM 或空行，照樣保留）和 `dateNode`。
+- **錯誤是型別不是字串**：`FrontError = yaml（帶 yaml 的訊息）| toml | notMap | field`，介面文字由單位 3 用 `tr()` 寫。`field` 照網站 `content.config.ts` 的型別判斷（`title: 123`、`cover:` 空值、`draft: yes`、`photos: a` 都算讀不了），不會出現「app 讀得懂、網站建不起來」。沒寫的欄位是預設值（`title` 空字串、`date` 空字串），交給單位 5 的發布前檢查。
+- **日期沒改就用原本的節點**：`yaml` 會幫像 timestamp 的新字串加引號（`"2026-12-05"`），所以 `fields.date` 和原本的寫法一樣時沿用原節點，手寫的 `date: 2026-12-05` 改標題後不會變成有引號。`title`、`draft` 一定寫；`date` 空的時候不寫。
+- **其他寫法細節**：`lineWidth: 0`（長標題不折行）；CRLF 的檔案 frontmatter 也用 CRLF；沒有 frontmatter 的檔案讀得到（整份是內文），改表單時在最前面加 frontmatter，原本的字接在後面（只有這種情況重讀後內文多一個開頭換行）。`newPost` 的內文是 `"\n"`，文字框怎麼對應內文由單位 3 決定。
+- **時區測試**：直接在測試裡改 `process.env.TZ`（vitest 預設 `forks`，Node 改 `TZ` 會重設時區快取），不用子程序或分組。台灣、東京、紐約冬令／夏令、UTC、印度 `+05:30`。
+- **`toLocalInput`**：換成電腦時區的同一個時刻（`+09:00` 的 00:30 在台灣電腦顯示 23:30），只有日期的照網站當 UTC 午夜。`postDateLabel` 讀不懂的日期照原字顯示。`slugProblem` 先判斷 `locked`；`taken` 由呼叫端拿掉這篇自己的網址。
+- **網站測試**：`site/src/lib/dates.test.ts` 用 `@astrojs/internal-helpers/frontmatter` 的 `parseFrontmatter`（astro 帶進來的，沒有寫進 `site/package.json`）。另外手動放一篇 `date: 2026-12-11T00:30+09:00` 的文章跑 `astro build`，首頁和文章頁都顯示 `2026.12.10`，跑完刪掉。
+- **測試數字**：vitest 新增 104 個（`postFile` 47 含 1,000 次 property、`postDate` 25、`postSlug` 32），網站 `node:test` 新增 7 個。改壞檢查：`writePost` 把內文的 CRLF 換成 LF，CRLF 測試和 property 測試都變紅。
+
 ### 2. `posts-store`：文章檔案的後端（審查）
 - `src-tauri/src/posts.rs`、`posts_tests.rs`；`Cargo.toml` 加 `sha2`；`store.rs` 的 `one_writer` 改 `pub(crate)`、`clean_leftovers` 清 `.tmp-*.part`；`progress.rs` 加 `site_time_zone`；5 個文章指令＋`site_info`；`pnpm bindings`；`.gitignore`。
 - `mentions` 共用案例：`src-tauri/tests/fixtures/mentions.json`，`store::mentions` 改 `pub(crate)`，`store_tests.rs` 讀它跑（現在的 id 邊界測試搬進這份檔案）。
