@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { tr } from "../i18n";
 import { stampDate, toLocalInput } from "../postDate";
-import type { Fields } from "../postFile";
+import { POST_FONTS, type Fields, type PostFont } from "../postFile";
 import { slugProblem, type SlugProblem } from "../postSlug";
 
 interface Props {
@@ -22,6 +22,18 @@ function slugNote(problem: SlugProblem | null): string | null {
     case null: return null;
   }
 }
+
+function fontName(font: PostFont): string {
+  switch (font) {
+    case "": return tr("預設（黑體）");
+    case "serif": return tr("思源宋體");
+    case "kai": return tr("霞鶩文楷");
+    case "iansui": return tr("芫荽");
+  }
+}
+
+const FONT_CHOICES: PostFont[] = ["", ...POST_FONTS];
+const isFontChoice = (s: string): s is PostFont => (FONT_CHOICES as string[]).includes(s);
 
 function move<T>(list: readonly T[], at: number, by: -1 | 1): T[] {
   const next = [...list];
@@ -84,6 +96,12 @@ export function PostForm({ fields, slug, published, others, renameError, onField
       </div>
       <div className="pf pf-slug">
         <SlugField key={slug} slug={slug} published={published} others={others} renameError={renameError} onRename={onRename} />
+      </div>
+      <div className="pf pf-font">
+        <label htmlFor="post-font">{tr("字型")}</label>
+        <select id="post-font" className="post-font" value={fields.font} title={tr("整篇文章在網站上用的字型")} onChange={(e) => { if (isFontChoice(e.target.value)) set({ font: e.target.value }); }}>
+          {FONT_CHOICES.map((f) => <option key={f} value={f}>{fontName(f)}</option>)}
+        </select>
       </div>
       <label className="pf pf-draft post-draft-label">
         <input className="post-draft" type="checkbox" checked={fields.draft} onChange={(e) => set({ draft: e.target.checked })} />

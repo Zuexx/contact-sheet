@@ -57,7 +57,9 @@ zuexx 的照片與文字。一個 repo 兩個部分：
 
 - 2026-12-10 user 看過「文章」模式截圖後改範圍：保留 Markdown 文字框，加工具列（Markdown 常用格式、四種固定顏色、連結、插入圖片），每篇文章選一種字型（思源宋體、霞鶩文楷、芫荽，從 Google Fonts 下載跟網站一起部署），**不做預覽**。計畫的單元改成 4 `posts-toolbar`、5 `posts-strip`（照片條）、6 `posts-links`
 
+- 2026-12-11 文章編輯器單元 4 `posts-toolbar`（分支 `feat/posts-toolbar`）：文字框上面的工具列（粗體、斜體、刪除線、行內程式碼、大／中標題、清單、編號、引言、分隔線、連結、四個色塊；選取再按一次拿掉；⌘B／⌘I／⌘K；⌘Z 可復原），純函式 `src/postToolbar.ts`。表單多「字型」（預設／思源宋體／霞鶩文楷／芫荽 → frontmatter `font:`，網站 enum 一致）。網站：`.ink-*` 四種顏色、`font-*` class、`@fontsource` 字型只在用到的文章頁載入、只輸出 woff2（537 個檔、約 20 MB，打開一篇下載 12–14 個切片）
+
 ## 待辦
 - app 文章編輯器也能改關於頁 `site/src/pages/about.md`（user 2026-12-10：先不做，不在發布的三個資料夾內、不能放照片）
-- 照片超過 3,000 張前，把 `public/photos/` 搬到 Cloudflare R2（Pages 一次部署上限 20,000 檔、GitHub repo 建議 1–5 GB）
+- 照片超過 3,000 張前，把 `public/photos/` 搬到 Cloudflare R2（Pages 一次部署上限 20,000 檔、GitHub repo 建議 1–5 GB）。文章字型佔 537 個檔（2026-12-11），照片一張約 6 檔，3,000 張約 18,000＋537，門檻不用改
 - CMYK JPEG 的內嵌描述檔被忽略，顏色偏掉（image crate 用簡單公式轉 RGB）；JPEG 壓縮（YCbCr）的 TIFF 讀不了。相機不會輸出這兩種，遇到再做（審查 `.decisions/audit-photo-process.md` 第 4、6 條）

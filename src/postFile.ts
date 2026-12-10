@@ -10,10 +10,15 @@ export interface Fields {
   description: string;
   cover: string;
   photos: string[];
+  font: PostFont;
   draft: boolean;
 }
 
-const FIELD_ORDER = ["title", "date", "description", "cover", "photos", "draft"] as const satisfies readonly (keyof Fields)[];
+export const POST_FONTS = ["serif", "kai", "iansui"] as const;
+export type PostFont = "" | (typeof POST_FONTS)[number];
+const isPostFont = (s: string): s is PostFont => (POST_FONTS as readonly string[]).includes(s);
+
+const FIELD_ORDER = ["title", "date", "description", "cover", "photos", "font", "draft"] as const satisfies readonly (keyof Fields)[];
 type FieldName = (typeof FIELD_ORDER)[number];
 const isFieldName = (key: string): key is FieldName => (FIELD_ORDER as readonly string[]).includes(key);
 
@@ -33,7 +38,7 @@ export type FrontError = { kind: "yaml"; message: string } | { kind: "toml" } | 
 
 export type ParseResult = { ok: true; post: Parsed } | { ok: false; error: FrontError; raw: RawPost };
 
-export const emptyFields = (): Fields => ({ title: "", date: "", description: "", cover: "", photos: [], draft: false });
+export const emptyFields = (): Fields => ({ title: "", date: "", description: "", cover: "", photos: [], font: "", draft: false });
 
 function split(text: string): { raw: RawPost; fence: string | null } {
   const m = FRONTMATTER.exec(text);
@@ -69,6 +74,12 @@ function readField(field: FieldName, node: unknown, fields: Fields): boolean {
       const ids = node.items.map(scalarString);
       if (ids.some((id) => id === null)) return false;
       fields.photos = ids.filter((id): id is string => id !== null);
+      return true;
+    }
+    case "font": {
+      const value = scalarString(node);
+      if (value === null || !isPostFont(value)) return false;
+      fields.font = value;
       return true;
     }
     case "draft": {
@@ -133,6 +144,7 @@ export function writePost(post: Parsed, fields: Fields): string {
   if (fields.description !== "") map.add(doc.createPair("description", fields.description));
   if (fields.cover !== "") map.add(doc.createPair("cover", fields.cover));
   if (fields.photos.length > 0) map.add(doc.createPair("photos", fields.photos));
+  if (fields.font !== "") map.add(doc.createPair("font", fields.font));
   map.add(doc.createPair("draft", fields.draft));
   for (const pair of post.extra) map.add(pair.clone());
   doc.contents = map;

@@ -17,7 +17,7 @@ draft: false
 
 ![傍晚的路口](photo:6f1c2a3b-4d5e-4f60-8a7b-9c0d1e2f3a4b)
 
-文字就是一般的 Markdown。照片會自動跳出文字欄寬，下方顯示機身與拍攝參數。
+文字就是一般的 Markdown。要換字型就在 frontmatter 加 `font: serif`（思源宋體）、`kai`（霞鶩文楷）或 `iansui`（芫荽）；字要上色用 <span class="ink-accent">`<span class="ink-accent">`</span>，只有 `ink-accent`、`ink-amber`、`ink-green`、`ink-dim` 四種。照片會自動跳出文字欄寬，下方顯示機身與拍攝參數。
 
 ![](photo:7d8e9f0a-1b2c-4d3e-8f4a-5b6c7d8e9f0a)
 

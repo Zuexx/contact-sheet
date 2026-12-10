@@ -10,6 +10,7 @@ const posts = defineCollection({
     description: z.string().optional(),
     cover: z.string().optional(),
     photos: z.array(z.string()).default([]),
+    font: z.enum(['serif', 'kai', 'iansui']).optional(),
     draft: z.boolean().default(false),
   }),
 });
