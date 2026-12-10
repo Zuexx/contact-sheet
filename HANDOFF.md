@@ -1,27 +1,24 @@
 # Contact Sheet 交接
 
 ## 下一個 session（2026-12-10，模型：opus）
-- 目標：修文章編輯器單位 2 `posts-store` 的審查發現，然後讓它合進 main。
-- 現況：worktree `contact-sheet/.claude/worktrees/posts-store`，分支 `feat/posts-store`（沒 push、沒開 PR），比 main `15d6773` 多實作 `34dc5eb` 和交接 `1ca47d9`，沒有沒提交的改動。審查 session 沒改程式。上次本機全測（實作 session）：vitest 275、cargo lib 179（另 1 個 `--release`）、bridge 16、bridge bin 7、bindings 1、panic_log 1；build、lint、clippy、deny 全過；`pnpm e2e:browser` 12 個流程全過。審查時 `cargo test --lib posts` 30 過。
-- 審查報告：`contact-sheet/.decisions/audit-posts-store.md`（gitignored）。重現腳本 `contact-sheet/.decisions/audit-posts-store-probe/`（Python 透過 HTTP 呼叫真的 `bridge`；`drive.py` 的 `BIN`、`SCRATCH` 要改成當下路徑；`bridge` 先用 `cargo build --features bridge --bin bridge` 重編）。發現：
-  1. （中）檔名是 NFD 的已發布文章（`café.md`），git 存成 NFC，`published_names` 比對不到 → `published: false`、`rename_post` 改得動已上線的網址。
-  2. （中）外面把檔存成非 UTF-8 時，`save` 的 `Conflict` 回 lossy 文字＋原始位元組的版本，拿這組存回去會把原檔寫成 U+FFFD（`ensure_unchanged` 用 `from_utf8_lossy`；`list` 有擋、這條路沒擋）。
-  3. （低）一個沒讀取權限的 `.md` 讓整個 `list_posts` 回 `Failed`（`fs::read(...)?`）；同理讀之前被刪會整個回 `NotFound`。
-  4. （低）macOS 上 `rename Tokyo → tokyo` 回 `Exists`（`exists()` 找到自己）。
-  5. （很低）網址 246–250 字元：`.md` 放得下、`.tmp-<name>.part` 放不下，`create_post` 回 `File name too long`；`PostSlug` 沒長度上限。
-  6. （既有，main 就有）posts 裡有一篇非 UTF-8 文章，`remove_photo` 全部失敗（`store::posts_using` 的 `read_to_string(...)?`）。
-  - 沒能實測：Windows 上 `PostName` 允許 `:`（`C:x` 會換掉整條路徑、`x:y` 是替代資料流）和 `CON` 等保留字。
-- 下一步：照 Home `.claude/skills/pstack/SKILL.md`「新的實作 session 收到報告後」逐條判斷 → 在 worktree 先寫會紅的 Rust 測試再修（不修的寫明理由進計畫 `contact-sheet/docs/plans/2026-12-10-post-editor.md` 單位 2「實作完和上面寫的不一樣的地方」）→ `pnpm bindings`（型別有變時）→ `pnpm build && pnpm test && pnpm test:rust && pnpm lint && pnpm lint:rust && pnpm deny`、`pnpm e2e:browser` 全過 → PLAN.md 單位 2 那行補審查結果 → merge main → push、`gh pr create --body-file`（附測試數字）→ CI 全過 → `gh pr merge <n> --merge --repo Zuexx/contact-sheet`（單獨一行）→ 清 worktree → `/next-session --repo contact-sheet --task impl --name "文章編輯器 單位3 實作"`。
-- 已定案（user 2026-12-10，不要再問）：規格全部（見下面「寫計畫時的紀錄」的已定案）。「已發布」＝`origin/main` 有檔（fetch 前過期是設計，審查已捨棄）。
-- agent 決定、user 沒逐項確認：計畫「和規格不一樣、agent 決定的地方」六條；單位 1、單位 2「實作完和上面寫的不一樣的地方」。
+- 目標：實作文章編輯器單位 3 `posts-editor`（「文章」模式、列表、表單、文字框、自動存、衝突、刪除），截圖給 user 看觀感，交給獨立審查（計畫標「審查；觀感，截圖給 user」）。
+- 現況：main 在 `844f51b`（#33 單位 2 `posts-store` 合併，含審查 6 條全修；#32 網站和 app 圖示也合了）。沒有開著的 worktree、PR 或分支。main 工作目錄只有這份 `contact-sheet/HANDOFF.md` 沒提交（開 worktree 時帶過去一起提交，main 再 `git checkout HANDOFF.md`）。#33 CI（mac、windows、e2e-app、site、deny、advisories）全過。最後一次本機全測（#33）：vitest 276、cargo lib 187（另 1 個 `--release`）、bridge 16、bridge bin 7、bindings 1、panic_log 1；build、lint、clippy、deny 全過；`pnpm e2e:browser` 12 個流程全過。
+- 下一步：讀計畫 `contact-sheet/docs/plans/2026-12-10-post-editor.md`（「資料形狀／前端」、自動存狀態表、「### 3. `posts-editor`」、單位 1、2 底下「實作完和上面寫的不一樣的地方」）、規格 `contact-sheet/docs/specs/2026-12-10-post-editor-design.md`、小樣 `contact-sheet/design/app-main.html`、`src/App.tsx`、`src/library.ts`、`src/hooks/useLibraryKeys*`、`src/components/EditPanel.tsx`、`src/postFile.ts`／`postDate.ts`／`postSlug.ts`、`src/ipc/bindings.ts`（`PostFile`、`Posts`、`PostError`）→ 開 worktree `contact-sheet/.claude/worktrees/posts-editor`（分支 `feat/posts-editor`）→ 先寫會紅的 vitest（`postSave.test.ts`）和 e2e（`post-new`、`post-conflict`、`post-delete`、`post-slug`）→ 實作 → `pnpm build && pnpm test && pnpm test:rust && pnpm lint && pnpm lint:rust && pnpm deny`、`pnpm e2e:browser` 全過 → 截圖給 user 看「文章」模式（等 user 回覆觀感）→ 計畫單位 3 底下補「實作完和上面寫的不一樣的地方」、PLAN.md「目前進度」加一行 → commit（不開 PR）→ `/next-session --repo contact-sheet --task review --name "文章編輯器 單位3 審查"`（審查 session 照 Home pstack「拷問改動」，報告寫 `contact-sheet/.decisions/audit-posts-editor.md`）。
+- 已定案（user 2026-12-10，不要再問）：規格全部（見下面「寫計畫時的紀錄」的已定案）。「已發布」＝`origin/main` 有檔（fetch 前過期是設計）。
+- agent 決定、user 沒逐項確認：計畫「和規格不一樣、agent 決定的地方」六條；單位 1、單位 2「實作完和上面寫的不一樣的地方」（含單位 2 修審查：NFD 比對轉 NFC、`PostError::Unreadable`、網址最長 200、`PostName` 擋 `:` 和 Windows 裝置名）。
 - 注意：
-  - **編譯快取**：worktree 跑 cargo 前 `export CARGO_TARGET_DIR=/Users/zuexx/Documents/labs/ai-projects/contact-sheet/src-tauri/target`（重編約 10 秒–2 分鐘）。`pnpm e2e:browser` 寫死找 worktree 的 `src-tauri/target/debug/bridge`，跑之前 `ln -s <上面那個路徑> src-tauri/target`，commit 前刪掉。
+  - 單位 2 新增的錯誤 `PostError::Unreadable`：`save_post`／`rename_post` 遇到外面存成非 UTF-8 的檔回它（不是 `Conflict`）。單位 3 要顯示「這篇不是 UTF-8，請在別的編輯器另存成 UTF-8」並停止自動存；`list_posts` 的 `unreadable` 清單也要顯示出來。`save_post` 遇到外面刪檔回 `NotFound`（不重建），畫面怎麼說由這個單位決定。
+  - 前端 `isSlug` 有 `MAX_SLUG_LENGTH = 200`（和後端 `MAX_SLUG_LEN` 一致）。
+  - **編譯快取**：worktree 跑 cargo 前 `export CARGO_TARGET_DIR=/Users/zuexx/Documents/labs/ai-projects/contact-sheet/src-tauri/target`。`pnpm e2e:browser` 寫死找 worktree 的 `src-tauri/target/debug/bridge`，跑之前 `ln -s <上面那個路徑> src-tauri/target`，commit 前刪掉。pre-commit 的 `pnpm check` 不吃 `CARGO_TARGET_DIR`，worktree 第一次 commit 冷編譯約 7 分鐘（這次 7 分 04 秒），用 `run_in_background`。
   - worktree 沒有 `site/node_modules`：`ln -s ../../../../site/node_modules site/node_modules`，commit 前刪。
-  - 只在 unix 才跑的測試，輔助函式也要 `#[cfg(unix)]`。NFD 測試只在 macOS 有意義（Linux CI 不會把檔名正規化），寫法要在各平台都成立。
-  - commit 訊息用檔案（`git commit -F <檔>`）。`gh pr checks --watch` 在 checks 還沒註冊時會直接結束，等一下再 watch。
+  - 介面文字一律 `tr("中文")`，英文放 `src/locales/en.ts`（`i18n.coverage.test.ts` 會檢查）。
+  - commit 訊息用檔案（`git commit -F <檔>`）。`gh pr checks` 還沒註冊 checks 時直接結束，等一下再看。
+  - main 可能被別的 session 推進（這次 #32 圖示），開 PR 前 merge main，PLAN.md「目前進度」衝突時兩邊的行都留。
   - 不要自己推 `content` 分支，也不要對真的 GitHub repo 跑發布。GitHub macOS runner 排不到就 `gh run rerun <id> --failed`。`cargo fmt --check` 本來就不過。repo 是 public。
-  - main 工作目錄的 `contact-sheet/HANDOFF.md` 是這份交接的未提交副本；帶進分支一起提交，main 再 `git checkout HANDOFF.md`。
-  - user 問過網站 favicon 能不能換（`site/public/favicon.svg`／`.ico` 還是 Astro 預設 logo），不是這次範圍。
+
+## 2026-12-10 文章編輯器單位 2 修審查時的紀錄（已合：#33）
+- 目標：修 `posts-store` 審查 6 條，合進 main。結果：6 條全修＋Windows `:`／裝置名，每條先寫會紅的測試，再用審查的 bridge 腳本（`.decisions/audit-posts-store-probe/`）重跑確認。細節見計畫單位 2「實作完和上面寫的不一樣的地方」和 PLAN.md。
+- 注意：審查腳本用 `python3 -I` 跑會找不到 `drive`（`-I` 不加腳本資料夾），要在腳本資料夾裡用 `python3 e1.py`。
 
 ## 2026-12-10 文章編輯器單位 2 審查時的紀錄（6 條發現，見 `.decisions/audit-posts-store.md`）
 - 目標：獨立審查 `feat/posts-store` `34dc5eb`，只報不改。用重編的 `bridge` 在暫存 git repo（含 bare origin）實跑。結果見上面「下一個 session」。

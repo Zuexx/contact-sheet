@@ -1,0 +1,121 @@
+import { useState } from "react";
+import { tr } from "../i18n";
+import { stampDate, toLocalInput } from "../postDate";
+import type { Fields } from "../postFile";
+import { slugProblem, type SlugProblem } from "../postSlug";
+
+interface Props {
+  fields: Fields;
+  slug: string;
+  published: boolean;
+  others: ReadonlySet<string>;
+  renameError: string | null;
+  onFields(next: Fields): void;
+  onRename(to: string): void;
+}
+
+function slugNote(problem: SlugProblem | null): string | null {
+  switch (problem) {
+    case "locked": return tr("已發布，網址不能改（改了舊網址會失效）");
+    case "invalid": return tr("網址只能用小寫英數和 -，不能以 - 開頭或結尾，最長 200 字");
+    case "taken": return tr("別篇已經用了這個網址");
+    case null: return null;
+  }
+}
+
+function move<T>(list: readonly T[], at: number, by: -1 | 1): T[] {
+  const next = [...list];
+  const to = at + by;
+  if (to < 0 || to >= next.length) return next;
+  [next[at], next[to]] = [next[to], next[at]];
+  return next;
+}
+
+interface SlugProps {
+  slug: string;
+  published: boolean;
+  others: ReadonlySet<string>;
+  renameError: string | null;
+  onRename(to: string): void;
+}
+
+function SlugField({ slug, published, others, renameError, onRename }: SlugProps) {
+  const [slugInput, setSlugInput] = useState(slug);
+  const problem = published ? "locked" : slugInput === slug ? null : slugProblem(slugInput, others, false);
+  const canApply = !published && slugInput !== slug && problem === null;
+  const apply = () => { if (canApply) onRename(slugInput); };
+  const note = slugNote(problem) ?? renameError;
+  return (
+    <>
+      <label htmlFor="post-slug">{tr("網址")}</label>
+      <div className="post-slug-row">
+        <span className="dim mono">/posts/</span>
+        <input
+          id="post-slug"
+          className={`post-slug mono${problem !== null && !published ? " bad" : ""}`}
+          value={slugInput}
+          readOnly={published}
+          onChange={(e) => setSlugInput(e.target.value)}
+          onKeyDown={(e) => { if (e.key === "Enter") apply(); }}
+        />
+        {!published && <button className="slug-apply" disabled={!canApply} onClick={apply}>{tr("改網址")}</button>}
+      </div>
+      {note !== null && <p className={`slug-note${published ? " dim" : " error"}`}>{note}</p>}
+    </>
+  );
+}
+
+export function PostForm({ fields, slug, published, others, renameError, onFields, onRename }: Props) {
+  const set = (patch: Partial<Fields>) => onFields({ ...fields, ...patch });
+
+  const local = toLocalInput(fields.date);
+
+  return (
+    <div className="post-form">
+      <div className="pf pf-title">
+        <label htmlFor="post-title">{tr("標題")}</label>
+        <input id="post-title" className="post-title" value={fields.title} placeholder={tr("（發布前要填）")} onChange={(e) => set({ title: e.target.value })} />
+      </div>
+      <div className="pf pf-date">
+        <label htmlFor="post-date">{tr("日期時間")}</label>
+        {local === null && fields.date !== ""
+          ? <input id="post-date" className="post-date mono" value={fields.date} readOnly title={tr("這個日期格式 app 認不得，原樣保留")} />
+          : <input id="post-date" className="post-date" type="datetime-local" value={local ?? ""} onChange={(e) => set({ date: e.target.value === "" ? "" : stampDate(new Date(e.target.value)) })} />}
+      </div>
+      <div className="pf pf-slug">
+        <SlugField key={slug} slug={slug} published={published} others={others} renameError={renameError} onRename={onRename} />
+      </div>
+      <label className="pf pf-draft post-draft-label">
+        <input className="post-draft" type="checkbox" checked={fields.draft} onChange={(e) => set({ draft: e.target.checked })} />
+        {tr("草稿（網站上不顯示）")}
+      </label>
+      <div className="pf pf-desc">
+        <label htmlFor="post-desc">{tr("摘要")}</label>
+        <input id="post-desc" className="post-desc" value={fields.description} placeholder={tr("（選填）")} onChange={(e) => set({ description: e.target.value })} />
+      </div>
+      <div className="pf pf-cover post-cover">
+        <span className="field-label">{tr("封面")}</span>
+        {fields.cover === ""
+          ? <span className="dim">{tr("沒設定（網站用內文第一張）")}</span>
+          : <span className="chip mono">{fields.cover}<button className="chip-x" title={tr("清掉封面")} onClick={() => set({ cover: "" })}>×</button></span>}
+      </div>
+      <div className="pf pf-photos post-photos">
+        <span className="field-label">{tr("文末印樣")}</span>
+        {fields.photos.length === 0
+          ? <span className="dim">{tr("沒有")}</span>
+          : (
+            <ol>
+              {fields.photos.map((id, i) => (
+                <li key={`${id}-${i}`} className="mono">
+                  <span className="grow">{id}</span>
+                  <button title={tr("往前")} disabled={i === 0} onClick={() => set({ photos: move(fields.photos, i, -1) })}>↑</button>
+                  <button title={tr("往後")} disabled={i === fields.photos.length - 1} onClick={() => set({ photos: move(fields.photos, i, 1) })}>↓</button>
+                  <button title={tr("從文末印樣拿掉")} onClick={() => set({ photos: fields.photos.filter((_, j) => j !== i) })}>×</button>
+                </li>
+              ))}
+            </ol>
+          )}
+      </div>
+    </div>
+  );
+}

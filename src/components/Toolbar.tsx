@@ -38,6 +38,7 @@ export function Toolbar({ count, totalBytes, unreadable, mode, canSingle, repo, 
       <div className="mode-switch" role="group" aria-label={tr("顯示方式")}>
         <button className={mode === "grid" ? "on" : ""} onClick={() => onMode("grid")}>{tr("格狀")}</button>
         <button className={mode === "single" ? "on" : ""} disabled={!canSingle} onClick={() => onMode("single")}>{tr("單張")}</button>
+        <button className={mode === "posts" ? "on" : ""} onClick={() => onMode("posts")}>{tr("文章")}</button>
       </div>
       {nearLimit(count) && (
         <span className="warn" title={tr("Cloudflare Pages 一次部署最多 20,000 個檔案，GitHub 建議 repo 不超過 1–5 GB。該把照片搬到 R2 了。")}>

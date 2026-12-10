@@ -139,3 +139,14 @@ export function commitOutsideContent(repo: string, subject: string) {
   git(repo, "add", "notes.txt");
   git(repo, "commit", "-q", "-m", subject);
 }
+
+export const postFile = (repo: string, name: string) => join(repo, "site", "src", "content", "posts", `${name}.md`);
+
+export function writePost(repo: string, name: string, text: string) {
+  writeFileSync(postFile(repo, name), text);
+}
+
+export function commitAll(repo: string, subject: string) {
+  git(repo, "add", "-A");
+  git(repo, "commit", "-q", "-m", subject);
+}

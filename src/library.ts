@@ -2,8 +2,8 @@ import type { PhotoRecord_Serialize } from "./ipc/bindings";
 
 export type Photo = PhotoRecord_Serialize;
 
-export type Mode = "grid" | "single";
-export interface View { mode: Mode; current: string | null }
+export type Mode = "grid" | "single" | "posts";
+export interface View { mode: Mode; current: string | null; post: string | null }
 export type Row = { kind: "day"; date: string } | { kind: "cells"; ids: string[] };
 
 export const WARN_AT = 3000;
