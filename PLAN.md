@@ -48,6 +48,7 @@ zuexx 的照片與文字。一個 repo 兩個部分：
 - 2026-12-10 匯入視窗修三件＋dev 版變快（分支 `fix/import-ux`）：新照片顯示原圖 JPEG 內嵌的 EXIF 縮圖（指令 `import_thumbnail`，只讀 EXIF 那一段、照 Orientation 轉正，沒有就留空格；user 的 Lightroom 匯出檔都有）；處理中的照片顯示轉圈＋「處理中…」（後端拿到額度開始處理時多送 `Started` 事件），還沒輪到的顯示「等待中」，讀取資料夾時也有轉圈；新照片也能選「略過」。dev profile：依賴 `opt-level = 3`、自己的 crate `opt-level = 1`。實測 dev 版一張 24MP JPEG：原本 35 秒 → 只最佳化依賴 24 秒 → 兩個都開 0.9 秒；自己的 crate 改完重編 6–8 秒（和 opt 0 一樣）；第一次全部重編約 11 分鐘。tauri-template 同步（tauri-template #27）
 - 2026-12-10 單張照片頁文字位置不再固定（分支 `feat/photo-layout`）：`site/src/lib/placement.ts` 用照片 id 的雜湊固定挑一種，橫幅「下方靠左／下方靠右／疊在圖上」、直幅「右欄／左欄／疊在圖上」；疊在圖上只在寬螢幕（≥ 900px），手機放圖下方。user 選「自動輪換」（不做每張手動選）
 - 2026-12-10 文章編輯器 grill-me 定案：規格 `docs/specs/2026-12-10-post-editor-design.md`（「文章」模式、表單＋Markdown＋近似預覽、照片條、自動存且偵測外部修改、日期帶時區且網站照台灣時間顯示）
+- 2026-12-10 文章編輯器實作計畫 `docs/plans/2026-12-10-post-editor.md`：5 個單位、一個單位一個 PR（1 `post-format` frontmatter／日期／網址＋網站時區、2 `posts-store` 後端（審查）、3 `posts-editor` 文章模式與自動存（審查）、4 `posts-preview` 預覽與照片條、5 `posts-links` 用在／發布前檢查（審查））。frontmatter 在前端用和 Astro 同一個 `yaml` 套件解析，後端只存原始文字＋SHA-256 版本偵測外部修改，預覽用和 Astro 同一組 remark 外掛
 
 ## 待辦
 - app 文章編輯器也能改關於頁 `site/src/pages/about.md`（user 2026-12-10：先不做，不在發布的三個資料夾內、不能放照片）

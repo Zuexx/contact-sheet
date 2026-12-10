@@ -1,6 +1,21 @@
 # Contact Sheet 交接
 
 ## 下一個 session（2026-12-10，模型：opus）
+- 目標：照規格 `contact-sheet/docs/specs/2026-12-10-post-editor-design.md` 寫 app 內文章編輯器的實作計畫，放 `contact-sheet/docs/plans/2026-12-10-post-editor.md`，拆成一個單位一個 PR（格式照 `contact-sheet/docs/plans/2026-12-09-app-v1.md`：資料形狀、每個單位的範圍／測試／要不要獨立審查、「實作完和上面寫的不一樣的地方」）。計畫寫完開 PR 合併，再交給實作 session。
+- 現況：main 在 `ce229d4`（#29 合併），沒有開著的 worktree、PR 或分支。main 工作目錄只有這份 `contact-sheet/HANDOFF.md` 沒提交（開 worktree 時帶過去一起提交，main 再 `git checkout HANDOFF.md`）。
+  - #22（`fix/import-ux`）：匯入視窗新照片顯示 EXIF 內嵌縮圖（指令 `import_thumbnail`）、後端送 `ImportEvent::Started` 顯示「處理中…」轉圈、新照片可略過；`src-tauri/Cargo.toml` 加 `[profile.dev] opt-level = 1`＋`[profile.dev.package."*"] opt-level = 3`（dev 版 24MP 照片 35 秒 → 0.9 秒；第一次全部重編約 10–11 分鐘，之後有快取）。tauri-template #27 同步。#25 補回 PLAN.md 的「## 待辦」標題。#29 規格。
+  - 別的 session 同時合了 #27（`photos/fireflies`，照片內容）、#28（`feat/photo-layout`：單張照片頁文字位置依 id 輪換，`site/src/lib/placement.ts`）。
+  - 最後一次本機全測（#22）：vitest 171、cargo lib 150（另 1 個 `--release`）、bridge 15、bridge bin 7、bindings 1、panic_log 1；build、lint、clippy、deny 全過；`pnpm e2e:browser` 12 個流程全過（`many` 585 ms）。
+- 下一步：讀規格、PLAN.md、`site/src/content.config.ts`、`site/src/lib/posts.ts`、`site/src/lib/rehype-photos.ts`、`site/src/pages/posts/[...slug].astro`、`site/src/pages/index.astro`、`site/src/pages/rss.xml.ts`、app 的 `src/App.tsx`、`src/library.ts`、`src/components/EditPanel.tsx`、`src/removal.ts`、`src-tauri/src/photo/store.rs`（`posts_dir`、`posts_using`、原子寫入）、`src-tauri/src/publish.rs`（`pending`、`CONTENT_PATHS`、發布視窗資料）→ 寫計畫（先列資料形狀和做法比較，例如 Markdown 預覽用哪個 JS 套件、frontmatter 用哪個 YAML 套件／Rust 還是前端解析、外部修改用內容雜湊還是 mtime）→ 開 worktree `contact-sheet/.claude/worktrees/post-editor-plan`（分支 `docs/post-editor-plan`）→ PR → CI 全過 → `gh pr merge <n> --merge --repo Zuexx/contact-sheet`（單獨一行）→ 清 worktree → `/next-session --repo contact-sheet --task impl --name "文章編輯器 單位1 實作"`。
+- 已定案（user 2026-12-10，不要再問）：規格全部。重點：工具列第三個模式「文章」；表單＋純 Markdown＋中等程度預覽（網站字型寬度、照片 960 全寬、alt 當說明、文末印樣、找不到的照片紅字，不做參數列）；網址預設日期（重複加 `-2`）、只接受 `a-z0-9-`、發布後（`origin/main` 有檔）鎖住；新文章打第一個字才建檔、預設草稿；自動存 0.5 秒、寫檔前偵測外部修改並讓 user 選版本；frontmatter 固定順序、保留未知欄位、內文不動、YAML 註解不保留；照片條全部照片＋「只看這篇用到的」、點一下插入自成一段的 `![](photo:<id>)`（說明留空）、加到文末印樣、設為封面；照片編輯欄「用在：〈文章〉」可跳轉；刪除文章確認後刪檔；草稿照常 push、發布視窗提醒 GitHub 看得到；發布前擋空標題和找不到的照片；**日期帶時區**（`2026-12-10T14:30+08:00`，取電腦時區），網站文章日期改用 `site/src/data/site.json` 的 `Asia/Taipei` 格式化（照片的 `fmtDate` 不動），app 和網站同一個 PR。關於頁編輯先不做（PLAN.md 待辦）。
+- 注意：
+  - 新 worktree 第一次 commit 時 pre-commit 會冷編譯約 10 分鐘（dev profile 最佳化依賴）。可以先 `cargo build --manifest-path src-tauri/Cargo.toml --features bridge` 暖機，或用 `run_in_background`。
+  - commit 訊息用檔案（`git commit -F <檔>`），不要把 heredoc 和 `gh pr create --body "多行"` 混在同一條指令（這次因此 commit 訊息變空、白跑一次）。
+  - main 可能被別的 session（照片、網站版面）推進；開 PR 前 merge main，PLAN.md「目前進度」衝突時兩邊的行都留。
+  - worktree 沒有 `site/node_modules`：`ln -s ../../../../site/node_modules site/node_modules`，commit 前刪。
+  - 不要自己推 `content` 分支，也不要對真的 GitHub repo 跑發布。GitHub macOS runner 排不到就 `gh run rerun <id> --failed`。`cargo fmt --check` 本來就不過。repo 是 public。
+
+## 2026-12-10 匯入修正＋文章編輯器 grill-me 時的紀錄（已合：#22、#25、#29；tauri-template #27）
 - 目標：修匯入視窗三個問題＋dev 版圖片處理太慢，一個 PR（PLAN.md「待辦」最後兩條）。做完合併後，用 `/grill-me` 問 app 內的文章編輯器（見「已定案」），不要在這個 PR 做編輯器。
 - 現況：main 在 `d1bee84`（#21 合併），沒有開著的 worktree、PR 或分支，main 工作目錄乾淨。第一次發布完成（#19），網站自動部署正常（#20、#21 合併後都自己上線，約 40 秒）。最後一次本機全測見下面舊段落（#18）；#20 加了 1 個 Rust 測試 `publish_tests::content_only_pull_requests_skip_the_test_workflow`。
 - 下一步：開 worktree `contact-sheet/.claude/worktrees/import-ux`（分支 `fix/import-ux`）→ 先寫會紅的測試 → 修下面四件 → `pnpm build && pnpm test && pnpm test:rust && pnpm lint && pnpm lint:rust && pnpm deny`、`pnpm e2e:browser` 全過 → 更新 PLAN.md（進度加一行、待辦刪掉這兩條）→ PR（`gh pr create` 附測試數字）→ CI 全過 → `gh pr merge <n> --merge --repo Zuexx/contact-sheet`（單獨一行）→ 清 worktree → 開始 grill-me。
