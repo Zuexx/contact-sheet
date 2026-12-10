@@ -81,12 +81,12 @@ app 匯入時遇到不認得的機型會列出 EXIF 的 Model 字串（DJI 通�
 1. Cloudflare Dashboard → Workers & Pages → Create → **Pages** 分頁 → Connect to Git → 選 repo（出現 Deploy command 欄位代表走到 Workers，要退回去選 Pages）
 2. Production branch `main`；Framework preset **Astro**；Build command `npm run build`（`site/` 用 npm）；Output `dist`；Root directory `site`
 3. 環境變數 `NODE_VERSION` = `24`（`package.json` 要求 Node ≥ 22.23.4，Cloudflare 預設版本不一定夠）
-4. Settings → Builds：Build watch paths 留空（每個 commit 都重建，一次約 30 秒）；Branch deployments 的 Preview 設成 None（app 發布推的 `content` 分支不必多建一次）
+4. Settings → Builds：Build watch paths 的 Include 填 `*`（不能空著：空的時候 GitHub 觸發的部署會建出來但永遠停在 queued，手動觸發的不受影響；2026-12-10 在 Dashboard 改時 Save 按不了，最後用 API 改）；Branch deployments 的 Preview 設成 None（app 發布推的 `content` 分支不必多建一次）
 5. 專案名稱被用掉時，改 `src/data/site.json` 的 `url`（網站和 app 都讀它）
 
 之後每次 `git push` 都會自動部署。
 
-部署一直停在 queued、`/version.txt` 沒變（2026-12-09 到 12-10 發生過，GitHub 推過去的部署全部卡住）：Deployments 對 `main` 最新的 commit 按 Retry deployment，不行就 Create deployment 選 `main`。手動觸發的會照常建好。根本原因看 GitHub → Settings → Applications → Cloudflare Workers and Pages 有沒有被暫停或要重新核准。
+部署一直停在 queued、`/version.txt` 沒變：先看上面第 4 步的 Include（2026-12-09 到 12-10 就是它空著）。急著上線就在 Deployments 對 `main` 最新的 commit 按 Retry deployment，或 Create deployment 選 `main`。
 
 容量估算：一張照片三種尺寸大約 0.5–1MB，放 1000 張還不用擔心 GitHub 或 Cloudflare 的限制。
 真的放太多了，再把 `public/photos/` 搬到 Cloudflare R2（10GB 免費、流量不計費）就好。
