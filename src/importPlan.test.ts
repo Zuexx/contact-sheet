@@ -2,11 +2,11 @@ import { describe, expect, it } from "vitest";
 import type { Candidate, ImportEvent } from "./ipc/bindings";
 import { defaultChoices, importButton, jobsFor, outcomeOf, sourceLabel, tallyEvents } from "./importPlan";
 
-const fresh: Candidate = { kind: "New", source: "/p/R1.JPG", id: "20261130-164210-r1" };
-const fresh2: Candidate = { kind: "New", source: "/p/R2.JPG", id: "20261130-165502-r2" };
-const dup: Candidate = { kind: "Duplicate", source: "/p/D1.JPG", id: "20261121-183305-d1", imported: "2026-12-01" };
-const dup2: Candidate = { kind: "Duplicate", source: "/p/D2.JPG", id: "20261121-184120-d2", imported: "2026-12-01" };
-const twin: Candidate = { kind: "DuplicateInBatch", source: "/q/R1.JPG", id: "20261130-164210-r1" };
+const fresh: Candidate = { kind: "New", source: "/p/R1.JPG" };
+const fresh2: Candidate = { kind: "New", source: "/p/R2.JPG" };
+const dup: Candidate = { kind: "Duplicate", source: "/p/D1.JPG", id: "6b1f0c2e-3d4a-4b5c-8d6e-7f8091a2b3c4", imported: "2026-12-01" };
+const dup2: Candidate = { kind: "Duplicate", source: "/p/D2.JPG", id: "c4b3a291-80f7-4e6d-9c5b-4a3f2e1d0c6b", imported: "2026-12-01" };
+const twin: Candidate = { kind: "DuplicateInBatch", source: "/q/R1.JPG" };
 const heic: Candidate = { kind: "Unsupported", source: "/p/IMG.HEIC", reason: "不支援的格式" };
 const all = [fresh, fresh2, dup, dup2, twin, heic];
 
@@ -59,7 +59,7 @@ describe("sourceLabel", () => {
 });
 
 describe("進度", () => {
-  const done: ImportEvent = { kind: "Done", source: fresh.source, id: fresh.id };
+  const done: ImportEvent = { kind: "Done", source: fresh.source, id: "3f2b8c1e-9a4d-4e7f-8b21-6c0d5e9a1f47" };
   const failed: ImportEvent = { kind: "Failed", source: fresh2.source, reason: "壞掉的檔案" };
 
   it("tallyEvents：完成幾張、失敗幾張", () => {

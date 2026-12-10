@@ -10,7 +10,8 @@ use image::metadata::Orientation;
 use image::{DynamicImage, GenericImageView, ImageDecoder, ImageFormat, ImageReader, Limits};
 use lcms2::{ColorSpaceSignature, Intent, PixelFormat, Profile, Transform};
 
-use super::record::PhotoRecord;
+use super::record::{Origin, PhotoRecord};
+use super::store::PhotoId;
 
 const SIZES: [u32; 3] = [640, 1280, 2048];
 const QUALITY: f32 = 82.0;
@@ -51,7 +52,7 @@ impl fmt::Display for ProcessError {
     }
 }
 
-pub fn process(bytes: &[u8], file_name: &str, fallback_time: SystemTime) -> Result<Processed, ProcessError> {
+pub fn process(bytes: &[u8], file_name: &str, fallback_time: SystemTime, id: &PhotoId) -> Result<Processed, ProcessError> {
     let decoded = decode(bytes)?;
     let exif = read_exif(bytes, decoded.exif.as_deref());
     let srgb = to_srgb(decoded.image, decoded.icc.as_deref());
@@ -78,7 +79,7 @@ pub fn process(bytes: &[u8], file_name: &str, fallback_time: SystemTime) -> Resu
     let taken = taken(exif.as_ref(), fallback_time);
     let shot = Shot::read(exif.as_ref());
     let record = PhotoRecord {
-        id: photo_id(&taken, file_name),
+        id: id.as_str().to_string(),
         file: file_name.to_string(),
         taken,
         width,
@@ -101,7 +102,7 @@ pub fn process(bytes: &[u8], file_name: &str, fallback_time: SystemTime) -> Resu
     Ok(Processed { record, images })
 }
 
-pub fn identify<R: BufRead + Seek>(mut source: R, file_name: &str, fallback_time: SystemTime) -> Result<String, ProcessError> {
+pub fn identify<R: BufRead + Seek>(mut source: R, file_name: &str, fallback_time: SystemTime) -> Result<Origin, ProcessError> {
     let io_err = |e: std::io::Error| ProcessError::Decode(e.to_string());
     let reader = ImageReader::new(&mut source).with_guessed_format().map_err(io_err)?;
     if !reader.format().is_some_and(is_supported) {
@@ -117,7 +118,8 @@ pub fn identify<R: BufRead + Seek>(mut source: R, file_name: &str, fallback_time
             decoder.exif_metadata().ok().flatten().and_then(|raw| exif_from_raw(&raw))
         }
     };
-    Ok(photo_id(&taken(exif.as_ref(), fallback_time), file_name))
+    let shot = Shot::read(exif.as_ref());
+    Ok(Origin::new(&taken(exif.as_ref(), fallback_time), file_name, &shot.make, &shot.model))
 }
 
 pub fn pixels<R: BufRead + Seek>(source: R) -> Result<u64, ProcessError> {
@@ -128,14 +130,6 @@ pub fn pixels<R: BufRead + Seek>(source: R) -> Result<u64, ProcessError> {
 
 fn is_supported(format: ImageFormat) -> bool {
     matches!(format, ImageFormat::Jpeg | ImageFormat::Png | ImageFormat::Tiff | ImageFormat::WebP)
-}
-
-pub fn photo_id(taken: &str, file_name: &str) -> String {
-    let stem = std::path::Path::new(file_name).file_stem().map(|s| s.to_string_lossy()).unwrap_or_default();
-    let slug: String = stem.to_lowercase().chars().filter(|c| c.is_ascii_lowercase() || c.is_ascii_digit()).collect();
-    let digits = |s: &str| s.chars().filter(char::is_ascii_digit).collect::<String>();
-    let (date, time) = taken.split_once('T').unwrap_or((taken, ""));
-    format!("{}-{}-{slug}", digits(date), digits(time))
 }
 
 pub fn webp_has_metadata(webp: &[u8]) -> bool {

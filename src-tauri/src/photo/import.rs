@@ -10,17 +10,17 @@ use serde::{Deserialize, Serialize};
 
 use super::original::Original;
 use super::process::{self, identify, process};
-use super::record::PhotoRecord;
-use super::store::{self, PhotoId, RepoPaths, Write, same_original};
+use super::record::{Origin, PhotoRecord};
+use super::store::{self, Imported, PhotoId, RepoPaths, StoreError, Write};
 
 const MAX_PIXELS_IN_FLIGHT: u64 = 120_000_000;
 
 #[derive(Serialize, specta::Type, Debug, Clone, PartialEq, Eq)]
 #[serde(tag = "kind")]
 pub enum Candidate {
-    New { source: String, id: String },
+    New { source: String },
     Duplicate { source: String, id: String, imported: String },
-    DuplicateInBatch { source: String, id: String },
+    DuplicateInBatch { source: String },
     Unsupported { source: String, reason: String },
 }
 
@@ -65,11 +65,15 @@ pub fn scan(paths: &RepoPaths, picked: Vec<PathBuf>) -> Vec<Candidate> {
         }
     }
 
+    let imported = store::imported(paths).map_err(|e| StoreError::Io(e).to_string());
     let mut seen_files = HashSet::new();
-    let mut seen_ids = HashMap::new();
+    let mut seen_origins = HashSet::new();
     for path in files {
         if seen_files.insert(fs::canonicalize(&path).unwrap_or_else(|_| path.clone())) {
-            found.push(candidate(paths, &path, &mut seen_ids));
+            found.push(match &imported {
+                Ok(imported) => candidate(imported, &path, &mut seen_origins),
+                Err(reason) => Candidate::Unsupported { source: shown(&path), reason: reason.clone() },
+            });
         }
     }
     found
@@ -88,47 +92,25 @@ fn photos_in(dir: &Path) -> std::io::Result<Vec<PathBuf>> {
     Ok(files)
 }
 
-fn candidate(paths: &RepoPaths, path: &Path, seen_ids: &mut HashMap<String, String>) -> Candidate {
+fn candidate(imported: &HashMap<Origin, Imported>, path: &Path, seen_origins: &mut HashSet<Origin>) -> Candidate {
     let source = shown(path);
-    let id = match id_for(path) {
-        Ok(id) => id,
+    let origin = match origin_of(&Original::new(path.to_path_buf())) {
+        Ok(origin) => origin,
         Err(reason) => return Candidate::Unsupported { source, reason },
     };
-    let name = Original::new(path.to_path_buf()).file_name().to_string();
-    let id_text = id.as_str().to_string();
-    if let Some(first) = seen_ids.get(&id_text) {
-        return if same_original(first, &name) {
-            Candidate::DuplicateInBatch { source, id: id_text }
-        } else {
-            Candidate::Unsupported { source, reason: id_taken_in_batch(&id_text, first) }
-        };
+    if !seen_origins.insert(origin.clone()) {
+        return Candidate::DuplicateInBatch { source };
     }
-    seen_ids.insert(id_text.clone(), name.clone());
-    match store::imported(paths, &id) {
-        Ok(None) => Candidate::New { source, id: id_text },
-        Ok(Some(imported)) => match imported.file {
-            Some(file) if !same_original(&file, &name) => {
-                Candidate::Unsupported { source, reason: store::StoreError::OtherPhoto { id: id_text, file }.to_string() }
-            }
-            _ => Candidate::Duplicate { source, id: id_text, imported: local_date(imported.at) },
-        },
-        Err(e) => Candidate::Unsupported { source, reason: e.to_string() },
+    match imported.get(&origin) {
+        None => Candidate::New { source },
+        Some(found) => Candidate::Duplicate { source, id: found.id.as_str().to_string(), imported: local_date(found.at) },
     }
 }
 
-fn id_taken_in_batch(id: &str, first: &str) -> String {
-    trf!(
-        "這批裡的「{first}」也是 id {id}，這是另一張照片；改檔名再匯入",
-        "\"{first}\" in this batch also has id {id} and is a different photo; rename the file and import again"
-    )
-}
-
-fn id_for(path: &Path) -> Result<PhotoId, String> {
-    let original = Original::new(path.to_path_buf());
+fn origin_of(original: &Original) -> Result<Origin, String> {
     let file = original.open().map_err(|e| e.to_string())?;
     let modified = original.modified().map_err(|e| e.to_string())?;
-    let id = identify(file, original.file_name(), modified).map_err(|e| e.to_string())?;
-    PhotoId::parse(&id).ok_or_else(|| trf!("無法從這張照片產生 id：{id}", "Can't make a photo id from this file: {id}"))
+    identify(file, original.file_name(), modified).map_err(|e| e.to_string())
 }
 
 fn local_date(at: SystemTime) -> String {
@@ -161,13 +143,23 @@ pub(crate) fn run_with_budget(
     budget: &Budget,
     emit: impl Fn(ImportEvent) + Sync,
 ) -> ImportSummary {
+    let claims = store::imported(paths)
+        .map(|found| Claims(Mutex::new(found.into_iter().map(|(origin, imported)| (origin, imported.id)).collect())))
+        .map_err(|e| StoreError::Io(e).to_string());
     let outcomes: Vec<Outcome> = jobs
         .into_par_iter()
         .map(|job| {
             if cancel.load(Ordering::SeqCst) {
                 return Outcome::Cancelled;
             }
-            match import_one(paths, &job, budget, cancel) {
+            let claims = match &claims {
+                Ok(claims) => claims,
+                Err(reason) => {
+                    emit(ImportEvent::Failed { source: job.source, reason: reason.clone() });
+                    return Outcome::Failed;
+                }
+            };
+            match import_one(paths, &job, claims, budget, cancel) {
                 Ok(None) => Outcome::Cancelled,
                 Ok(Some(record)) => {
                     emit(ImportEvent::Done { source: job.source, id: record.id });
@@ -203,8 +195,32 @@ pub(crate) fn run_with_budget(
     summary
 }
 
-fn import_one(paths: &RepoPaths, job: &ImportJob, budget: &Budget, cancel: &AtomicBool) -> Result<Option<PhotoRecord>, String> {
+struct Claims(Mutex<HashMap<Origin, PhotoId>>);
+
+impl Claims {
+    fn claim(&self, origin: Origin, mode: Write) -> Result<(PhotoId, Write), String> {
+        let mut claimed = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        match (claimed.get(&origin), mode) {
+            (Some(id), Write::New) => Err(StoreError::Exists(id.as_str().to_string()).to_string()),
+            (Some(id), Write::Replace) => Ok((id.clone(), Write::Replace)),
+            (None, _) => {
+                let id = PhotoId::random();
+                claimed.insert(origin, id.clone());
+                Ok((id, Write::New))
+            }
+        }
+    }
+}
+
+fn import_one(
+    paths: &RepoPaths,
+    job: &ImportJob,
+    claims: &Claims,
+    budget: &Budget,
+    cancel: &AtomicBool,
+) -> Result<Option<PhotoRecord>, String> {
     let original = Original::new(PathBuf::from(&job.source));
+    let (id, mode) = claims.claim(origin_of(&original)?, job.mode)?;
     let pixels = process::pixels(original.open().map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
     let processed = {
         let _permit = budget.acquire(pixels);
@@ -213,9 +229,9 @@ fn import_one(paths: &RepoPaths, job: &ImportJob, budget: &Budget, cancel: &Atom
         }
         let bytes = original.read().map_err(|e| e.to_string())?;
         let modified = original.modified().map_err(|e| e.to_string())?;
-        process(&bytes, original.file_name(), modified).map_err(|e| e.to_string())?
+        process(&bytes, original.file_name(), modified, &id).map_err(|e| e.to_string())?
     };
-    store::commit_photo(paths, processed, job.mode).map(Some).map_err(|e| e.to_string())
+    store::commit_photo(paths, processed, mode).map(Some).map_err(|e| e.to_string())
 }
 
 fn known_cameras(paths: &RepoPaths) -> Option<HashSet<String>> {

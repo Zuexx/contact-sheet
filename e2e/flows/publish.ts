@@ -5,7 +5,8 @@ import { expect } from "../expect.ts";
 import { addOrigin, makeRepo, refOf, sixPhotos } from "../repo.ts";
 
 export default async ({ s, shot, openRepo, untilGit, log }: Ctx) => {
-  const repo = makeRepo(sixPhotos());
+  const photos = sixPhotos();
+  const repo = makeRepo(photos);
   const origin = addOrigin(repo);
   const mainBefore = refOf(origin, "main");
   writeFileSync(join(repo, "README.md"), "changed outside the app\n");
@@ -15,7 +16,7 @@ export default async ({ s, shot, openRepo, untilGit, log }: Ctx) => {
 
   await s.click(".publish-btn");
   await s.wait(".publish-dlg .commit-msg", "新增 2 張照片");
-  await s.wait(".publish-dlg ul.files li", "site/public/photos/20261130-164210-r0001201/");
+  await s.wait(".publish-dlg ul.files li", `site/public/photos/${photos[0].id}/`);
   await s.wait(".publish-dlg ul.outside li", "README.md");
   log("發布視窗：commit 訊息、要提交的檔案、範圍外的 README.md");
   await shot("發布視窗");

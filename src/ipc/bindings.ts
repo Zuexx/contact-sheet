@@ -40,7 +40,7 @@ export type Camera = {
 	model: string,
 };
 
-export type Candidate = { kind: "New"; source: string; id: string } | { kind: "Duplicate"; source: string; id: string; imported: string } | { kind: "DuplicateInBatch"; source: string; id: string } | { kind: "Unsupported"; source: string; reason: string };
+export type Candidate = { kind: "New"; source: string } | { kind: "Duplicate"; source: string; id: string; imported: string } | { kind: "DuplicateInBatch"; source: string } | { kind: "Unsupported"; source: string; reason: string };
 
 export type Change = {
 	path: string,

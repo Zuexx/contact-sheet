@@ -31,7 +31,8 @@
 ## 預設
 - 平台：macOS。
 - repo 位置：第一次開啟時選 contact-sheet 資料夾，必須有 `site/src/data/photos`，選定後記住，設定裡可以改。
-- 照片 id：`YYYYMMDD-HHMMSS-<小寫英數檔名>`，時間取 EXIF 的 DateTimeOriginal，沒有的話依序用 CreateDate、檔案修改時間。和原本的 `photos.mjs` 規則相同。
+- 照片 id：隨機 UUID v4（小寫、帶 `-`，例如 `3f2b8c1e-9a4d-4e7f-8b21-6c0d5e9a1f47`）。user 2026-12-10 改：原本的「日期-時間-檔名」不見得能識別照片，中文檔名同一秒拍還會撞。id 在第一次匯入時產生，之後不變（網址 `/photos/<id>/` 和文章的 `photo:<id>` 都靠它）。
+- 拍攝時間：取 EXIF 的 DateTimeOriginal，沒有的話依序用 CreateDate、檔案修改時間。
 - 接受的格式：JPG、TIFF、PNG、WebP。
 
 ## 行為
@@ -39,7 +40,7 @@
 ### 照片處理（Rust，取代 `site/scripts/photos.mjs`）
 - 讀取：用 `image` 解碼，用 `kamadak-exif` 讀 EXIF，依 EXIF 方向轉正。
 - 色彩：如果照片內嵌不是 sRGB 的 ICC 描述檔，用 `lcms2` 轉成 sRGB。
-- 縮放：用 `fast_image_resize` 輸出長邊 640／1280／2048 px（不放大），存成 WebP，品質 82（`webp` crate，內含 libwebp）。輸出檔不帶任何 metadata。
+- 縮放：用 `fast_image_resize` 輸出長邊 640／960／1280／2048 px（960 是 user 2026-12-10 加的：手機 3 倍螢幕的格子原本只能挑 1280，首頁 LCP 約 4 秒）（不放大），存成 WebP，品質 82（`webp` crate，內含 libwebp）。輸出檔不帶任何 metadata。
 - JSON：`site/src/data/photos/<id>.json`，欄位和現在的格式相同：id、file、taken、width、height、sizes、placeholder（24 px WebP 的 data URI）、color（主色）、make、model、lens、focal、focal35、aperture、shutter、iso、ev、title、caption。
 - 寫入順序：先寫到 `site/public/photos/.tmp-<id>/`，檢查輸出檔沒有 metadata，再改名成 `<id>/`，最後寫 JSON。檢查沒過就刪掉這張的輸出並回報錯誤。app 開啟時清掉殘留的 `.tmp-*`。
 - 平行處理：多張照片用 rayon 同時處理，可以取消，已經完成的照片保留。
@@ -47,7 +48,8 @@
 
 ### 匯入流程
 - 選檔案或資料夾，資料夾不往下層找。列出每一張照片：「新照片」，或「已經匯入過」，後者可以選略過（預設）或取代。
-- 取代：重新產生圖片，保留原本的 title 和 caption。
+- 「已經匯入過」的判斷：已匯入的照片 JSON 裡，拍攝時間（`taken`）、原始檔名（`file`）、機型（`make`、`model`）都一樣，就是同一張（user 2026-12-10 選的）。只讀 EXIF，不算整個檔案的雜湊（user 確認：雜湊要讀完整個檔案太慢，而且修過圖、改過 metadata 就認不出來）。在 Lightroom 修完重新輸出的同一張認得出來，可以取代。同一批裡這幾個都一樣的算「同批重複」。
+- 取代：沿用原本的 id，重新產生圖片，保留原本的 title 和 caption。
 - 處理中逐張顯示結果：✓ 已移除 metadata，或 ✗ 加上原因（例如不支援的格式）。
 
 ### 主畫面

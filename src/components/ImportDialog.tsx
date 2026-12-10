@@ -35,7 +35,7 @@ function Review({ api }: { api: ImportApi }) {
           <div key={c.source} className={`dlg-row ${c.kind}`} data-source={fileName(c.source)}>
             {c.kind === "Duplicate" ? <Existing id={c.id} /> : <div className="row-thumb" />}
             <div className="grow">
-              <div className="mono">{c.kind === "Unsupported" ? fileName(c.source) : c.id}</div>
+              <div className="mono">{fileName(c.source)}</div>
               <div className={c.kind === "Unsupported" ? "row-status err" : "row-status"}>{status(c)}</div>
             </div>
             {c.kind === "Duplicate" && (
@@ -74,7 +74,7 @@ function Progress({ api }: { api: ImportApi }) {
         {s.jobs.map((job) => {
           const o = outcomeOf(s.events, job.source);
           if (o === null) return <div key={job.source} className="mono dim">… {fileName(job.source)}</div>;
-          if (o.kind === "Done") return <div key={job.source} className="mono ok">✓ {o.id} · {tr("已移除 metadata")}</div>;
+          if (o.kind === "Done") return <div key={job.source} className="mono ok">✓ {fileName(job.source)} · {tr("已移除 metadata")}</div>;
           return <div key={job.source} className="mono err">✗ {fileName(job.source)} · {o.reason}</div>;
         })}
         {unsupported.map((c) => (

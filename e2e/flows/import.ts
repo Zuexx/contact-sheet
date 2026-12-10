@@ -3,15 +3,13 @@ import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import type { Ctx } from "../harness.ts";
 import { expect } from "../expect.ts";
-import { makeOriginals, makeRepo, readRecord } from "../repo.ts";
+import { idOfFile, makeOriginals, makeRepo, readRecord } from "../repo.ts";
 
 const fingerprint = (dir: string) =>
   readdirSync(dir).sort().map((f) => {
     const p = join(dir, f);
     return `${f} ${createHash("sha256").update(readFileSync(p)).digest("hex")} ${statSync(p).mtimeMs}`;
   });
-
-const TITLED = "20261130-164210-r0001201";
 
 export default async ({ s, shot, openRepo, fake, untilGit, log, mode, skip }: Ctx) => {
   if (mode === "app") return skip("要用假的檔案對話框，只在瀏覽器模式跑");
@@ -30,6 +28,7 @@ export default async ({ s, shot, openRepo, fake, untilGit, log, mode, skip }: Ct
   await s.click(".dlg .primary", "完成");
   await s.wait(".toolbar .count", "2 張");
   log("先匯入 2 張");
+  const TITLED = idOfFile(repo, "R0001201.JPG");
 
   await s.click(`.cell[data-id="${TITLED}"]`);
   await s.type(".edit input.title", "巷口");
@@ -62,7 +61,8 @@ export default async ({ s, shot, openRepo, fake, untilGit, log, mode, skip }: Ct
 
   await s.click(".dlg .primary", "完成");
   await s.wait(".toolbar .count", "4 張");
-  await s.wait(`.cell.unpublished[data-id="20261121-183305-dji0042"] img`);
+  expect(idOfFile(repo, "R0001201.JPG"), TITLED, "取代後 id 不變");
+  await s.wait(`.cell.unpublished[data-id="${idOfFile(repo, "DJI_0042.JPG")}"] img`);
   log("關掉視窗：格狀多了新照片，都有紅點");
   await shot("匯入後的格狀");
 };

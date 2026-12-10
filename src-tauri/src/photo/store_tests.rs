@@ -7,10 +7,13 @@ use super::process::Processed;
 use super::record::PhotoRecord;
 use super::store::{
     PhotoId, RemoveError, RepoPaths, Step, StoreError, Write, album, clean_leftovers, commit_photo, commit_photo_with,
-    image_bytes, remove_photo, update_text,
+    image_bytes, imported, remove_photo, update_text,
 };
 
-const ID: &str = "20240501-093000-dsc0012";
+const ID: &str = "3f2b8c1e-9a4d-4e7f-8b21-6c0d5e9a1f47";
+const OLDER: &str = "0b7c4d2a-1e3f-4a5b-9c6d-7e8f9a0b1c2d";
+const BROKEN: &str = "5d6e7f80-91a2-4b3c-8d4e-5f60718293a4";
+const OTHER: &str = "a1b2c3d4-e5f6-4789-8abc-def012345678";
 
 struct Repo {
     _dir: TempDir,
@@ -126,7 +129,7 @@ fn json_is_pretty_with_trailing_newline_like_photos_mjs() {
     let r = repo();
     commit_photo(&r.paths, processed(ID, [200, 0, 0]), Write::New).expect("commit");
     let text = std::fs::read_to_string(json_path(&r, ID)).expect("json");
-    assert!(text.starts_with("{\n  \"id\": \"20240501-093000-dsc0012\",\n  \"file\""), "{text}");
+    assert!(text.starts_with(&format!("{{\n  \"id\": \"{ID}\",\n  \"file\"")), "{text}");
     assert!(text.ends_with("}\n"));
 }
 
@@ -153,19 +156,33 @@ fn replace_keeps_title_and_caption() {
 }
 
 #[test]
-fn replace_refuses_a_different_original_with_the_same_id() {
+fn imported_photos_are_found_by_time_name_and_camera() {
     let r = repo();
     existing(&r);
-    let before = snapshot(&r);
-    let mut other = processed(ID, [0, 0, 200]);
-    other.record.file = "DSC-0012.JPG".to_string();
-    let err = commit_photo(&r.paths, other, Write::Replace).expect_err("must refuse");
-    assert!(matches!(&err, StoreError::OtherPhoto { file, .. } if file == "DSC_0012.JPG"), "{err:?}");
-    assert_eq!(snapshot(&r), before);
+    let mut other = processed(OTHER, [1, 2, 3]);
+    other.record.file = "貓.jpg".to_string();
+    commit_photo(&r.paths, other, Write::New).expect("other");
+    std::fs::write(json_path(&r, BROKEN), "{ not json").expect("broken");
+    std::fs::write(r.paths.data_dir().join(".gitkeep"), "").expect("gitkeep");
 
-    let mut renamed = processed(ID, [0, 0, 200]);
-    renamed.record.file = "dsc_0012.jpg".to_string();
-    commit_photo(&r.paths, renamed, Write::Replace).expect("same name in another case is the same original");
+    let found = imported(&r.paths).expect("imported");
+    assert_eq!(found.len(), 2);
+    let mut lower = record(ID);
+    lower.file = "dsc_0012.jpg".to_string();
+    assert_eq!(found.get(&lower.origin()).map(|i| i.id.as_str()), Some(ID));
+    let mut cat = record(OTHER);
+    cat.file = "貓.jpg".to_string();
+    assert_eq!(found.get(&cat.origin()).map(|i| i.id.as_str()), Some(OTHER));
+    let mut moved = record(ID);
+    moved.taken = "2024-05-01T09:30:01".to_string();
+    assert!(!found.contains_key(&moved.origin()));
+}
+
+#[test]
+fn nothing_imported_when_the_data_folder_is_missing() {
+    let r = repo();
+    std::fs::remove_dir(r.paths.data_dir()).expect("rmdir");
+    assert!(imported(&r.paths).expect("imported").is_empty());
 }
 
 #[test]
@@ -298,10 +315,25 @@ fn clean_leftovers_ignores_gitkeep_and_other_files() {
 #[test]
 fn photo_id_rejects_anything_that_could_escape_the_folder() {
     assert!(PhotoId::parse(ID).is_some());
-    assert!(PhotoId::parse("20240501-093000-").is_some());
-    for bad in ["", "..", "../20240501-093000-x", "20240501-093000-a/b", "20240501-093000-A", "20240501-093000-a.json", "2024-093000-a"] {
+    let upper = ID.to_uppercase();
+    let escaped = format!("../{ID}");
+    let nested = format!("{ID}/a");
+    let json = format!("{ID}.json");
+    let braced = format!("{{{ID}}}");
+    let simple = ID.replace('-', "");
+    for bad in
+        ["", "..", "20240501-093000-dsc0012", "20240501-093000-", &upper, &escaped, &nested, &json, &braced, &simple, &ID[1..]]
+    {
         assert!(PhotoId::parse(bad).is_none(), "{bad}");
     }
+}
+
+#[test]
+fn random_ids_are_valid_and_different() {
+    let a = PhotoId::random();
+    let b = PhotoId::random();
+    assert_ne!(a, b);
+    assert_eq!(PhotoId::parse(a.as_str()), Some(a));
 }
 
 #[test]
@@ -383,7 +415,7 @@ fn photo_used_as_cover_cannot_be_removed() {
 fn photo_listed_in_photos_cannot_be_removed() {
     let r = repo();
     existing(&r);
-    post(&r, "list.md", &format!("---\ntitle: 清單\nphotos:\n  - 20240101-000000-x\n  - \"{ID}\"\n---\n"));
+    post(&r, "list.md", &format!("---\ntitle: 清單\nphotos:\n  - {OLDER}\n  - \"{ID}\"\n---\n"));
     post(&r, "list2.md", &format!("---\ntitle: 清單\nphotos: [{ID}]\n---\n"));
     assert_eq!(blocked_by(&r), vec!["list.md".to_string(), "list2.md".to_string()]);
 }
@@ -434,7 +466,7 @@ fn album_lists_photos_newest_first_with_total_size() {
     let r = repo();
     std::fs::write(r.paths.data_dir().join(".gitkeep"), "").expect("gitkeep");
     std::fs::write(r.paths.images_dir().join(".gitkeep"), "").expect("gitkeep");
-    let older = "20230101-000000-old";
+    let older = OLDER;
     let mut p = processed(older, [1, 2, 3]);
     p.record.taken = "2023-01-01T00:00:00".to_string();
     commit_photo(&r.paths, p, Write::New).expect("older");
@@ -452,15 +484,14 @@ fn album_lists_photos_newest_first_with_total_size() {
 fn album_reports_unreadable_json_instead_of_hiding_it() {
     let r = repo();
     existing(&r);
-    std::fs::write(r.paths.data_dir().join("20240101-000000-broken.json"), "{ not json").expect("broken");
-    let mut wrong = record("20240101-000000-other");
-    wrong.id = "20240101-000000-mismatch".to_string();
-    std::fs::write(r.paths.data_dir().join("20240101-000000-other.json"), serde_json::to_string(&wrong).expect("json"))
-        .expect("mismatch");
+    std::fs::write(json_path(&r, BROKEN), "{ not json").expect("broken");
+    let mut wrong = record(OTHER);
+    wrong.id = OLDER.to_string();
+    std::fs::write(json_path(&r, OTHER), serde_json::to_string(&wrong).expect("json")).expect("mismatch");
 
     let a = album(&r.paths).expect("album");
     assert_eq!(a.photos.len(), 1);
-    assert_eq!(a.unreadable, vec!["20240101-000000-broken.json".to_string(), "20240101-000000-other.json".to_string()]);
+    assert_eq!(a.unreadable, vec![format!("{BROKEN}.json"), format!("{OTHER}.json")]);
 }
 
 #[test]

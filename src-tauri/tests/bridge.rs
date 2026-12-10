@@ -301,7 +301,7 @@ fn contact_sheet_repo(id: &str, webp: &[u8]) -> Tmp {
 
 #[test]
 fn photo_commands_work_through_the_bridge_and_images_come_back_as_raw_bytes() {
-    let id = "20240501-093000-a";
+    let id = "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d";
     let webp: Vec<u8> = (0..=255u8).chain(0..=255u8).collect();
     let repo = contact_sheet_repo(id, &webp);
     let b = Bridge::start();
@@ -340,7 +340,7 @@ fn photo_commands_work_through_the_bridge_and_images_come_back_as_raw_bytes() {
 
 #[test]
 fn import_commands_scan_run_and_report_progress_through_the_bridge() {
-    let repo = contact_sheet_repo("20240501-093000-a", b"webp");
+    let repo = contact_sheet_repo("1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d", b"webp");
     let originals = Tmp::new("originals");
     let photo = originals.0.join("scan.png");
     image::RgbImage::from_pixel(8, 8, image::Rgb([10, 20, 30])).save(&photo).unwrap();
@@ -352,7 +352,6 @@ fn import_commands_scan_run_and_report_progress_through_the_bridge() {
     let scanned = b.invoke("scan_import", serde_json::json!({ "paths": [originals.0.to_string_lossy()] })).json();
     let kinds: Vec<&str> = scanned.as_array().unwrap().iter().map(|c| c["kind"].as_str().unwrap()).collect();
     assert_eq!(kinds, ["Unsupported", "New"], "{scanned}");
-    let id = scanned[1]["id"].as_str().unwrap().to_string();
 
     assert_eq!(b.invoke("cancel_import", serde_json::json!({})).json(), serde_json::json!(false));
     let rx = b.events();
@@ -364,8 +363,15 @@ fn import_commands_scan_run_and_report_progress_through_the_bridge() {
         serde_json::json!({ "done": 1, "failed": 0, "cancelled": 0, "unknown_cameras": [] })
     );
     let event = rx.recv_timeout(Duration::from_secs(10)).unwrap();
-    assert_eq!(event["payload"], serde_json::json!({ "kind": "Done", "source": photo.to_string_lossy(), "id": id }));
-    assert!(repo.0.join("site/public/photos").join(&id).join("640.webp").exists());
+    assert_eq!(event["payload"]["kind"], "Done", "{event}");
+    assert_eq!(event["payload"]["source"], photo.to_string_lossy().as_ref());
+    let id = event["payload"]["id"].as_str().unwrap();
+    assert!(uuid::Uuid::try_parse(id).is_ok(), "{id}");
+    assert!(repo.0.join("site/public/photos").join(id).join("640.webp").exists());
+
+    let again = b.invoke("scan_import", serde_json::json!({ "paths": [photo.to_string_lossy()] })).json();
+    assert_eq!(again[0]["kind"], "Duplicate", "{again}");
+    assert_eq!(again[0]["id"], id);
 }
 
 #[test]

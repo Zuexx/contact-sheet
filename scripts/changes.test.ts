@@ -51,8 +51,8 @@ describe("contentOnly", () => {
     expect(
       contentOnly(
         [
-          "site/src/data/photos/20261209-120000-dsc0001.json",
-          "site/public/photos/20261209-120000-dsc0001/640.webp",
+          "site/src/data/photos/6f1c2a3b-4d5e-4f60-8a7b-9c0d1e2f3a4b.json",
+          "site/public/photos/6f1c2a3b-4d5e-4f60-8a7b-9c0d1e2f3a4b/640.webp",
           "site/src/content/posts/first.md",
         ],
         CONTENT,

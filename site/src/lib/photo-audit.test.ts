@@ -26,7 +26,7 @@ function record(id: string, extra: Record<string, unknown> = {}): string {
   });
 }
 
-const ID = "20261130-164210-r0001201";
+const ID = "6f1c2a3b-4d5e-4f60-8a7b-9c0d1e2f3a4b";
 
 function library(over: Partial<PhotoFiles> = {}): PhotoFiles {
   return {
@@ -88,8 +88,8 @@ describe("auditPhotos", () => {
   });
 
   it("flags a record whose id does not match its file name", () => {
-    const problems = auditPhotos(library({ records: { [`${ID}.json`]: record("20261130-164210-other") } }));
-    assert.deepEqual(problems, [`${ID}.json: id is 20261130-164210-other`]);
+    const problems = auditPhotos(library({ records: { [`${ID}.json`]: record("b2e4c6a8-1f3d-4e5a-9b7c-0d2f4a6c8e10") } }));
+    assert.deepEqual(problems, [`${ID}.json: id is b2e4c6a8-1f3d-4e5a-9b7c-0d2f4a6c8e10`]);
   });
 
   it("flags images without a record, records without images, and stray files", () => {

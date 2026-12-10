@@ -5,8 +5,8 @@ use tempfile::TempDir;
 
 use crate::publish::{CONTENT_PATHS, Change, ChangeKind, pending, unpublished_ids};
 
-const A: &str = "20240501-093000-a";
-const B: &str = "20240502-100000-b";
+const A: &str = "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d";
+const B: &str = "9f8e7d6c-5b4a-4c3d-9e2f-1a0b9c8d7e6f";
 
 fn git(dir: &Path, args: &[&str]) {
     let out = Command::new("git")
@@ -119,7 +119,7 @@ fn unpublished_ids_come_from_json_and_image_changes() {
         change(&format!("site/src/data/photos/{B}.json"), ChangeKind::Added),
         change(&format!("site/public/photos/{B}/640.webp"), ChangeKind::Added),
         change(&format!("site/public/photos/{A}/640.webp"), ChangeKind::Modified),
-        change("site/src/data/photos/20240101-000000-gone.json", ChangeKind::Deleted),
+        change("site/src/data/photos/5d6e7f80-91a2-4b3c-8d4e-5f60718293a4.json", ChangeKind::Deleted),
         change("site/src/content/posts/a.md", ChangeKind::Modified),
         change("site/src/data/photos/.gitkeep", ChangeKind::Added),
     ];
