@@ -32,9 +32,23 @@ export function usePostEditor(events: PostEvents): PostEditorApi {
   const on = useRef(events);
   useEffect(() => { on.current = events; });
 
+  const retry = useRef<{ root: string; tried: Set<string> } | null>(null);
+
   const replace = useCallback((next: Editor | null) => {
     store.current = next;
     setState(next);
+  }, []);
+
+  const open = useCallback((next: Editor | null) => {
+    retry.current = null;
+    replace(next);
+  }, [replace]);
+
+  const freeSlug = useCallback((failed: string): string => {
+    const r = retry.current ?? { root: failed, tried: new Set<string>() };
+    retry.current = r;
+    r.tried.add(failed);
+    return defaultSlug(r.root, new Set([...on.current.taken(), ...r.tried]));
   }, []);
 
   const send = useCallback((e: SaveEvent) => {
@@ -52,12 +66,12 @@ export function usePostEditor(events: PostEvents): PostEditorApi {
       case "Conflict": send({ type: "conflict", text: err.text, version: err.version }); break;
       case "Unreadable": send({ type: "unreadable" }); break;
       case "NotFound": send({ type: "gone" }); break;
-      case "Exists": send({ type: "taken", slug: defaultSlug(slug, new Set([...on.current.taken(), slug])) }); break;
+      case "Exists": send({ type: "taken", slug: freeSlug(slug) }); break;
       case "Failed": send({ type: "failed", message: err.message }); break;
       case "Invalid": send({ type: "failed", message: tr("網址不合規則") }); break;
       case "Locked": send({ type: "failed", message: tr("這篇已經發布，網址不能改") }); break;
     }
-  }, [send]);
+  }, [send, freeSlug]);
 
   const perform = useCallback(async () => {
     const s = store.current;
@@ -69,7 +83,7 @@ export function usePostEditor(events: PostEvents): PostEditorApi {
         ? await commands.createPost(req.slug, req.text)
         : await commands.savePost(req.name, req.text, req.base);
       send({ type: "saved", name, version });
-      on.current.saved({ name, text: req.text, version, published: s.published });
+      on.current.saved({ name, text: req.text, version, published: s.published, encoding: null });
     } catch (thrown) {
       failedOn(postError(thrown), req.kind === "create" ? req.slug : req.name);
     }
@@ -118,6 +132,7 @@ export function usePostEditor(events: PostEvents): PostEditorApi {
       const s = store.current;
       if (s === null || s.status !== "clean") return null;
       if (s.name === null) {
+        retry.current = null;
         send({ type: "renamed", name: to });
         return null;
       }
@@ -149,5 +164,5 @@ export function usePostEditor(events: PostEvents): PostEditorApi {
     });
   }, [enqueue]);
 
-  return { state, open: replace, edit, flush, useFile, useMine, recreate, reload, rename, remove };
+  return { state, open, edit, flush, useFile, useMine, recreate, reload, rename, remove };
 }

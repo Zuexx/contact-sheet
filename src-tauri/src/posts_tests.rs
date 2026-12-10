@@ -287,14 +287,38 @@ fn list_of_a_missing_posts_folder_is_empty() {
     assert!(list.posts.is_empty() && list.unreadable.is_empty());
 }
 
+const TAIPEI: &str = "---\ntitle: 台北的雨\n---\n今天下雨了，走到車站。\n";
+
+fn big5(text: &str) -> Vec<u8> {
+    let (bytes, _, lossy) = encoding_rs::BIG5.encode(text);
+    assert!(!lossy);
+    bytes.into_owned()
+}
+
 #[test]
-fn list_reports_posts_that_are_not_utf8_instead_of_mangling_them() {
+fn list_decodes_posts_saved_in_another_encoding_and_says_which() {
     let r = repo();
-    std::fs::write(post_path(&r, "big5.md"), [0xaa, 0xf8, 0x0a]).expect("write");
+    let bytes = big5(TAIPEI);
+    std::fs::write(post_path(&r, "big5.md"), &bytes).expect("write");
+    let utf16: Vec<u8> = [0xff, 0xfe].into_iter().chain("---\ntitle: 東京\n---\n".encode_utf16().flat_map(u16::to_le_bytes)).collect();
+    std::fs::write(post_path(&r, "utf16.md"), &utf16).expect("write");
     write_post(&r, "ok.md", "ok\n");
     let list = posts::list(&r.paths).expect("list");
-    assert_eq!(list.posts.iter().map(|p| p.name.as_str()).collect::<Vec<_>>(), vec!["ok"]);
-    assert_eq!(list.unreadable, vec!["big5.md".to_string()]);
+    assert!(list.unreadable.is_empty(), "{:?}", list.unreadable);
+    let found: Vec<_> = list.posts.iter().map(|p| (p.name.as_str(), p.text.as_str(), p.encoding.as_deref())).collect();
+    assert_eq!(found, vec![("big5", TAIPEI, Some("Big5")), ("ok", "ok\n", None), ("utf16", "---\ntitle: 東京\n---\n", Some("UTF-16LE"))]);
+    assert_eq!(list.posts[0].version, version_of(&bytes));
+}
+
+#[test]
+fn saving_a_post_in_another_encoding_writes_utf8() {
+    let r = repo();
+    let bytes = big5(TAIPEI);
+    std::fs::write(post_path(&r, "big5.md"), &bytes).expect("write");
+    let saved = posts::save(&r.paths, "big5", &format!("{TAIPEI}再寫一句。\n"), &version_of(&bytes)).expect("save");
+    assert_eq!(read_post(&r, "big5.md"), format!("{TAIPEI}再寫一句。\n"));
+    let list = posts::list(&r.paths).expect("list");
+    assert_eq!((list.posts[0].encoding.as_deref(), list.posts[0].version.as_str()), (None, saved.as_str()));
 }
 
 fn git(dir: &Path, args: &[&str]) {
@@ -423,15 +447,16 @@ fn a_published_post_with_a_decomposed_file_name_is_published_and_locked() {
 }
 
 #[test]
-fn an_outside_save_that_is_not_utf8_is_unreadable_and_cannot_be_overwritten_from_a_lossy_copy() {
+fn an_outside_save_in_another_encoding_is_a_conflict_with_the_decoded_text() {
     let r = repo();
     write_post(&r, "big5.md", "---\ntitle: 台北\n---\n");
     let base = version(&r, "big5");
-    let big5 = [0xa5, 0x78, 0xa5, 0x5f, 0x0a];
-    std::fs::write(post_path(&r, "big5.md"), big5).expect("write");
-    assert_eq!(posts::save(&r.paths, "big5", "app\n", &base), Err(PostError::Unreadable));
-    assert_eq!(posts::rename(&r.paths, "big5", "taipei", &base), Err(PostError::Unreadable));
-    assert_eq!(std::fs::read(post_path(&r, "big5.md")).expect("read"), big5);
+    let bytes = big5(TAIPEI);
+    std::fs::write(post_path(&r, "big5.md"), &bytes).expect("write");
+    let conflict = PostError::Conflict { text: TAIPEI.to_string(), version: version_of(&bytes) };
+    assert_eq!(posts::save(&r.paths, "big5", "app\n", &base), Err(conflict.clone()));
+    assert_eq!(posts::rename(&r.paths, "big5", "taipei", &base), Err(conflict));
+    assert_eq!(std::fs::read(post_path(&r, "big5.md")).expect("read"), bytes);
     assert_eq!(entries(&r.paths.posts_dir()), vec!["big5.md".to_string()]);
 }
 
@@ -506,4 +531,15 @@ fn a_post_that_is_not_utf8_does_not_stop_removing_photos_and_still_blocks_its_ow
     std::fs::write(post_path(&r, "uses.md"), uses).expect("write");
     let removed = remove_photo(&r.paths, PHOTO);
     assert!(matches!(removed, Err(RemoveError::Blocked { ref posts }) if posts == &["uses.md".to_string()]), "{removed:?}");
+}
+
+#[test]
+fn a_utf16_post_that_uses_a_photo_blocks_removing_it() {
+    let r = repo();
+    photo(&r);
+    let text = format!("---\ntitle: 東京\n---\n![](photo:{PHOTO})\n");
+    let utf16: Vec<u8> = [0xff, 0xfe].into_iter().chain(text.encode_utf16().flat_map(u16::to_le_bytes)).collect();
+    std::fs::write(post_path(&r, "utf16.md"), utf16).expect("write");
+    let removed = remove_photo(&r.paths, PHOTO);
+    assert!(matches!(removed, Err(RemoveError::Blocked { ref posts }) if posts == &["utf16.md".to_string()]), "{removed:?}");
 }

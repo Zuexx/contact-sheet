@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { bodyOf, entryOf, newestPosts, postError, withBody, withFields } from "./postEdit";
 import { emptyFields, parsePost } from "./postFile";
 
-const post = (name: string, text: string) => ({ name, text, version: "v", published: false });
+const post = (name: string, text: string) => ({ name, text, version: "v", published: false, encoding: null });
 
 describe("文字框和整份檔案", () => {
   it("文字框不顯示結尾 --- 後面的那個換行，寫回時補回去", () => {
@@ -15,6 +15,31 @@ describe("文字框和整份檔案", () => {
     const text = "---\r\ntitle: a\r\n---\r\nhello";
     expect(bodyOf(text)).toBe("hello");
     expect(withBody(text, "x")).toBe("---\r\ntitle: a\r\n---\r\nx");
+  });
+
+  it("文字框給的是 LF：原本內文全是 CRLF 時照 CRLF 寫回", () => {
+    const text = "\uFEFF---\r\ntitle: 甲 # 註解\r\n---\r\n第一行\r\n第二行\r\n";
+    const typed = bodyOf(text).replace(/\r\n/g, "\n") + "尾";
+    expect(withBody(text, typed)).toBe("\uFEFF---\r\ntitle: 甲 # 註解\r\n---\r\n第一行\r\n第二行\r\n尾");
+  });
+
+  it("frontmatter 讀不了的 CRLF 檔也一樣", () => {
+    const text = "---\r\ntitle: [壞\r\n---\r\n壞的內文\r\n";
+    expect(withBody(text, "壞的內文\n尾")).toBe("---\r\ntitle: [壞\r\n---\r\n壞的內文\r\n尾");
+  });
+
+  it("內文原本沒有換行時照 frontmatter 的換行", () => {
+    expect(withBody("---\r\ntitle: a\r\n---\r\nhello", "hello\nworld")).toBe("---\r\ntitle: a\r\n---\r\nhello\r\nworld");
+    expect(withBody("---\ntitle: a\n---\nhello", "hello\nworld")).toBe("---\ntitle: a\n---\nhello\nworld");
+  });
+
+  it("沒有 frontmatter 的 CRLF 檔照 CRLF 寫回", () => {
+    expect(withBody("a\r\nb\r\n", "a\nb\nc\n")).toBe("a\r\nb\r\nc\r\n");
+  });
+
+  it("內文原本 LF 和 CRLF 混在一起時不轉", () => {
+    const text = "---\r\ntitle: a\r\n---\r\none\r\ntwo\nthree";
+    expect(withBody(text, "one\ntwo\nthree!")).toBe("---\r\ntitle: a\r\n---\r\none\ntwo\nthree!");
   });
 
   it("只改內文時 frontmatter 一個字都不動（含註解和手寫格式）", () => {

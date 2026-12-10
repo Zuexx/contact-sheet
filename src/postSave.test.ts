@@ -1,9 +1,28 @@
 import { describe, expect, it } from "vitest";
 import { canReload, fresh, opened, reduce, request, type Editor, type SaveEvent } from "./postSave";
 
-const file = { name: "ridge", text: "---\ntitle: a\n---\nbody\n", version: "v1", published: false };
+const file = { name: "ridge", text: "---\ntitle: a\n---\nbody\n", version: "v1", published: false, encoding: null };
 const run = (s: Editor, ...events: SaveEvent[]) => events.reduce(reduce, s);
 const typed = (s: Editor, text: string) => reduce(s, { type: "edit", text });
+
+describe("別的編碼", () => {
+  const big5 = { ...file, encoding: "Big5" };
+
+  it("打開時記下原本的編碼，存過之後就是 UTF-8", () => {
+    expect(opened(big5).encoding).toBe("Big5");
+    const s = run(typed(opened(big5), "x"), { type: "start" }, { type: "saved", name: "ridge", version: "v2" });
+    expect(s.encoding).toBeNull();
+  });
+
+  it("重讀時跟著檔案現在的編碼", () => {
+    expect(reduce(opened(file), { type: "loaded", file: { ...big5, version: "v3" } }).encoding).toBe("Big5");
+    expect(reduce(opened(big5), { type: "loaded", file: { ...file, version: "v3" } }).encoding).toBeNull();
+  });
+
+  it("新文章沒有原本的編碼", () => {
+    expect(fresh("x", "t").encoding).toBeNull();
+  });
+});
 
 describe("postSave", () => {
   it("clean：打字 → dirty", () => {

@@ -12,6 +12,7 @@ export interface Editor {
   text: string;
   base: string | null;
   published: boolean;
+  encoding: string | null;
   status: Status;
   inFlight: string | null;
   held: boolean;
@@ -41,11 +42,11 @@ export type Request =
 const blank = { status: "clean", inFlight: null, held: false, error: null, theirs: null } as const;
 
 export function opened(file: PostFile): Editor {
-  return { ...blank, name: file.name, slug: file.name, text: file.text, base: file.version, published: file.published };
+  return { ...blank, name: file.name, slug: file.name, text: file.text, base: file.version, published: file.published, encoding: file.encoding ?? null };
 }
 
 export function fresh(slug: string, text: string): Editor {
-  return { ...blank, name: null, slug, text, base: null, published: false };
+  return { ...blank, name: null, slug, text, base: null, published: false, encoding: null };
 }
 
 export const canReload = (s: Editor): boolean => s.status === "clean";
@@ -65,7 +66,7 @@ function saving(s: Editor, base: string | null): Editor {
 function loaded(s: Editor, file: PostFile): Editor {
   if (s.status === "clean") {
     if (file.version === s.base && file.published === s.published) return s;
-    return { ...s, text: file.text, base: file.version, published: file.published };
+    return { ...s, text: file.text, base: file.version, published: file.published, encoding: file.encoding ?? null };
   }
   if (s.status === "unreadable" || s.status === "gone") {
     return { ...s, status: "conflict", published: file.published, theirs: { text: file.text, version: file.version } };
@@ -84,7 +85,7 @@ export function reduce(s: Editor, e: SaveEvent): Editor {
     case "saved": {
       if (s.status !== "saving") return s;
       const again = s.text !== s.inFlight;
-      return { ...s, name: e.name, slug: e.name, base: e.version, status: again ? "dirty" : "clean", inFlight: null, held: false, error: null };
+      return { ...s, name: e.name, slug: e.name, base: e.version, encoding: null, status: again ? "dirty" : "clean", inFlight: null, held: false, error: null };
     }
     case "conflict":
       return settles(s) ? { ...s, status: "conflict", inFlight: null, theirs: { text: e.text, version: e.version } } : s;

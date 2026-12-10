@@ -34,7 +34,7 @@ export function Posts(props: PostsOptions) {
         </ul>
         {unreadable.length > 0 && (
           <div className="post-unreadable-list">
-            <p className="warn">{tr("{n} 篇讀不了（不是 UTF-8 或沒有權限），請在別的編輯器另存成 UTF-8：", { n: unreadable.length })}</p>
+            <p className="warn">{tr("{n} 篇讀不了（認不出編碼或沒有權限）：", { n: unreadable.length })}</p>
             <ul className="mono">{unreadable.map((n) => <li key={n}>{n}</li>)}</ul>
           </div>
         )}

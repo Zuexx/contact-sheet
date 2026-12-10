@@ -12,7 +12,7 @@ export interface PostsOptions {
   active: boolean;
   current: string | null;
   onSelect(name: string | null): void;
-  onFilesChanged(name: string | null): void;
+  onFilesChanged(): void;
 }
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -22,7 +22,7 @@ function newPostText(now: Date): string {
   return writePost(post, post.fields);
 }
 
-export function usePosts({ active, current, onSelect, onFilesChanged }: PostsOptions) {
+export function usePosts({ current, onSelect, onFilesChanged }: PostsOptions) {
   const [timeZone, setTimeZone] = useState("Asia/Taipei");
   useEffect(() => { commands.siteInfo().then((info) => setTimeZone(info.time_zone), () => undefined); }, []);
   const [posts, setPosts] = useState<PostFile[]>([]);
@@ -37,21 +37,23 @@ export function usePosts({ active, current, onSelect, onFilesChanged }: PostsOpt
     saved: (file) => {
       setPosts((list) => list.some((p) => p.name === file.name) ? list.map((p) => (p.name === file.name ? { ...file, published: p.published } : p)) : [...list, file]);
       onSelect(file.name);
-      onFilesChanged(file.name);
+      onFilesChanged();
     },
     renamed: (from, to) => {
       setPosts((list) => list.map((p) => (p.name === from ? { ...p, name: to } : p)));
       onSelect(to);
-      onFilesChanged(null);
+      onFilesChanged();
     },
     taken: () => namesRef.current,
   });
   const { state, open, flush, reload } = editor;
 
   const openFile = useCallback((file: PostFile | null) => {
-    open(file === null ? null : opened(file));
+    const next = file === null ? null : opened(file);
+    open(next);
     setSession((n) => n + 1);
     onSelect(file?.name ?? null);
+    return next;
   }, [open, onSelect]);
 
   const refresh = useCallback(async () => {
@@ -80,13 +82,11 @@ export function usePosts({ active, current, onSelect, onFilesChanged }: PostsOpt
   const stateRef = useRef(state);
   useEffect(() => { stateRef.current = state; }, [state]);
   useEffect(() => {
-    if (!active) return;
     const onFocus = () => {
-      const s = stateRef.current;
-      if (s !== null && !(canReload(s) || s.status === "unreadable" || s.status === "gone")) return;
+      const before = stateRef.current;
       void refresh().then((list) => {
         const now = stateRef.current;
-        if (list === null || now === null || now.name === null) return;
+        if (list === null || now === null || now.name === null || now !== before) return;
         const file = list.posts.find((p) => p.name === now.name);
         if (file !== undefined) reload(file);
         else if (canReload(now) && !list.unreadable.includes(`${now.name}.md`)) openFile(null);
@@ -94,17 +94,22 @@ export function usePosts({ active, current, onSelect, onFilesChanged }: PostsOpt
     };
     window.addEventListener("focus", onFocus);
     return () => window.removeEventListener("focus", onFocus);
-  }, [active, refresh, reload, openFile]);
+  }, [refresh, reload, openFile]);
 
   const ordered = useMemo(() => newestPosts(posts), [posts]);
 
-  const switchTo = async (next: () => void) => {
+  const switchTo = async (next: () => unknown) => {
     const status = await flush();
-    if (status === null || status === "clean") next();
+    if (status === null || status === "clean") await next();
   };
   const choose = (file: PostFile) => {
     if (file.name === state?.name) return;
-    void switchTo(() => openFile(file));
+    void switchTo(async () => {
+      const shown = openFile(file);
+      const list = await refresh();
+      const latest = list?.posts.find((p) => p.name === file.name);
+      if (latest !== undefined && stateRef.current === shown) reload(latest);
+    });
   };
   const create = () => {
     void switchTo(() => {
@@ -123,7 +128,7 @@ export function usePosts({ active, current, onSelect, onFilesChanged }: PostsOpt
     const rest = posts.filter((p) => p.name !== name);
     setPosts(rest);
     openFile(nextName === null ? null : rest.find((p) => p.name === nextName) ?? null);
-    if (name !== null) onFilesChanged(null);
+    if (name !== null) onFilesChanged();
     return null;
   };
 

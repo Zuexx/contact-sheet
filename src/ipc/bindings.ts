@@ -22,12 +22,13 @@ export const commands = {
 	scanImport: (paths: string[], options?: InvokeOptions) => __TAURI_INVOKE<Candidate[]>("scan_import", { paths }, options),
 	runImport: (jobs: ImportJob[], options?: InvokeOptions) => __TAURI_INVOKE<ImportSummary>("run_import", { jobs }, options),
 	cancelImport: (options?: InvokeOptions) => __TAURI_INVOKE<boolean>("cancel_import", undefined, options),
+	pendingChanges: (options?: InvokeOptions) => __TAURI_INVOKE<Change[]>("pending_changes", undefined, options),
 	publishState: (options?: InvokeOptions) => __TAURI_INVOKE<PublishState>("publish_state", undefined, options),
 	publishCommit: (message: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("publish_commit", { message }, options),
 	publishPush: (options?: InvokeOptions) => __TAURI_INVOKE<null>("publish_push", undefined, options),
 	syncMain: (options?: InvokeOptions) => __TAURI_INVOKE<null>("sync_main", undefined, options),
 	publishProgress: (options?: InvokeOptions) => __TAURI_INVOKE<Progress>("publish_progress", undefined, options),
-	listPosts: (options?: InvokeOptions) => __TAURI_INVOKE<Posts>("list_posts", undefined, options),
+	listPosts: (options?: InvokeOptions) => __TAURI_INVOKE<Posts_Serialize>("list_posts", undefined, options),
 	createPost: (slug: string, text: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("create_post", { slug, text }, options),
 	savePost: (name: string, text: string, base: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("save_post", { name, text, base }, options),
 	renamePost: (from: string, to: string, base: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("rename_post", { from, to, base }, options),
@@ -140,15 +141,33 @@ export type PhotoRecord_Serialize = {
 
 export type PostError = { kind: "Conflict"; text: string; version: string } | { kind: "Unreadable" } | { kind: "Exists" } | { kind: "Locked" } | { kind: "Invalid" } | { kind: "NotFound" } | { kind: "Failed"; message: string };
 
-export type PostFile = {
+export type PostFile = PostFile_Serialize | PostFile_Deserialize;
+
+export type PostFile_Deserialize = {
 	name: string,
 	text: string,
 	version: string,
 	published: boolean,
+	encoding?: string | null,
 };
 
-export type Posts = {
-	posts: PostFile[],
+export type PostFile_Serialize = {
+	name: string,
+	text: string,
+	version: string,
+	published: boolean,
+	encoding: string | null,
+};
+
+export type Posts = Posts_Serialize | Posts_Deserialize;
+
+export type Posts_Deserialize = {
+	posts: PostFile_Deserialize[],
+	unreadable: string[],
+};
+
+export type Posts_Serialize = {
+	posts: PostFile_Serialize[],
 	unreadable: string[],
 };
 

@@ -68,7 +68,7 @@ function Banner({ api, editor }: { api: PostEditorApi; editor: Editor }) {
     case "unreadable":
       return (
         <div className="post-banner post-unreadable">
-          <p>{tr("這篇不是 UTF-8，請在別的編輯器另存成 UTF-8。app 先停止自動存；改好後回到 app，會讓你選要留哪個版本。")}</p>
+          <p>{tr("這篇讀不了（認不出編碼或沒有權限）。app 先停止自動存；在別的編輯器處理好後回到 app，會讓你選要留哪個版本。")}</p>
         </div>
       );
     case "gone":
@@ -81,6 +81,9 @@ function Banner({ api, editor }: { api: PostEditorApi; editor: Editor }) {
         </div>
       );
     default:
+      if (editor.error === null && editor.encoding !== null) {
+        return <p className="dim post-encoding">{tr("這篇原本是 {encoding}，存檔時會轉成 UTF-8。", { encoding: editor.encoding })}</p>;
+      }
       return editor.error === null ? null : <p className="error post-save-error">{tr("沒有存到：{error}。再打一個字會重試。", { error: editor.error })}</p>;
   }
 }

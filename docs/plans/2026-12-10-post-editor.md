@@ -233,17 +233,24 @@ export function problems(posts: readonly PostFile[], photoIds: ReadonlySet<strin
 - **多一個純函式檔 `src/postEdit.ts`**：`bodyOf`／`withBody`（文字框不顯示結尾 `---` 後面的那個換行，寫回時補回去；只改內文走 `writeRaw`，frontmatter 一個字都不動，讀不了的 frontmatter 也一樣）、`withFields`（frontmatter 讀不了時回 `null`，表單不能改）、`entryOf`／`newestPosts`（列表：日期新到舊，沒有日期或讀不懂的放最後）、`postError`（把 IPC 丟出來的東西變成 `PostError`）。
 - **reducer 多兩個狀態**：`unreadable`（存檔回 `Unreadable`）、`gone`（存檔回 `NotFound`，檔案在外面被刪掉）。兩個都停止自動存、打字不存。`gone` 有「用 app 裡的內容重新建立」（用原本的網址 `create_post`）。回到前景重讀時檔案又讀得到（改成 UTF-8 了、被放回來了）→ 進 `conflict` 讓 user 選版本，不直接蓋掉 app 的內容。`conflict`／`unreadable`／`gone` 在 `clean` 也進得去（改網址時 `rename_post` 發現檔案被改過）。
 - **其他錯誤 → dirty＋`held`**：`held` 時計時器不排，下次打字清掉 `held` 才再存（表格的「下次打字再試」）；錯誤訊息留到存成功才清。
-- **新文章的網址被外面先建了（`create_post` 回 `Exists`）**：換成 `<網址>-2`（`defaultSlug(網址, 已知的網址＋它自己)`）再存。
+- **新文章的網址被外面先建了（`create_post` 回 `Exists`）**：換成 `<網址>-2` 再存（修審查後：一直被佔就往下找，見下面審查第 4 條）。
 - **hook 自己存一份最新狀態（ref）**，不從 React state 讀：計時器、flush、改網址、刪除都排在同一條 promise 佇列，讀到的一定是上一個動作做完的狀態，不會用舊的 version 存兩次。
 - **「文章」模式的元件一直掛著（`hidden`）**：切到格狀／單張時編輯器的狀態和排著的存檔都還在，不用在切模式時 flush；切到別篇／新文章前 `await flush()`，存完不是 `clean`（衝突、讀不了、被刪）就不切，提示留在畫面上。關視窗用 `pagehide` 觸發 flush（不等結果，Tauri 真的關視窗時有沒有寫進去沒有實測）。
 - **改網址是「改網址」按鈕或 Enter**，不是每打一個字就改名。還沒建檔的新文章只換要建的檔名。已發布的網址欄唯讀，寫「已發布，網址不能改（改了舊網址會失效）」。
 - **列表**：讀不了的文章（`unreadable`）列在列表下面，寫「不是 UTF-8 或沒有權限，請在別的編輯器另存成 UTF-8」；frontmatter 讀不了的標「frontmatter 有錯」，點開後表單換成錯誤訊息＋原始 frontmatter，內文照樣能改。日期照 `site_info` 的時區顯示（和網站一樣）。
-- **待發布數**：存檔的路徑不在 `pending` 裡（第一次改這篇）、建立、改名、刪除時才重讀相簿（`list_photos`），不是每次存檔都重讀。
+- **待發布數**：~~存檔的路徑不在 `pending` 裡時才重讀相簿~~ 修審查後改成每次只跑 `pending_changes`（見下面審查第 3 條）。
 - **版面**：上面是表單（格狀：標題；日期｜網址｜草稿；摘要；封面｜文末印樣），下面是整寬的文字框，底下一列是存檔狀態和「刪除文章…」。預覽和照片條留給單位 4。
 - **lint**：元件裡不能寫 effect（`niwa/effects-in-hooks-dir`），列表和選擇的邏輯放 `src/hooks/usePosts.ts`，網址欄用 `key={slug}` 重設，不用 effect。
 - **e2e**：`post-conflict` 另外驗「已存的狀態回到前景（`focus` 事件）會重讀檔案」。
 - **測試數字**：vitest 276 → 304（`postSave` 19、`postEdit` 9），e2e:browser 12 → 16 個流程。
 - **user 看過截圖**：版面沒意見，但覺得「用 Markdown 寫太工程化」，要工具列和字型，範圍改成下面的單元 4–6。
+- **獨立審查 4 條發現全修**（`.decisions/audit-posts-editor.md`；每條先寫會紅的測試，e2e `post-outside` 在舊程式上逐條實測變紅）：
+  1. 在格狀／單張時外面改了文章，回來點開是舊內容：`focus` 不管在哪個模式、目前這篇什麼狀態都重讀列表；目前這篇只在重讀前後狀態沒變（同一個物件）時才照 `loaded` 規則更新，存檔中途回來的舊列表不會蓋掉剛存好的內容。點開別篇時先用列表裡的內容立刻打開，再重讀一次，user 還沒打字就換成檔案現在的內容（先等重讀再開會讓 user 打的字落在上一篇的欄位，`post-slug` 就是這樣紅的）。
+  2. CRLF 文章改一個字整段變 LF：`withBody` 在原本內文的換行全是 CRLF 時（內文沒有換行就看 frontmatter）把文字框給的 LF 轉回 CRLF；LF 和 CRLF 混著的檔不轉（文字框已經分不出來原本哪一行是哪種）。
+  3. 改回原樣待發布數停在 1：新增指令 `pending_changes`（只跑 `git status`），文章每次存檔、建立、改名、刪除後只更新 `pending`，不重讀整個相簿。
+  4. 網址和 `-2` 都被外面先建時變 `-2-2`：hook 記住這篇新文章第一次試的網址和試過被拒的網址，從第一次的網址往下找（`-3`）；改網址或換篇時清掉。
+- **非 UTF-8 的文章直接轉（user 2026-12-10：「不是 UTF-8，就轉啊」）**：後端 `posts::decode` 先試 UTF-8，再看 BOM（UTF-16），都不是就用 `chardetng` 猜（頂級網域提示 `tw`，偏向 Big5），用 `encoding_rs` 解，解碼有錯才算讀不了。`PostFile.encoding` 帶原本的編碼名稱（UTF-8 是 `null`），畫面寫「這篇原本是 Big5，存檔時會轉成 UTF-8」；只打開不寫檔，改了字自動存時寫成 UTF-8。版本還是原檔位元組的雜湊，外面改成別的編碼時 `Conflict` 帶解好的文字。`unreadable` 現在只剩解碼失敗（實際上幾乎只有沒權限）。照片移除檢查「被哪篇用到」也用同一個解碼（UTF-16 的文章原本找不到 id）。
+- **測試數字（修審查後）**：vitest 304 → 312（`postEdit` +5、`postSave` +3），cargo lib 187 → 189（`posts_tests` 改 2、加 2；另 1 個 `--release`），bridge 16（指令清單加 `pending_changes`、文章流程驗它列出新文章），e2e:browser 16 → 17 個流程（`post-outside`）。
 
 ### 2026-12-10 看過單元 3 截圖後改的範圍（user 決定）
 user 看過「文章」模式截圖：「用 Markdown 寫太工程化」，要工具列按鈕（粗體、顏色等）和 Google 字型。決定（不要再問）：保留 Markdown 文字框，上面加工具列，按鈕一看就知道是什麼格式；**不做預覽**；顏色只有四種固定色（橘紅、琥珀黃、綠、淡灰）；每篇文章選一種字型（預設、思源宋體、霞鶩文楷、芫荽），要涵蓋中英日，字型檔下載下來跟網站一起部署；不插入照片以外的檔案（圖片從照片庫挑）。規格已跟著改（「工具列」「顏色」「字型」）。

@@ -36,12 +36,8 @@ export default function App() {
   }), [order]);
   useLibraryKeys({ mode: shown.mode, enter, back, step, paused: shown.mode === "posts" || importer.state.kind !== "closed" || publisher.open });
   const selectPost = useCallback((post: string | null) => setView((v) => ({ ...v, post })), []);
-  const pending = state.kind === "ready" ? state.pending : null;
-  const { reload } = library;
-  const postFilesChanged = useCallback((name: string | null) => {
-    const path = name === null ? null : `site/src/content/posts/${name}.md`;
-    if (path === null || pending === null || !pending.some((c) => c.path === path)) void reload();
-  }, [pending, reload]);
+  const { refreshPending } = library;
+  const postFilesChanged = useCallback(() => void refreshPending(), [refreshPending]);
 
   if (state.kind === "loading") return <main className="loading" />;
   if (state.kind === "choose") return <FirstRun error={state.error} onPick={() => void library.pick()} />;

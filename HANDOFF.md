@@ -1,29 +1,31 @@
 # Contact Sheet 交接
 
-## 下一個 session（2026-12-10，模型：opus）
-- 目標：獨立審查文章編輯器單位 3 `posts-editor`（「文章」模式、列表、表單、文字框、自動存、衝突、刪除）。你沒看過實作過程，照 Home `.claude/skills/pstack/SKILL.md`「拷問改動」做：試著弄壞、每個發現用實際執行證明，只報不改。報告寫 `contact-sheet/.decisions/audit-posts-editor.md`（目標、發現附重現方式、捨棄的懷疑）。
-- 現況：worktree `contact-sheet/.claude/worktrees/posts-editor`，分支 `feat/posts-editor`（沒 push、沒開 PR），實作 commit `7c9e157`（從 main `844f51b` 長出來），之後是這份交接的 commit。沒有沒提交的改動。本機全測：vitest 304（新增 `postSave` 19、`postEdit` 9）、cargo lib 187（另 1 個 `--release`）、bridge 16；build、lint、clippy、deny 全過；`pnpm e2e:browser` 16 個流程全過（新的 `post-new`、`post-conflict`、`post-delete`、`post-slug`；`many` 597 ms）。pre-commit 的 `pnpm check` 也過。
-- 範圍：`git diff 844f51b..feat/posts-editor`。新檔 `src/postSave.ts`（存檔狀態機）、`src/postEdit.ts`（文字框 ⇄ 整份檔案、列表排序、`postError`）、`src/hooks/usePostEditor.ts`（ref 存最新狀態、計時器、promise 佇列、改名、刪除）、`src/hooks/usePosts.ts`（列表、選擇、回到前景重讀）、`src/components/Posts.tsx`／`PostEditor.tsx`／`PostForm.tsx`、e2e 四個流程、`e2e/repo.ts`（`postFile`／`writePost`／`commitAll`）；改 `App.tsx`（`View.post`、`Posts` 一直掛著用 `hidden`、待發布數重讀）、`library.ts`（`Mode` 加 `posts`）、`Toolbar.tsx`、`locales/en.ts`、`styles/app.css`。計畫 `contact-sheet/docs/plans/2026-12-10-post-editor.md`「資料形狀／前端」的自動存狀態表、「### 3. `posts-editor`」和它底下的「實作完和上面寫的不一樣的地方」。
-- 審查重點：
-  - 反目標「弄丟你寫的字」：打字 → 0.5 秒內切到別篇／新文章／別的模式／關視窗（`pagehide` 只觸發、不等）；存檔中又打字；衝突時切走（應該不讓切）；`Exists`（新文章網址被外面先建了）換 `-2`；`NotFound`（外面刪掉）→「重新建立」；`Unreadable`（外面存成 Big5）→ 修好後回到前景應該進衝突而不是蓋掉；回到前景重讀只在 `clean`。`usePostEditor` 的佇列和 ref：有沒有可能用舊的 version 存兩次（自己跟自己衝突）、或排著的存檔在換篇後寫到別篇。
-  - 反目標「改動內文」：`withBody`／`withFields`（`src/postEdit.ts`）；只改內文時 frontmatter 原樣（含註解、CRLF、BOM、沒有 frontmatter 的檔）；frontmatter 讀不了時改內文。
-  - 反目標「改到已發布文章的網址」：網址欄唯讀之外，改網址時檔案剛好被改過（`Conflict` 從 `clean` 進衝突）。
-  - 待發布數（`App.tsx` 的 `postFilesChanged`）：建立、改名、刪除、第一次改一篇已提交的文章時數字對不對。
-  - 鍵盤：文章模式 `useLibraryKeys` 整個暫停；文字框裡打 ← → Enter Esc 不會切照片。
-- 實驗方法：`pnpm e2e:browser <flow>`（瀏覽器＋真的 Rust bridge），可以在 `e2e/flows/` 寫暫時的流程（審查完刪掉，別 commit）；或用 `.decisions/audit-posts-store-probe/` 的 bridge 腳本（在腳本資料夾裡 `python3 e1.py`，`-I` 會找不到 `drive`）。純邏輯用 vitest。
-- 下一步：審查 → 報告 → `/next-session --repo contact-sheet --task fix --name "文章編輯器 單位3 修審查"`。修審查的 session：修完 → 全測 → merge main → PR（`gh pr create --body-file`，附測試數字）→ CI 全過 → `gh pr merge <n> --merge --repo Zuexx/contact-sheet`（單獨一行）→ 清 worktree → `/next-session --repo contact-sheet --task impl --name "文章編輯器 單位4 實作"`（單元 4 `posts-toolbar`）。
+## 2026-12-10 文章編輯器單位 3 修審查時的紀錄（4 條全修＋非 UTF-8 直接轉，見計畫單位 3）
+- 結果：4 條發現每條先寫會紅的測試（vitest `postEdit`、e2e `post-outside` 在舊程式上逐條紅）再修；user 中途說「不是 UTF-8，就轉啊」，後端改成猜編碼解開（`encoding_rs`＋`chardetng`），改了字存成 UTF-8。下面是這個 session 開始時拿到的交接。
+- 目標：修文章編輯器單位 3 `posts-editor` 的審查發現，合進 main。報告 `contact-sheet/.decisions/audit-posts-editor.md`（gitignored）。照 Home `.claude/skills/pstack/SKILL.md`「新的實作 session 收到報告後」逐條判斷：成立的先寫會紅的測試（vitest 或 e2e 流程）再修；不修的寫明理由進計畫單位 3「實作完和上面寫的不一樣的地方」。
+- 現況：worktree `contact-sheet/.claude/worktrees/posts-editor`，分支 `feat/posts-editor`（沒 push、沒開 PR），實作 `7c9e157`＋交接 `68ee5af`，從 main `844f51b` 長出來。沒有沒提交的改動（審查沒改程式；暫時的 e2e 流程和 symlink 都刪了）。上次本機全測：vitest 304、cargo lib 187（另 1 個 `--release`）、bridge 16；build、lint、clippy、deny 全過；`pnpm e2e:browser` 16 個流程全過。
+- 四條發現（細節和重現步驟在報告）：
+  1. （中）在格狀／單張時外面改了文章，回 app 再點開那篇，文字框是舊內容（`usePosts.choose` 用列表快取開檔，`focus` 只在文章模式、而且目前這篇 `clean` 時才 `refresh`）；接著打字進衝突，選「用 app 裡的版本」就蓋掉外面寫的。方向：開文章時重讀，或切進文章模式／`focus` 時不管目前狀態都更新列表（只有目前這篇照 `canReload` 規則）。
+  2. （中低）CRLF 文章改一個字，內文每行 CRLF → LF（`<textarea>` 會把 `\r\n` 正規化）。frontmatter／BOM 正常。方向：`bodyOf` 記下原本換行，`withBody` 寫回時照原檔換行（內文原本全是 CRLF 才轉回）。vitest 測得到。
+  3. （低）改了又改回原樣，待發布數停在 1（`App.tsx` `postFilesChanged` 只在路徑不在 `pending` 時重讀）。
+  4. （很低）新文章網址被外面先建、`-2` 也被佔時變成 `-2-2`（`failedOn` 的 `Exists` 拿目前的 slug 當基底）。
+  - 附註（設計，不是 bug，不用修，收尾時順帶問 user）：`unreadable` 狀態沒有任何按鈕，不能切篇也不能開新文章，只能切模式或重開 app。
+- 下一步：修 → `pnpm build && pnpm test && pnpm test:rust && pnpm lint && pnpm lint:rust && pnpm deny`、`pnpm e2e:browser` 全過 → 計畫 `contact-sheet/docs/plans/2026-12-10-post-editor.md` 單位 3「不一樣的地方」補修審查、PLAN.md「目前進度」加單位 3 一行（附審查結果）→ commit（`git commit -F <檔>`）→ merge main → push → PR（`gh pr create --body-file`，附測試數字）→ CI 全過 → `gh pr merge <n> --merge --repo Zuexx/contact-sheet`（單獨一行）→ 清 worktree → `/next-session --repo contact-sheet --task impl --name "文章編輯器 單位4 實作"`（單元 4 `posts-toolbar`）。
 - 已定案（user 2026-12-10，不要再問）：
   - 規格全部（`contact-sheet/docs/specs/2026-12-10-post-editor-design.md`）。「已發布」＝`origin/main` 有檔。
-  - **user 看過單元 3 截圖後改範圍**：「用 Markdown 寫太工程化」。保留 Markdown 文字框，上面加工具列（Markdown 常用格式都放：粗體、斜體、刪除線、標題大中、清單、編號、引言、行內程式碼、分隔線、連結、插入圖片），按鈕一看就知道是什麼格式；**不做預覽**；顏色只有四種（橘紅、琥珀黃、綠、淡灰）；每篇選一種字型（預設、思源宋體、霞鶩文楷、芫荽，要涵蓋中英日、有文青感），字型檔從 Google Fonts 下載跟網站一起部署；不插入照片以外的檔案（圖片從照片庫挑）。規格和計畫已改（計畫單元改成 4 `posts-toolbar`、5 `posts-strip`、6 `posts-links`）。審查不用管這些，它們是之後的單元。
-- agent 決定、user 沒逐項確認：計畫單元 3「實作完和上面寫的不一樣的地方」（`unreadable`／`gone` 狀態、衝突時不讓切篇、`Posts` 一直掛著、改網址按鈕、`Exists` 換 `-2`）；計畫「看過單元 3 截圖後改的範圍」裡的顏色存成 `<span class="ink-…">`、字型用 `@fontsource` 只放 400／700。
+  - **user 看過單元 3 截圖後改範圍**：「用 Markdown 寫太工程化」。保留 Markdown 文字框，上面加工具列（粗體、斜體、刪除線、標題大中、清單、編號、引言、行內程式碼、分隔線、連結、插入圖片）；**不做預覽**；顏色只有四種（橘紅、琥珀黃、綠、淡灰）；每篇選一種字型（預設、思源宋體、霞鶩文楷、芫荽），字型檔跟網站一起部署；不插入照片以外的檔案。規格和計畫已改（單元 4 `posts-toolbar`、5 `posts-strip`、6 `posts-links`）。這次不做。
+- agent 決定、user 沒逐項確認：計畫單元 3「實作完和上面寫的不一樣的地方」（`unreadable`／`gone` 狀態、衝突時不讓切篇、`Posts` 一直掛著、改網址按鈕、`Exists` 換 `-2`）；顏色存成 `<span class="ink-…">`、字型用 `@fontsource` 只放 400／700。
 - 注意：
-  - **編譯快取**：worktree 跑 cargo 前 `export CARGO_TARGET_DIR=/Users/zuexx/Documents/labs/ai-projects/contact-sheet/src-tauri/target`。`pnpm e2e:browser` 寫死找 worktree 的 `src-tauri/target/debug/bridge`，跑之前 `ln -s /Users/zuexx/Documents/labs/ai-projects/contact-sheet/src-tauri/target src-tauri/target`，用完刪掉。
-  - worktree 沒有 `site/node_modules`：`ln -s ../../../../site/node_modules site/node_modules`，用完刪。
-  - 不要跑 `tsc -b`：會在根目錄留下 `*.tsbuildinfo`、`vite.config.js`／`.d.ts`。用 `pnpm build`。
-  - 回到前景用 `window` 的 `focus` 事件；Playwright 頁面一直有焦點，e2e 用 `window.dispatchEvent(new Event("focus"))` 觸發。
-  - 關視窗時 `pagehide` flush 在真的 Tauri 視窗沒實測（Mac 只能跑 `e2e:browser`）。
+  - **e2e 環境**：worktree 已經有一個真的 `src-tauri/target/` 資料夾（裡面沒有 bridge）。審查時的做法：`ln -s /Users/zuexx/Documents/labs/ai-projects/contact-sheet/src-tauri/target/debug/bridge src-tauri/target/debug/bridge`，`pnpm exec vite build --logLevel warn` 後 `node e2e/run-browser.ts --no-build <flow>`（這個分支沒動 `src-tauri/`，main 的 bridge 可用）。用完刪 symlink。跑 cargo 前 `export CARGO_TARGET_DIR=/Users/zuexx/Documents/labs/ai-projects/contact-sheet/src-tauri/target`。
+  - e2e 的 `s.type` 是整個換掉（fill）。要在尾端「真的打字」用 `el.setSelectionRange(el.value.length, el.value.length); document.execCommand("insertText", false, t)`。回到前景：`window.dispatchEvent(new Event("focus"))`。
+  - worktree 沒有 `site/node_modules`：`ln -s ../../../../site/node_modules site/node_modules`，commit 前刪。
+  - 不要跑 `tsc -b`（會留 `*.tsbuildinfo` 等）。用 `pnpm build`。元件裡不能寫 effect（`niwa/effects-in-hooks-dir`）。
+  - `gh pr checks --watch` 在 checks 還沒註冊時會直接結束，開 PR 後等一下再 watch。GitHub macOS runner 排不到就 `gh run rerun <id> --failed`。
   - 不要自己推 `content` 分支，也不要對真的 GitHub repo 跑發布。`cargo fmt --check` 本來就不過。repo 是 public。
-  - main 工作目錄的 `contact-sheet/HANDOFF.md` 是這份交接的未提交副本；之後 `git pull` main 前先 `git checkout HANDOFF.md`。
+  - main 工作目錄的 `contact-sheet/HANDOFF.md` 是這份交接的未提交副本：把它複製進 worktree 一起提交，`git pull` main 前先 `git checkout HANDOFF.md`。
+
+## 2026-12-10 文章編輯器單位 3 審查時的紀錄（4 條發現，見 `.decisions/audit-posts-editor.md`）
+- 目標：獨立審查 `feat/posts-editor` `7c9e157`，只報不改。用 `pnpm e2e:browser` 暫時流程（`zz-audit-a`～`d`，已刪）在暫存 git repo 實跑。沒中的懷疑（0.5 秒內切走、佇列用舊 version、`unreadable`／`gone`、改網址衝突、鍵盤）寫在報告「捨棄的懷疑」。
 
 ## 2026-12-10 文章編輯器單位 3 實作時的紀錄（已 commit：`feat/posts-editor` `7c9e157`，交給審查）
 - 目標：實作單元 3 `posts-editor`，截圖給 user 看觀感。結果：做完、測試全過；user 看了截圖改範圍（見上面「已定案」）。截圖用 `pnpm e2e:browser` 的 `e2e/out-browser/post-*/`。

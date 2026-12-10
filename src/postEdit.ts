@@ -15,10 +15,19 @@ export function bodyOf(text: string): string {
   return raw.body.slice(leadOf(raw).length);
 }
 
+const BREAK = /\r?\n/g;
+
+function onlyCrlf(raw: RawPost): boolean {
+  const inBody = raw.body.match(BREAK) ?? [];
+  const sample = inBody.length > 0 ? inBody : raw.rawFront?.match(BREAK) ?? [];
+  return sample.length > 0 && sample.every((b) => b === "\r\n");
+}
+
 export function withBody(text: string, body: string): string {
   const raw = rawOf(text);
   const { head, rawFront } = raw;
-  return writeRaw({ head, rawFront, body: leadOf(raw) + body });
+  const written = onlyCrlf(raw) ? body.replace(BREAK, "\r\n") : body;
+  return writeRaw({ head, rawFront, body: leadOf(raw) + written });
 }
 
 export function withFields(text: string, fields: Fields): string | null {
