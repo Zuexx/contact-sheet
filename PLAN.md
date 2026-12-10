@@ -51,6 +51,8 @@ zuexx 的照片與文字。一個 repo 兩個部分：
 - 2026-12-10 文章編輯器實作計畫 `docs/plans/2026-12-10-post-editor.md`：5 個單位、一個單位一個 PR（1 `post-format` frontmatter／日期／網址＋網站時區、2 `posts-store` 後端（審查）、3 `posts-editor` 文章模式與自動存（審查）、4 `posts-preview` 預覽與照片條、5 `posts-links` 用在／發布前檢查（審查））。frontmatter 在前端用和 Astro 同一個 `yaml` 套件解析，後端只存原始文字＋SHA-256 版本偵測外部修改，預覽用和 Astro 同一組 remark 外掛
 - 2026-12-10 文章編輯器單位 1 `post-format`（分支 `feat/post-format`）：`src/postFile.ts`（frontmatter 讀寫：固定順序、保留不認得的欄位、內文一個位元組都不動，1,000 次 property 測試）、`src/postDate.ts`（日期帶電腦時區 `2026-12-10T14:30+08:00`）、`src/postSlug.ts`（網址規則）；網站文章日期改照 `site.json` 的 `timeZone`（`Asia/Taipei`）顯示（`site/src/lib/dates.ts`，案例和 app 共用 `dates.cases.json`），範本和 README 改新日期格式和 UUID
 
+- 2026-12-10 網站和 app 的圖示（分支 `feat/icon`）：深色底上大大的「00」（網站名稱 Roll 00），上下底片齒孔，右下角一個橘紅色小三角（底片邊緣格號旁的記號），顏色用網站的 `--bg`／`--fg`／`--fg-dim`／`--accent`。user 從 4 個方向（印樣紅圈、底片條、放大鏡、00）和 8 個「00」變化裡選的。網站 `favicon.svg`／`favicon.ico`／`apple-touch-icon.png`（Astro 預設 logo 換掉），app 圖示由 `design/icon.svg` 用 `pnpm tauri icon` 產生（只留 `src-tauri/icons/` 原本有的檔）
+
 ## 待辦
 - app 文章編輯器也能改關於頁 `site/src/pages/about.md`（user 2026-12-10：先不做，不在發布的三個資料夾內、不能放照片）
 - 照片超過 3,000 張前，把 `public/photos/` 搬到 Cloudflare R2（Pages 一次部署上限 20,000 檔、GitHub repo 建議 1–5 GB）
