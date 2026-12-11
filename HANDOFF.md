@@ -1,6 +1,24 @@
 # Contact Sheet 交接
 
 ## 下一個 session（2026-12-11，模型：opus）
+- 目標：文章表單的「封面」和「文末印樣」欄位改成顯示照片縮圖（現在只顯示 id 文字，user 之前說要再改）。做完截圖給 user 看觀感，合進 main。
+- 現況：main 在 `7f92177`（#44 合併），沒有開著的 worktree、PR 或分支；main 工作目錄只有這份 `contact-sheet/HANDOFF.md` 沒提交（開 worktree 時帶過去一起提交，main 再 `git checkout HANDOFF.md`）。文章編輯器 6 個單元都合了（#38 單元 6＋修審查、#39 一鍵改日期），另一個 session 合了 #43（網址欄離開就套用），#44 網站卡片改成底片。最後一次本機全測（#39）：vitest 446、cargo lib 190（另 1 個 `--release`）、bridge 16；build、lint、clippy、deny 過；`pnpm e2e:browser` 22 個流程全過。#44 時 `cd site && npm run check` 過（node:test 28）。user 已經用 app 真的發布過 3 次（#40–#42），網站上有一篇「淡水，還在嗎？」（`site/src/content/posts/2008-01-20.md`）。
+- 下一步：讀 `contact-sheet/src/components/PostForm.tsx`（`pf-cover`、`pf-photos` 兩塊，約 115–135 行：封面是 `chip mono` 顯示 id＋×，文末印樣是 id 清單＋↑↓×）、`contact-sheet/src/hooks/usePhotoImage.ts`（`usePhotoImage(id, size)`，照片條和格狀用它拿縮圖）、照片條的格子樣式（`src/styles/app.css` 的 `.post-strip`）、計畫 `contact-sheet/docs/plans/2026-12-10-post-editor.md` 單元 5「實作完和上面寫的不一樣的地方」→ 開 worktree `contact-sheet/.claude/worktrees/form-thumbs`（分支 `feat/form-thumbs`）→ 先寫會紅的 e2e（例如 `post-photo` 加：設封面／加印樣後表單裡出現 `img`，id 不存在時顯示「找不到」）→ 實作（縮圖用 640，小格；找不到的照片要看得出來；保留 ↑↓× 和清掉封面）→ `pnpm build && pnpm test && pnpm test:rust && pnpm lint && pnpm lint:rust && pnpm deny`、`pnpm e2e:browser` 全過 → 截圖給 user（**等 user 看過觀感再開 PR**）→ 計畫單元 5「不一樣的地方」補一條、PLAN.md「目前進度」加一行 → PR（`gh pr create --body-file`，附測試數字）→ CI 全過 → `gh pr merge <n> --merge --repo Zuexx/contact-sheet`（單獨一行）→ 清 worktree。
+- 已定案（user，不要再問）：
+  - 規格全部；單元 3 截圖後改的範圍（不做預覽、四種顏色、每篇一種字型、不插入照片以外的檔案）；單元 4 工具列、網站字型；單元 5 照片條；新文章網址跟著日期。
+  - 發布前檢查的日期分界（2026-12-11）：維持擋下（只有 ISO 和兩邊引擎都讀得了的少數形狀放行／提醒），加一鍵改日期（#39 已做）。
+  - 網站卡片（2026-12-11，#44）：全部卡片上下片邊有孔、格號和日期印在下片邊、沒照片的文章是片基色空框＋大號淡色兩碼格號。不要再改回印內文。
+- agent 決定、user 沒逐項確認（收尾時列給 user，不要開頭問）：一篇壞文章會擋住整次發布（理由：網站建置本來就整個失敗）；單元 5 的「插入圖片」不開視窗、插入後結尾多空一行。
+- 注意：
+  - 跑 cargo 前 `export CARGO_TARGET_DIR=/Users/zuexx/Documents/labs/ai-projects/contact-sheet/src-tauri/target`（commit 時 pre-commit 也要，不然冷編譯 10 分鐘）。e2e 要 bridge：沒動 `src-tauri/` 就 `mkdir -p src-tauri/target/debug && ln -sf /Users/zuexx/Documents/labs/ai-projects/contact-sheet/src-tauri/target/debug/bridge src-tauri/target/debug/bridge`，清 worktree 前刪。只跑一個流程：`pnpm exec vite build --logLevel warn` 後 `node e2e/run-browser.ts --no-build <flow>`。
+  - worktree 裡 `pnpm install --frozen-lockfile`；`site/` 要建置就在 worktree 裡 `npm ci`（main 的 `site/node_modules` 是舊的，少字型套件，不要 symlink 它）。
+  - 截圖：auto mode 擋「開本機伺服器＋無頭瀏覽器截圖」那種指令（2026-12-11 被擋三次）。app 的截圖用 `pnpm e2e:browser` 流程的 `shot()`（輸出在 `e2e/out-browser/<flow>/`），不要自己另寫腳本開伺服器；網站要給 user 看就請 user 自己用 `!` 跑。
+  - 文章在 app 外被改過時，e2e 要 `window.dispatchEvent(new Event("focus"))` 才會重讀列表。e2e 的 `s.type` 是整個換掉（fill）；尾端打字用 `execCommand("insertText")`。
+  - 不要跑 `tsc -b`。元件裡不能寫 effect。介面文字 `tr("中文")`，英文放 `src/locales/en.ts`。commit 用 `git commit -F <檔>`、`run_in_background`。`gh pr checks --watch` 在 checks 註冊前會直接結束（先等）。不要推 `content`、不要對真的 GitHub 發布。`cargo fmt --check` 本來就不過。repo 是 public。
+  - 別的 session 可能同時改同一個地方（這次 #43 和這邊都在改首頁卡片）：開工前 `git worktree list`、`gh pr list` 看一下。
+
+## 2026-12-11 文章編輯器單元 6 修審查＋一鍵改日期＋底片卡片時的紀錄（已合：#38、#39、#44）
+- 結果：審查 4 條全修（mdast 解析、`list_posts` 回 `nested`、日期固定規則、空檔名／`slug: ../x`），52 次真的 `astro build` 0 個「app 說可以、建置失敗」；user 看過日期分界決定維持擋下＋一鍵改日期（#39）；user 回報首頁沒照片的文章是黑塊，看預覽調成底片卡片（#44，取代另一個 session #43 的印內文版本）。細節見 PLAN.md 和計畫單元 6「不一樣的地方」。下面是這個 session 開始時拿到的交接。
 - 目標：修文章編輯器單元 6 `posts-links` 的審查發現，合進 main。報告 `contact-sheet/.decisions/audit-posts-links.md`（gitignored）。照 Home `.claude/skills/pstack/SKILL.md`「新的實作 session 收到報告後」逐條判斷：成立的先寫會紅的測試再修；不修的寫明理由進計畫單元 6「實作完和上面寫的不一樣的地方」。
 - 現況：worktree `contact-sheet/.claude/worktrees/posts-links`，分支 `feat/posts-links`（沒 push、沒開 PR），實作 `894df11`＋交接 `3cd6b50`，從 main `b31a34c` 長出來。審查沒改程式，worktree 沒有沒提交的改動（暫時的 e2e 流程已刪）。`src-tauri/target/debug/bridge` 是指到 main 的 symlink（清 worktree 前刪）。上次本機全測：vitest 437、cargo lib 189（另 1 個 `--release`）、bridge 16；build、lint、clippy、deny 過；`pnpm e2e:browser` 22 個流程過。main 工作目錄的這份 `contact-sheet/HANDOFF.md` 是未提交的新版：複製進 worktree 一起提交，main 再 `git checkout HANDOFF.md`。
 - 四條發現（細節、重現在報告；腳本在 `contact-sheet/.decisions/audit-posts-links-probe/`）：

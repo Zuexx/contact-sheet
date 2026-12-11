@@ -1,14 +1,17 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { tr } from "../i18n";
+import type { Photo } from "../library";
 import { stampDate, toLocalInput } from "../postDate";
 import { POST_FONTS, type Fields, type PostFont } from "../postFile";
 import { slugProblem, type SlugProblem } from "../postSlug";
+import { PhotoImage } from "./PhotoImage";
 
 interface Props {
   fields: Fields;
   slug: string;
   published: boolean;
   others: ReadonlySet<string>;
+  library: ReadonlyMap<string, Photo>;
   renameError: string | null;
   onFields(next: Fields): void;
   onRename(to: string): void;
@@ -41,6 +44,19 @@ function move<T>(list: readonly T[], at: number, by: -1 | 1): T[] {
   if (to < 0 || to >= next.length) return next;
   [next[at], next[to]] = [next[to], next[at]];
   return next;
+}
+
+function FormThumb({ id, photo, children }: { id: string; photo: Photo | undefined; children: ReactNode }) {
+  return (
+    <div className={`form-thumb${photo === undefined ? " missing" : ""}`} data-id={id}>
+      <div className="thumb-frame" title={photo === undefined ? tr("照片庫裡沒有這張：{id}", { id }) : photo.title || id}>
+        {photo === undefined
+          ? <span className="thumb-missing"><b>{tr("找不到")}</b><span className="mono">{id.slice(0, 8)}</span></span>
+          : <PhotoImage photo={photo} size={640} />}
+      </div>
+      <div className="thumb-actions">{children}</div>
+    </div>
+  );
 }
 
 interface SlugProps {
@@ -78,7 +94,7 @@ function SlugField({ slug, published, others, renameError, onRename }: SlugProps
   );
 }
 
-export function PostForm({ fields, slug, published, others, renameError, onFields, onRename }: Props) {
+export function PostForm({ fields, slug, published, others, library, renameError, onFields, onRename }: Props) {
   const set = (patch: Partial<Fields>) => onFields({ ...fields, ...patch });
 
   const local = toLocalInput(fields.date);
@@ -116,20 +132,26 @@ export function PostForm({ fields, slug, published, others, renameError, onField
         <span className="field-label">{tr("封面")}</span>
         {fields.cover === ""
           ? <span className="dim">{tr("沒設定（網站用內文第一張）")}</span>
-          : <span className="chip mono">{fields.cover}<button className="chip-x" title={tr("清掉封面")} onClick={() => set({ cover: "" })}>×</button></span>}
+          : (
+            <FormThumb id={fields.cover} photo={library.get(fields.cover)}>
+              <button className="thumb-remove" title={tr("清掉封面")} onClick={() => set({ cover: "" })}>×</button>
+            </FormThumb>
+          )}
       </div>
       <div className="pf pf-photos post-photos">
         <span className="field-label">{tr("文末印樣")}</span>
         {fields.photos.length === 0
           ? <span className="dim">{tr("沒有")}</span>
           : (
-            <ol>
+            <ol className="thumb-row">
               {fields.photos.map((id, i) => (
-                <li key={`${id}-${i}`} className="mono">
-                  <span className="grow">{id}</span>
-                  <button title={tr("往前")} disabled={i === 0} onClick={() => set({ photos: move(fields.photos, i, -1) })}>↑</button>
-                  <button title={tr("往後")} disabled={i === fields.photos.length - 1} onClick={() => set({ photos: move(fields.photos, i, 1) })}>↓</button>
-                  <button title={tr("從文末印樣拿掉")} onClick={() => set({ photos: fields.photos.filter((_, j) => j !== i) })}>×</button>
+                <li key={`${id}-${i}`}>
+                  <FormThumb id={id} photo={library.get(id)}>
+                    <span className="thumb-no mono">{i + 1}</span>
+                    <button className="thumb-earlier" title={tr("往前")} disabled={i === 0} onClick={() => set({ photos: move(fields.photos, i, -1) })}>←</button>
+                    <button className="thumb-later" title={tr("往後")} disabled={i === fields.photos.length - 1} onClick={() => set({ photos: move(fields.photos, i, 1) })}>→</button>
+                    <button className="thumb-remove" title={tr("從文末印樣拿掉")} onClick={() => set({ photos: fields.photos.filter((_, j) => j !== i) })}>×</button>
+                  </FormThumb>
                 </li>
               ))}
             </ol>

@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import type { Ctx } from "../harness.ts";
 import { expect } from "../expect.ts";
 import { makeRepo, manyPhotos, postFile, sixPhotos } from "../repo.ts";
@@ -59,8 +59,16 @@ export default async ({ s, shot, openRepo, untilGit, reset, log }: Ctx) => {
   await s.click(`${cell(photos[3].id)} .strip-print`);
   await saved(() => file().includes(`\nphotos:\n  - ${photos[1].id}\n  - ${photos[3].id}\n`), "加到文末印樣兩張");
   expect(body(), `海邊很冷。\n第二段\n\n![](photo:${photos[4].id})\n\n`, "改封面、印樣時內文不變");
-  await s.wait(".post-cover .chip", photos[0].id);
-  log("「設為封面」「加到文末印樣」寫進 frontmatter、表單跟著顯示");
+  await s.wait(`.post-cover .form-thumb[data-id="${photos[0].id}"] img`);
+  await s.wait(`.post-photos .form-thumb[data-id="${photos[1].id}"] img`);
+  await s.wait(`.post-photos .form-thumb[data-id="${photos[3].id}"] img`);
+  log("「設為封面」「加到文末印樣」寫進 frontmatter、表單顯示縮圖");
+
+  await s.click(`.post-photos li:first-child .thumb-later`);
+  await saved(() => file().includes(`\nphotos:\n  - ${photos[3].id}\n  - ${photos[1].id}\n`), "文末印樣往後移");
+  await s.click(`.post-photos li:last-child .thumb-earlier`);
+  await saved(() => file().includes(`\nphotos:\n  - ${photos[1].id}\n  - ${photos[3].id}\n`), "文末印樣往前移");
+  log("文末印樣縮圖的 ← → 換順序");
 
   await s.click(".post-strip .strip-mine");
   await s.gone(`${cell(photos[2].id)}`);
@@ -69,6 +77,21 @@ export default async ({ s, shot, openRepo, untilGit, reset, log }: Ctx) => {
   expect(mine, order.filter((id) => wanted.has(id)), "只看這篇用到的：封面、印樣、內文");
   log("「只看這篇用到的」剩 4 張（封面、2 張印樣、內文 1 張）");
   await shot("照片條");
+
+  const missing = "00000000-0000-4000-8000-000000000000";
+  writeFileSync(postFile(repo, slug), file().replace(`cover: ${photos[0].id}`, `cover: ${missing}`).replace(`  - ${photos[3].id}\n`, `  - ${photos[3].id}\n  - ${missing}\n`));
+  await s.exec(`window.dispatchEvent(new Event("focus"));`);
+  await s.wait(`.post-cover .form-thumb.missing[data-id="${missing}"]`, "找不到");
+  await s.wait(`.post-photos .form-thumb.missing[data-id="${missing}"]`, "找不到");
+  log("照片庫沒有的 id：表單的格子寫「找不到」");
+  await shot("表單縮圖：找不到");
+
+  await s.click(".post-photos li:last-child .thumb-remove");
+  await saved(() => !file().includes(`  - ${missing}`), "從文末印樣拿掉");
+  await s.click(".post-cover .thumb-remove");
+  await saved(() => !file().includes("cover:"), "清掉封面");
+  await s.wait(".post-cover .dim", "沒設定");
+  log("× 拿掉印樣、清掉封面");
 
   const many = manyPhotos(MANY);
   await openRepo(makeRepo(many));
