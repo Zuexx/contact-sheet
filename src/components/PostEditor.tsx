@@ -4,6 +4,7 @@ import type { PostError } from "../ipc/bindings";
 import { bodyOf, withBody, withFields } from "../postEdit";
 import { parsePost, type FrontError } from "../postFile";
 import type { Editor } from "../postSave";
+import { followDate } from "../postSlug";
 import type { PostEditorApi } from "../hooks/usePostEditor";
 import { PostForm } from "./PostForm";
 
@@ -119,7 +120,14 @@ export function PostEditor({ api, editor, others, onDelete }: Props) {
           published={editor.published}
           others={others}
           renameError={renameError}
-          onFields={(fields) => { const next = withFields(editor.text, fields); if (next !== null) api.edit(next); }}
+          onFields={(fields) => {
+            const next = withFields(editor.text, fields);
+            if (next === null) return;
+            api.edit(next);
+            const moved = fields.date !== parsed.post.fields.date && !editor.published;
+            const slug = moved ? followDate(editor.slug, fields.date, others) : null;
+            if (slug !== null) rename(slug);
+          }}
           onRename={rename}
         />
       ) : (

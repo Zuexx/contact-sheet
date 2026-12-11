@@ -130,7 +130,7 @@ export function usePostEditor(events: PostEvents): PostEditorApi {
     return enqueue(async () => {
       await saveIfDirty();
       const s = store.current;
-      if (s === null || s.status !== "clean") return null;
+      if (s === null || s.status !== "clean" || s.slug === to) return null;
       if (s.name === null) {
         retry.current = null;
         send({ type: "renamed", name: to });

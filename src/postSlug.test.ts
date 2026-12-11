@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { defaultSlug, isSlug, MAX_SLUG_LENGTH, slugProblem } from "./postSlug";
+import { defaultSlug, followDate, isSlug, MAX_SLUG_LENGTH, slugProblem } from "./postSlug";
 
 describe("isSlug：網址只接受小寫英數和 -", () => {
   it.each(["2026-12-10", "a", "first-roll", "x1-2-3"])("接受 %j", (s) => expect(isSlug(s)).toBe(true));
@@ -18,6 +18,17 @@ describe("defaultSlug：新文章的網址是日期", () => {
   it("已有當天", () => expect(defaultSlug("2026-12-10", new Set(["2026-12-10"]))).toBe("2026-12-10-2"));
   it("已有到 -3", () => expect(defaultSlug("2026-12-10", new Set(["2026-12-10", "2026-12-10-2", "2026-12-10-3"]))).toBe("2026-12-10-4"));
   it("中間空了一個就用它", () => expect(defaultSlug("2026-12-10", new Set(["2026-12-10", "2026-12-10-3"]))).toBe("2026-12-10-2"));
+});
+
+describe("followDate：日期形狀的網址跟著日期換", () => {
+  const none = new Set<string>();
+  it("換到別天", () => expect(followDate("2026-12-11", "2019-05-03T10:00+08:00", none)).toBe("2019-05-03"));
+  it("帶 -2 的也換", () => expect(followDate("2026-12-11-2", "2019-05-03T10:00+08:00", none)).toBe("2019-05-03"));
+  it("新的那天已有文章就加號碼", () => expect(followDate("2026-12-11", "2019-05-03T10:00+08:00", new Set(["2019-05-03"]))).toBe("2019-05-03-2"));
+  it("同一天只改時間：不換", () => expect(followDate("2026-12-11", "2026-12-11T23:00+08:00", none)).toBeNull());
+  it("同一天的 -2 不會變回沒號碼", () => expect(followDate("2026-12-11-2", "2026-12-11T08:00+08:00", none)).toBeNull());
+  it.each(["kyoto", "2026-12-11-trip", "2026-12-1"])("自己取的網址 %j 不換", (slug) => expect(followDate(slug, "2019-05-03T10:00+08:00", none)).toBeNull());
+  it.each(["", "May 3"])("日期 %j 讀不出哪天：不換", (date) => expect(followDate("2026-12-11", date, none)).toBeNull());
 });
 
 describe("slugProblem", () => {
