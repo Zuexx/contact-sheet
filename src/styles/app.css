@@ -167,6 +167,8 @@ button.link { background: none; border: 0; padding: 0 0 0 6px; color: inherit; t
 .commit-msg { margin: 8px 0; color: var(--fg); }
 ul.files { margin: 6px 0; padding-left: 18px; font: 11px/1.8 var(--mono); color: var(--dim); overflow-wrap: anywhere; }
 .outside-note, .unpushed, .sync-note, .post-problems, .post-warnings, .draft-note { font-size: 12px; margin-top: 12px; }
+.fix-date { margin-left: 8px; padding: 1px 6px; font-size: 11px; }
+.fix-error { font-size: 12px; margin-top: 12px; }
 .steps { margin-top: 14px; font-size: 12px; color: var(--dim); }
 .step.done { color: var(--ok); }
 .step.now { color: var(--warn); font-weight: 600; }

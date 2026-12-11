@@ -4,7 +4,8 @@ import { fileLines } from "../publishFlow";
 import type { PublishApi } from "../hooks/usePublish";
 import { PublishSteps } from "./PublishStatus";
 import type { PostList } from "../hooks/usePostList";
-import { draftsIn, problems, problemText, warnsOnly, type Problem } from "../postCheck";
+import { dateFix, draftsIn, problems, problemText, warnsOnly, type Problem } from "../postCheck";
+import type { PostFile } from "../ipc/bindings";
 import { entryOf } from "../postEdit";
 
 const SHOWN_LINES = 8;
@@ -30,6 +31,13 @@ export function PublishDialog({ api, posts, photoIds }: Props) {
     const title = titleOf.get(post) ?? "";
     return title === "" ? post : tr("〈{title}〉", { title });
   };
+  const byName = new Map(posts.posts.map((p) => [p.name, p]));
+  const fixOf = (p: Problem): { file: PostFile; date: string } | null => {
+    const file = p.kind === "badDate" || p.kind === "oddDate" ? byName.get(p.post) : undefined;
+    const fix = file === undefined || busy ? null : dateFix(file);
+    return file === undefined || fix === null ? null : { file, date: fix.date };
+  };
+  const fixDate = (file: PostFile) => void posts.fixDate(file).then(api.recheck);
   const drafts = s === null ? [] : draftsIn(posts.posts, s.changes);
   const postsOk = posts.error === null && found.length === 0;
   const canPublish = s !== null && onMain && !blocked && postsOk && s.changes.length > 0 && !busy;
@@ -54,16 +62,17 @@ export function PublishDialog({ api, posts, photoIds }: Props) {
                 </>
               )}
             {posts.error !== null && <p className="error post-problems">{tr("讀不到文章，沒辦法檢查：{error}", { error: posts.error })}</p>}
+            {posts.fixError !== null && <p className="error fix-error">{posts.fixError}</p>}
             {found.length > 0 && (
               <div className="error post-problems">
                 {tr("這些文章會讓網站建置失敗，修好才能發布：")}
-                <ProblemList list={found} nameOf={nameOf} />
+                <ProblemList list={found} nameOf={nameOf} fixOf={fixOf} onFix={fixDate} />
               </div>
             )}
             {warnings.length > 0 && (
               <div className="warn post-warnings">
                 {tr("可以發布，但這些地方在網站上可能和你想的不一樣：")}
-                <ProblemList list={warnings} nameOf={nameOf} />
+                <ProblemList list={warnings} nameOf={nameOf} fixOf={fixOf} onFix={fixDate} />
               </div>
             )}
             {drafts.length > 0 && (
@@ -120,12 +129,25 @@ export function PublishDialog({ api, posts, photoIds }: Props) {
   );
 }
 
-function ProblemList({ list, nameOf }: { list: readonly Problem[]; nameOf(post: string): string }) {
+interface ProblemListProps {
+  list: readonly Problem[];
+  nameOf(post: string): string;
+  fixOf(p: Problem): { file: PostFile; date: string } | null;
+  onFix(file: PostFile): void;
+}
+
+function ProblemList({ list, nameOf, fixOf, onFix }: ProblemListProps) {
   return (
     <ul className="files">
-      {list.slice(0, SHOWN_LINES).map((p, i) => (
-        <li key={`${i}:${p.post}`} data-post={p.post}>{tr("{post}：{problem}", { post: nameOf(p.post), problem: problemText(p) })}</li>
-      ))}
+      {list.slice(0, SHOWN_LINES).map((p, i) => {
+        const fix = fixOf(p);
+        return (
+          <li key={`${i}:${p.post}`} data-post={p.post}>
+            {tr("{post}：{problem}", { post: nameOf(p.post), problem: problemText(p) })}
+            {fix !== null && <button className="fix-date" onClick={() => onFix(fix.file)}>{tr("改成 {date}", { date: fix.date })}</button>}
+          </li>
+        );
+      })}
       {list.length > SHOWN_LINES && <li>{tr("…另外 {n} 項", { n: list.length - SHOWN_LINES })}</li>}
     </ul>
   );

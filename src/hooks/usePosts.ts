@@ -14,6 +14,7 @@ export interface PostsOptions {
   active: boolean;
   current: string | null;
   jump: PostJump | null;
+  outsideEdits: number;
   onSelect(name: string | null): void;
   onFilesChanged(): void;
 }
@@ -25,7 +26,7 @@ function newPostText(now: Date): string {
   return writePost(post, post.fields);
 }
 
-export function usePosts({ current, jump, onSelect, onFilesChanged }: PostsOptions) {
+export function usePosts({ current, jump, outsideEdits, onSelect, onFilesChanged }: PostsOptions) {
   const [timeZone, setTimeZone] = useState("Asia/Taipei");
   useEffect(() => { commands.siteInfo().then((info) => setTimeZone(info.time_zone), () => undefined); }, []);
   const [posts, setPosts] = useState<PostFile[]>([]);
@@ -84,20 +85,26 @@ export function usePosts({ current, jump, onSelect, onFilesChanged }: PostsOptio
 
   const stateRef = useRef(state);
   useEffect(() => { stateRef.current = state; }, [state]);
-  useEffect(() => {
-    const onFocus = () => {
-      const before = stateRef.current;
-      void refresh().then((list) => {
-        const now = stateRef.current;
-        if (list === null || now === null || now.name === null || now !== before) return;
-        const file = list.posts.find((p) => p.name === now.name);
-        if (file !== undefined) reload(file);
-        else if (canReload(now) && !list.unreadable.includes(`${now.name}.md`)) openFile(null);
-      });
-    };
-    window.addEventListener("focus", onFocus);
-    return () => window.removeEventListener("focus", onFocus);
+  const recheck = useCallback(() => {
+    const before = stateRef.current;
+    void refresh().then((list) => {
+      const now = stateRef.current;
+      if (list === null || now === null || now.name === null || now !== before) return;
+      const file = list.posts.find((p) => p.name === now.name);
+      if (file !== undefined) reload(file);
+      else if (canReload(now) && !list.unreadable.includes(`${now.name}.md`)) openFile(null);
+    });
   }, [refresh, reload, openFile]);
+  useEffect(() => {
+    window.addEventListener("focus", recheck);
+    return () => window.removeEventListener("focus", recheck);
+  }, [recheck]);
+  const seenEdits = useRef(outsideEdits);
+  useEffect(() => {
+    if (seenEdits.current === outsideEdits) return;
+    seenEdits.current = outsideEdits;
+    recheck();
+  }, [outsideEdits, recheck]);
 
   const ordered = useMemo(() => newestPosts(posts), [posts]);
 

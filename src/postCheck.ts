@@ -4,7 +4,8 @@ import { fromMarkdown } from "mdast-util-from-markdown";
 import { gfmFromMarkdown } from "mdast-util-gfm";
 import { gfm } from "micromark-extension-gfm";
 import type { Change, PostFile } from "./ipc/bindings";
-import { frontData, parsePost, POST_FONTS, type FrontError } from "./postFile";
+import { stampDate } from "./postDate";
+import { frontData, parsePost, POST_FONTS, writePost, type FrontError } from "./postFile";
 import { INKS } from "./postToolbar";
 import { tr } from "./i18n";
 
@@ -50,6 +51,34 @@ function readableEverywhere(source: string): boolean {
   if (m === null) return false;
   const [year, month, day, hour, minute, second] = m.slice(1, 7).map((x) => Number(x ?? 0));
   return month >= 1 && month <= 12 && day >= 1 && day <= daysIn(year, month) && hour <= 23 && minute <= 59 && second <= 59;
+}
+
+const pad = (n: number | string) => String(n).padStart(2, "0");
+
+function standardDate(value: unknown): string | null {
+  if (value instanceof Date) return Number.isNaN(value.getTime()) ? null : stampDate(value);
+  if (typeof value !== "string") return null;
+  const m = SLASH_DATE.exec(value) ?? SPACED_DATE.exec(value);
+  if (m !== null) {
+    if (!readableEverywhere(value)) return null;
+    const [year, month, day, hour, minute, second] = m.slice(1, 7).map((x) => Number(x ?? 0));
+    const zone = /([+-])(\d{2})(\d{2})$/.exec(value);
+    const seconds = second === 0 ? "" : `:${pad(second)}`;
+    if (zone === null) return stampDate(new Date(year, month - 1, day, hour, minute)).replace(/(T\d{2}:\d{2})/, `$1${seconds}`);
+    return `${year}-${pad(month)}-${pad(day)}T${pad(hour)}:${pad(minute)}${seconds}${zone[1]}${zone[2]}:${zone[3]}`;
+  }
+  if (/^\d{4}-\d{1,2}-\d{1,2}/.test(value)) return null;
+  const at = new Date(value);
+  return Number.isNaN(at.getTime()) ? null : stampDate(at);
+}
+
+export function dateFix(file: PostFile): { date: string; text: string } | null {
+  const front = frontData(file.text);
+  if (!front.ok || dateProblem(file.name, front.data.date, front.dateSource) === null) return null;
+  const date = standardDate(front.data.date);
+  const parsed = parsePost(file.text);
+  if (date === null || !parsed.ok) return null;
+  return { date, text: writePost(parsed.post, { ...parsed.post.fields, date }) };
 }
 
 function dateProblem(post: string, value: unknown, source: string | null): Problem | null {
