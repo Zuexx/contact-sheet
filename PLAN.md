@@ -56,6 +56,7 @@ zuexx 的照片與文字。一個 repo 兩個部分：
 - 2026-12-10 文章編輯器單位 3 `posts-editor`（分支 `feat/posts-editor`）：工具列「文章」模式：左邊文章列表（新到舊、草稿標示、讀不了的檔案列出來）、上面表單（標題、日期時間、摘要、網址、草稿、封面、文末印樣）、下面 Markdown 文字框。停止輸入 0.5 秒自動存，新文章打第一個字才建檔（網址是今天，重複加 `-2`）；檔案在 app 外被改過時停下來讓 user 選「用檔案裡的版本／用 app 裡的版本」，不是 UTF-8 或被刪掉也停下來；回到前景重讀；改網址＝改檔名（已發布的鎖住）；刪除先確認。狀態機 `src/postSave.ts`（vitest），e2e `post-new`／`post-conflict`／`post-delete`／`post-slug`。獨立審查 4 條發現全修（`.decisions/audit-posts-editor.md`）：在格狀時外面改的文章回來點開不再是舊內容（回到前景一律重讀、點開時再讀一次）；CRLF 文章改一個字不再整段變 LF；改了又改回原樣時待發布數回到 0（新指令 `pending_changes`，只跑 `git status`）；網址和 `-2` 都被外面先建時用 `-3`。另外照 user 說的，非 UTF-8（Big5、UTF-16 等）的文章直接解開顯示、改了就存成 UTF-8（`encoding_rs`＋`chardetng`），照片移除也認得這種文章。e2e 加 `post-outside`
 
 - 2026-12-10 user 看過「文章」模式截圖後改範圍：保留 Markdown 文字框，加工具列（Markdown 常用格式、四種固定顏色、連結、插入圖片），每篇文章選一種字型（思源宋體、霞鶩文楷、芫荽，從 Google Fonts 下載跟網站一起部署），**不做預覽**。計畫的單元改成 4 `posts-toolbar`、5 `posts-strip`（照片條）、6 `posts-links`
+- 2026-12-11 新文章網址跟著日期（分支 `feat/post-date-slug`，user 要貼舊文章）：網址還是日期形狀（`2026-12-11`、`2026-12-11-2`）而且沒發布時，日期改到別天就換成那天（`postSlug.ts` 的 `followDate`，那天已有就加 `-2`）；還沒建檔直接用新網址，已建檔就改檔名。同一天只改時間、自己取的網址、已發布的都不換。vitest 312 → 322、e2e 加 `post-date-slug`（18 個流程）
 
 ## 待辦
 - app 文章編輯器也能改關於頁 `site/src/pages/about.md`（user 2026-12-10：先不做，不在發布的三個資料夾內、不能放照片）
