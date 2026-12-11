@@ -150,3 +150,8 @@ export function commitAll(repo: string, subject: string) {
   git(repo, "add", "-A");
   git(repo, "commit", "-q", "-m", subject);
 }
+
+export function pushMain(repo: string) {
+  git(repo, "push", "-q", "origin", "main");
+  git(repo, "fetch", "-q", "origin");
+}

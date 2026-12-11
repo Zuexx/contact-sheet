@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import type { Ctx } from "../harness.ts";
 import { expect } from "../expect.ts";
-import { addOrigin, commitAll, makeRepo, postFile, sixPhotos, writePost } from "../repo.ts";
+import { addOrigin, commitAll, makeRepo, postFile, pushMain, sixPhotos, writePost } from "../repo.ts";
 
 const DRAFT = "---\ntitle: 草稿這篇\ndate: 2026-12-09T09:00+08:00\ndraft: true\n---\n內文\n";
 
@@ -37,4 +37,17 @@ export default async ({ s, shot, openRepo, untilGit, log }: Ctx) => {
   await untilGit(() => readFileSync(postFile(repo, "winter-walk"), "utf8").endsWith("---\n改名後再寫\n"), { css: ".post-status", text: "已存" }, "改名後自動存寫到新檔");
   expect(existsSync(postFile(repo, "draft-one")), false, "沒有把舊檔寫回來");
   log("改名後打字存到新檔");
+
+  await s.type(".post-form input.post-slug", "winter-walk-2");
+  await s.exec(`document.querySelector(".post-form input.post-slug").blur();`);
+  await untilGit(() => existsSync(postFile(repo, "winter-walk-2")) && !existsSync(postFile(repo, "winter-walk")), { css: ".post-list .post-item.current", text: "草稿這篇" }, "離開網址欄就套用");
+  log("網址欄打完離開，不用按改網址也會改檔名");
+
+  await s.type(".post-form input.post-slug", "Bad Name");
+  commitAll(repo, "publish");
+  pushMain(repo);
+  await s.exec(`window.dispatchEvent(new Event("focus"));`);
+  await s.wait(".post-form .slug-note", "已發布");
+  expect(await s.exec<string>(`return document.querySelector(".post-form input.post-slug").value;`), "winter-walk-2", "發布後網址欄顯示真的網址，不是沒套用的字");
+  log("沒套用的網址在發布後不會留在欄位裡");
 };

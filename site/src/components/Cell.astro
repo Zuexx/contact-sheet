@@ -8,13 +8,15 @@ interface Props {
   frame: string;
   meta?: string;
   title?: string;
+  words?: string;
   eager?: boolean;
 }
-const { href, photo, frame, meta = '', title, eager = false } = Astro.props;
+const { href, photo, frame, meta = '', title, words = '', eager = false } = Astro.props;
 ---
 
 <a class="cell" href={href}>
-  <div class="shot" style={photo ? `background:${photo.color} url(${photo.placeholder}) center/cover` : undefined}>
+  <div class:list={['shot', { words: !photo }]} style={photo ? `background:${photo.color} url(${photo.placeholder}) center/cover` : undefined}>
+    {!photo && words && <p>{words}</p>}
     {photo && (
       <img
         src={src(photo, 640)}
