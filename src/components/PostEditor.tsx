@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { tr } from "../i18n";
 import type { PostError } from "../ipc/bindings";
 import { bodyOf, withBody, withFields } from "../postEdit";
@@ -95,6 +95,7 @@ export function PostEditor({ api, editor, photos, others, onDelete }: Props) {
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const parsed = parsePost(editor.text);
+  const library = useMemo(() => new Map(photos.map((p) => [p.id, p])), [photos]);
   const toolbar = usePostToolbar((body) => api.edit(withBody(editor.text, body)));
   const [picking, setPicking] = useState(false);
   const used = photosOf(editor.text);
@@ -128,6 +129,7 @@ export function PostEditor({ api, editor, photos, others, onDelete }: Props) {
           slug={editor.slug}
           published={editor.published}
           others={others}
+          library={library}
           renameError={renameError}
           onFields={(fields) => {
             setFields(fields);
