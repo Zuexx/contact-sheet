@@ -65,9 +65,10 @@ function SlugField({ slug, published, others, renameError, onRename }: SlugProps
         <input
           id="post-slug"
           className={`post-slug mono${problem !== null && !published ? " bad" : ""}`}
-          value={slugInput}
+          value={published ? slug : slugInput}
           readOnly={published}
           onChange={(e) => setSlugInput(e.target.value)}
+          onBlur={apply}
           onKeyDown={(e) => { if (e.key === "Enter") apply(); }}
         />
         {!published && <button className="slug-apply" disabled={!canApply} onClick={apply}>{tr("改網址")}</button>}

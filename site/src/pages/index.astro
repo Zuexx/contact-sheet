@@ -3,6 +3,7 @@ import Base from '../layouts/Base.astro';
 import Cell from '../components/Cell.astro';
 import { getPosts, coverOf, camerasOf } from '../lib/posts';
 import { fmtPostDate } from '../lib/dates';
+import { cellMeta, excerpt } from '../lib/excerpt';
 import { timeZone } from '../data/site.json';
 
 const posts = await getPosts();
@@ -30,8 +31,9 @@ const n = posts.length;
           href={`/posts/${post.id}/`}
           photo={coverOf(post)}
           frame={String(n - i).padStart(2, '0') + 'A'}
-          meta={`${fmtPostDate(post.data.date, timeZone)} · ${camerasOf(post).join(' / ')}`}
+          meta={cellMeta(fmtPostDate(post.data.date, timeZone), camerasOf(post))}
           title={post.data.title + (post.data.draft ? '（草稿）' : '')}
+          words={excerpt(post.data.description ?? '', post.body ?? '')}
           eager={i < 6}
         />
       ))}
