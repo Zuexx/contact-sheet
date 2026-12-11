@@ -2,6 +2,7 @@ import { tr } from "../i18n";
 import { singleSize, type Photo } from "../library";
 import { useWindowWidth } from "../hooks/useWindowWidth";
 import { EditPanel } from "./EditPanel";
+import type { PostUses } from "../postUse";
 import { PhotoImage } from "./PhotoImage";
 
 const STRIP_REACH = 20;
@@ -13,9 +14,10 @@ interface Props {
   onSelect(id: string): void;
   onSaved(record: Photo): void;
   onRemoved(id: string): void;
+  uses: PostUses;
 }
 
-export function Single({ photos, photo, unpublished, onSelect, onSaved, onRemoved }: Props) {
+export function Single({ photos, photo, unpublished, onSelect, onSaved, onRemoved, uses }: Props) {
   const width = useWindowWidth();
   const at = photos.findIndex((p) => p.id === photo.id);
   const strip = photos.slice(Math.max(0, at - STRIP_REACH), at + STRIP_REACH + 1);
@@ -28,7 +30,7 @@ export function Single({ photos, photo, unpublished, onSelect, onSaved, onRemove
           </div>
         </div>
         <div className="single-side">
-          <EditPanel key={photo.id} photo={photo} preview={false} onSaved={onSaved} onRemoved={onRemoved} />
+          <EditPanel key={photo.id} photo={photo} preview={false} onSaved={onSaved} onRemoved={onRemoved} uses={uses} />
           <p className="hint">{tr("← → 換張 · Esc 回格狀")}</p>
         </div>
       </div>

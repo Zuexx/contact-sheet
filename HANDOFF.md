@@ -1,6 +1,78 @@
 # Contact Sheet 交接
 
 ## 下一個 session（2026-12-11，模型：opus）
+- 目標：修文章編輯器單元 6 `posts-links` 的審查發現，合進 main。報告 `contact-sheet/.decisions/audit-posts-links.md`（gitignored）。照 Home `.claude/skills/pstack/SKILL.md`「新的實作 session 收到報告後」逐條判斷：成立的先寫會紅的測試再修；不修的寫明理由進計畫單元 6「實作完和上面寫的不一樣的地方」。
+- 現況：worktree `contact-sheet/.claude/worktrees/posts-links`，分支 `feat/posts-links`（沒 push、沒開 PR），實作 `894df11`＋交接 `3cd6b50`，從 main `b31a34c` 長出來。審查沒改程式，worktree 沒有沒提交的改動（暫時的 e2e 流程已刪）。`src-tauri/target/debug/bridge` 是指到 main 的 symlink（清 worktree 前刪）。上次本機全測：vitest 437、cargo lib 189（另 1 個 `--release`）、bridge 16；build、lint、clippy、deny 過；`pnpm e2e:browser` 22 個流程過。main 工作目錄的這份 `contact-sheet/HANDOFF.md` 是未提交的新版：複製進 worktree 一起提交，main 再 `git checkout HANDOFF.md`。
+- 四條發現（細節、重現在報告；腳本在 `contact-sheet/.decisions/audit-posts-links-probe/`）：
+  1. （中）參考式圖片：`[r]: photo&#58;<id>`、`[r]: photo\:<id>`、定義放在引言／清單裡、`[r]: ./a.jpg`（本機圖片）→ `problems()` 空、`astro build` 失敗。方向：用 remark（mdast）解析內文取 `image`／`imageReference`＋`definition`，不要再靠 regex。
+  2. （中）`site/src/content/posts/` 子資料夾裡的 `.md`：網站 `glob('**/*.md')` 會讀，`posts::list` 只讀第一層 → 完全不檢查，建置失敗。
+  3. （中低）日期 `"December 10, 2026 at 2:30 PM"`、`"2026-12-10T14:30:60"`：app（WebKit JSC）`new Date` 讀得了 → 只給 `oddDate` 提醒、照樣能發布；網站（Node V8）讀不了 → 建置失敗。vitest 在 Node 跑，測不到（Node 裡是 `badDate`）。方向：不靠引擎的 `new Date`，用固定規則判斷。
+  4. （低）檔名 slugify 後是空的（`!!!.md`、`🎉.md`）→ `ID must be a non-empty string`；`slug: ../x` → `NoMatchingStaticPathFound`。只有外面放進來的檔會這樣；值不值得修自己判斷。
+- 下一步：讀報告 → 逐條判斷 → 先寫會紅的測試（vitest `postCheck.test.ts`；發現 2 可能要 Rust `posts_tests.rs` 或 vitest）→ 修 → 用 `.decisions/audit-posts-links-probe/probe.ts` 在暫存 `site/` 複本重跑確認（用法在報告「重現方式」；腳本裡 import 的絕對路徑指到這個 worktree 的 `src/postCheck.ts`，發現 2 的案例要改成把子資料夾的檔也交給 `problems()` 或照新介面改）；發現 3 用報告寫的 JSC 打包法在 `jsc` 裡跑一次 → `pnpm build && pnpm test && pnpm test:rust && pnpm lint && pnpm lint:rust && pnpm deny`、`pnpm e2e:browser` 全過 → 計畫 `contact-sheet/docs/plans/2026-12-10-post-editor.md` 單元 6「不一樣的地方」補修審查、PLAN.md「目前進度」加單元 6 一行（附審查結果）→ commit（`git commit -F <檔>`，pre-commit 幾分鐘，`run_in_background`）→ merge main → push → PR（`gh pr create --body-file`，附測試數字）→ CI 全過 → `gh pr merge <n> --merge --repo Zuexx/contact-sheet`（單獨一行）→ 清 worktree（先刪 bridge symlink）→ 收尾把「給 user 的」列給 user。
+- 已定案（user，不要再問）：
+  - 規格全部；單元 3 看過截圖後改的範圍（不做預覽、四種顏色、每篇一種字型、不插入照片以外的檔案）。
+  - 單元 4 工具列、網站字型；單元 5 照片條：user 看過截圖說可以（2026-12-11）。
+  - 新文章網址跟著日期（#35）。
+- agent 決定、user 沒逐項確認（收尾時列給 user）：
+  - **擋下 vs 只提醒**：會讓建置失敗的和規格說要擋的停用發布鍵；不認得的 `ink-`、形狀不對但讀得了的日期只提醒。發現 3 顯示「只提醒」的日期不保證建置會過，改日期判斷時連同這個分界給 user 看。
+  - 發布檢查掃全部文章：一篇外面放進來的壞文章會擋住所有發布（和網站建置一致）。
+  - 計畫單元 6「實作完和上面寫的不一樣的地方」其他條；單元 5 的「插入圖片」不開視窗、結尾多空一行、表單的封面／文末印樣顯示 id 文字（user 要再改）。
+- 注意：
+  - 跑 cargo 前 `export CARGO_TARGET_DIR=/Users/zuexx/Documents/labs/ai-projects/contact-sheet/src-tauri/target`。動了 `src-tauri/` 就不能用 main 的 bridge symlink：刪 symlink、`cargo build --manifest-path src-tauri/Cargo.toml --features bridge` 自己編。只跑幾個 e2e：`pnpm exec vite build --logLevel warn` 後 `node e2e/run-browser.ts --no-build <flow>`。
+  - 暫存 `site/` 複本：`rsync -a --exclude node_modules --exclude dist --exclude .astro <worktree>/site/ <暫存>/site/` 再 symlink `node_modules`。不要在 worktree 的 `site/src/content/posts/` 放測試文章。
+  - 網站的 `inlineIds`（`site/src/lib/posts.ts`）掃原始內文的 `](photo:<id>)`，HTML 註解、程式碼裡的也算（建置會失敗），app 的檢查要保留這個行為。
+  - e2e 的 `s.type` 是整個換掉（fill）；尾端打字用 `execCommand("insertText")`。發布視窗的 e2e 用本機 bare repo，不要對真的 GitHub 發布、不要推 `content`。不要跑 `tsc -b`。`cargo fmt --check` 本來就不過。repo 是 public。元件裡不能寫 effect。介面文字 `tr("中文")`，英文放 `src/locales/en.ts`。
+
+## 2026-12-11 文章編輯器單元 6 審查時的紀錄（4 條發現，見 `.decisions/audit-posts-links.md`）
+- 結果：在暫存 `site/` 複本跑真的 `astro build`（約 45 個新案例）、JSC／V8 比 42 個日期字串、在 JSC 跑打包的 `problems()`、暫時 e2e 流程（`jump` 衝突／已刪、快速切模式，已刪）。捨棄的懷疑寫在報告。下面是這個 session 開始時拿到的交接。
+- 目標：獨立審查文章編輯器單元 6 `posts-links`（照片編輯欄「用在」、發布前檢查、草稿提醒、`commitMessage` 分新增／更新／刪除文章）。你沒看過實作過程，照 Home `.claude/skills/pstack/SKILL.md`「拷問改動」做：試著弄壞、每個發現用實際執行證明，只報不改。報告寫 `contact-sheet/.decisions/audit-posts-links.md`（目標、發現附重現方式、捨棄的懷疑）。
+- 現況：worktree `contact-sheet/.claude/worktrees/posts-links`，分支 `feat/posts-links`（沒 push、沒開 PR），實作 `894df11`＋這份交接的 commit，從 main `b31a34c` 長出來。沒有沒提交的改動。worktree 已經 `pnpm install`、`site/` 已經 `npm ci`；`src-tauri/target/debug/bridge` 是指到 main 的 symlink（這個分支沒動 `src-tauri/`，可以直接用；清 worktree 前刪）。本機全測：vitest 437（401 → 437）、cargo lib 189（另 1 個 `--release`）、bridge 16；build、lint、clippy、deny 過；`pnpm e2e:browser` 22 個流程全過（`post-publish`、`post-used` 是新的）。commit 時 pre-commit `pnpm check` 也過。沒動 `site/`。
+- 範圍：`git diff b31a34c..feat/posts-links`。新檔 `src/postCheck.ts`(+test)、`src/hooks/usePostList.ts`、`e2e/flows/post-publish.ts`、`post-used.ts`；改 `src/postFile.ts`（`frontData`）、`src/postUse.ts`（`mentions`、`usedIn`、`usesOf`）、`src/commitMessage.ts`、`src/App.tsx`、`src/components/EditPanel.tsx`／`Single.tsx`／`PublishDialog.tsx`／`PostEditor.tsx`（`frontProblem` 搬到 `postCheck.ts`）、`src/hooks/usePosts.ts`（`jump`）、`src/hooks/usePublish.ts`（`show` 先清 `snapshot`、`syncMain` 失敗也重讀）。計畫 `contact-sheet/docs/plans/2026-12-10-post-editor.md`「### 6. `posts-links`」和底下「實作完和上面寫的不一樣的地方」；規格 `contact-sheet/docs/specs/2026-12-10-post-editor-design.md`「反目標」「欄位」。
+- 審查重點：
+  - 反目標「發布會讓網站建置失敗的文章」：`problems()` 沒有擋下（空的，或只有 `warnsOnly` 的 `oddDate`／`badInk`）的寫法，真的 `astro build` 都會過嗎。實作時的實測腳本在 `contact-sheet/.decisions/posts-links-buildcheck.ts`（gitignored；用法：把 worktree 的 `site/` 複製到暫存資料夾、`node_modules` symlink 過去，`<worktree>/node_modules/.bin/jiti posts-links-buildcheck.ts <暫存>/site [案例名…]`；腳本裡 import `postCheck.ts` 的絕對路徑指到這個 worktree），27 個案例結果寫在計畫「不一樣的地方」最後的「實測」。再想想沒測到的：Markdown 裡其他會變成 `<img>` 的寫法、跳脫字元、`photo:` 大寫、HTML 註解、程式碼區塊、別的 frontmatter 寫法（BOM、`---` 前有空行、TOML）、日期在 JavaScriptCore（app 是 WebKit）和 V8（網站建置是 Node）判斷不一樣的字串。
+  - 擋下 vs 只提醒的分界（見下面「agent 決定」）是否合理；只提醒的會不會其實讓建置失敗。
+  - 「用在」：和後端 `store::mentions` 結果一致（共用 `src-tauri/tests/fixtures/mentions.json`）；列表什麼時候會是舊的（在文章模式改了內容再切回格狀、外面改了檔案、發布後）；`jump` 在衝突、新文章還沒建檔、跳到同一篇、跳到已刪的文章時。
+  - 發布視窗：重讀文章前能不能按發布（`snapshot` 為 null 時不能）；`list_posts` 失敗時停用；改網址算「新增＋刪除」的 commit 訊息。
+- 下一步：審查 → 報告 → `/next-session --repo contact-sheet --task fix --name "文章編輯器 單位6 修審查"`。修審查的 session：成立的先寫會紅的測試再修 → 全測 → 計畫補「不一樣的地方」、PLAN.md 單元 6 那行補審查結果 → commit → merge main → push → PR（`gh pr create --body-file`，附測試數字）→ CI 全過 → `gh pr merge <n> --merge --repo Zuexx/contact-sheet`（單獨一行）→ 清 worktree（先刪 bridge symlink）。
+- 已定案（user，不要再問）：
+  - 規格全部；單元 3 看過截圖後改的範圍（不做預覽、四種顏色、每篇一種字型、不插入照片以外的檔案）。
+  - 單元 4 工具列、網站字型；單元 5 照片條：user 看過截圖說可以（2026-12-11）。
+  - 新文章網址跟著日期（#35）。
+- agent 決定、user 沒逐項確認（收尾時列給 user）：
+  - **擋下 vs 只提醒**：實作途中 side agent 提醒 user「發布前檢查比網站本身嚴，user 要貼舊文章，一篇不合格就擋住全部發布（連只發照片也不行）」。agent 跑了真的 `astro build` 後改成：會讓建置失敗的（frontmatter／欄位型別、字型、`new Date()` 讀不了的日期、找不到的照片、`./a.jpg` 這種本機圖片）和規格說要擋的（空標題；找不到的照片，草稿也擋）停用發布鍵；建置會過的只提醒、照樣能發布（不認得的 `ink-`、不是 `2026-12-10T14:30+08:00` 形狀但讀得了的日期如 `2026/12/10`）。檢查還是掃全部文章（網站建置也是全部）。user 還沒回覆這個分界。
+  - 計畫單元 6「實作完和上面寫的不一樣的地方」其他條（`frontData` 照 Astro 的 `toJS`、`App` 另一份 `usePostList`、`jump`、HTML `<img src="photo:…">` 也擋）。
+  - 單元 5 的：「插入圖片」不開視窗、插入後結尾多留一個空行；表單的封面／文末印樣還是顯示 id 文字，沒放縮圖——user 要再改。
+- 注意：
+  - 跑 cargo 前 `export CARGO_TARGET_DIR=/Users/zuexx/Documents/labs/ai-projects/contact-sheet/src-tauri/target`。只跑幾個 e2e 流程：`pnpm exec vite build --logLevel warn` 後 `node e2e/run-browser.ts --no-build <flow>`；暫時的審查流程用完刪掉。
+  - e2e 的 `s.type` 是整個換掉（fill）。在尾端真的打字用 `el.setSelectionRange(el.value.length, el.value.length); document.execCommand("insertText", false, t)`。回到前景：`window.dispatchEvent(new Event("focus"))`。
+  - 發布視窗的 e2e 用本機 bare repo（`addOrigin`），不要對真的 GitHub 發布、不要推 `content`。
+  - 不要跑 `tsc -b`。`cargo fmt --check` 本來就不過。repo 是 public。
+  - main 工作目錄的 `contact-sheet/HANDOFF.md` 是這份交接的未提交副本；`git pull` main 前先 `git checkout HANDOFF.md`。
+
+## 2026-12-11 文章編輯器單元 6 實作時的紀錄（已 commit：`feat/posts-links` `894df11`，交給審查）
+- 結果：做完、測試全過（數字見上面）。實作途中 side agent 轉來的提醒（檢查太嚴會卡住舊文章）處理成「擋下 vs 只提醒」，見上面「agent 決定」。下面是這個 session 開始時拿到的交接。
+- 目標：實作文章編輯器單元 6 `posts-links`（照片編輯欄的「用在：〈文章〉」可跳轉、發布前檢查擋空標題／找不到的照片／壞 frontmatter／不認得的 `ink-`／`font:`、草稿提醒、`commitMessage` 分新增／更新／刪除文章）。計畫標「審查」：做完 commit、**不開 PR**，交給獨立審查 session。
+- 現況：main 在 `b31a34c`（#37 單元 5 照片條合併），沒有開著的 worktree、PR 或分支。main 工作目錄只有這份 `contact-sheet/HANDOFF.md` 沒提交（開 worktree 時帶過去一起提交，main 再 `git checkout HANDOFF.md`）。#37 CI 全過（mac、windows、e2e-app、site、deny）。最後一次本機全測（#37）：vitest 401、cargo lib 189（另 1 個 `--release`）、bridge 16；build、lint、clippy、deny 過；`pnpm e2e:browser` 20 個流程（`post-photo` 是新的）。
+- 下一步：讀計畫 `contact-sheet/docs/plans/2026-12-10-post-editor.md`「資料形狀／前端」（`postUse.ts` 的 `mentions`／`usedIn`、`postCheck.ts` 的 `Problem`／`problems`）、「### 6. `posts-links`」（含審查重點：`problems()` 說沒問題的寫法真的 `cd site && npm run build` 不會失敗）、單元 5 底下「實作完和上面寫的不一樣的地方」（`photosOf(text)` 收整份文字、`inlinePhotos`），規格 `contact-sheet/docs/specs/2026-12-10-post-editor-design.md`「反目標」「欄位」；程式 `src/postUse.ts`（已有 `photosOf`、`inlinePhotos`）、`src-tauri/tests/fixtures/mentions.json`（`mentions` 共用案例）、`src-tauri/src/photo/store.rs` 的 `mentions`、`src/components/EditPanel.tsx`、`src/components/PublishDialog.tsx`、`src/hooks/usePublish.ts`、`src/commitMessage.ts`、`src/App.tsx`（`selectPost`、`postFilesChanged`）、`src/hooks/usePosts.ts`、`site/src/content.config.ts`（`font` enum）、`site/src/lib/rehype-photos.ts`（找不到照片時建置失敗）→ 開 worktree `contact-sheet/.claude/worktrees/posts-links`（分支 `feat/posts-links`）→ 先寫會紅的 vitest（`postCheck`、`usedIn` 讀共用案例、`commitMessage`）→ 實作 → e2e `post-publish`、`post-used` → `pnpm build && pnpm test && pnpm test:rust && pnpm lint && pnpm lint:rust && pnpm deny`、`pnpm e2e:browser` 全過（動到網站就 `cd site && npm run check`）→ 計畫單元 6 補「實作完和上面寫的不一樣的地方」、PLAN.md「目前進度」加一行 → commit（`git commit -F <檔>`，不 push、不開 PR）→ `/next-session --repo contact-sheet --task review --name "文章編輯器 單位6 審查"`（審查照 Home pstack「拷問改動」，報告寫 `contact-sheet/.decisions/audit-posts-links.md`）。
+- 已定案（user，不要再問）：
+  - 規格全部；單元 3 看過截圖後改的範圍（不做預覽、四種顏色、每篇一種字型、不插入照片以外的檔案）。
+  - 單元 4 工具列、網站字型；單元 5 照片條：user 看過截圖說可以（2026-12-11）。
+  - 新文章網址跟著日期（#35）。
+- agent 決定、user 沒逐項確認：計畫單元 4、5「實作完和上面寫的不一樣的地方」（單元 5：「插入圖片」不開視窗、用照片條提示；插入後結尾多留一個空行；表單的封面／文末印樣還是顯示 id 文字，沒放縮圖——user 要再改）。
+- 注意：
+  - 跑 cargo 前 `export CARGO_TARGET_DIR=/Users/zuexx/Documents/labs/ai-projects/contact-sheet/src-tauri/target`（共用 main 的快取）。e2e 要 bridge：`mkdir -p src-tauri/target/debug && ln -sf /Users/zuexx/Documents/labs/ai-projects/contact-sheet/src-tauri/target/debug/bridge src-tauri/target/debug/bridge`（沒動 `src-tauri/` 時可用；有動就自己 build），清 worktree 前刪。`pnpm exec vite build --logLevel warn` 後 `node e2e/run-browser.ts --no-build <flow>` 只跑一個流程。
+  - 根目錄 node_modules 在 worktree 裡跑 `pnpm install --frozen-lockfile`（不要 symlink）；`site/` 也可以在 worktree 裡 `npm ci`（gitignored）。
+  - 插入照片要能 ⌘Z：沿用 `usePostToolbar.ts` 的 `replaceIn`（`execCommand("insertText")` 只換有變的那段）。純函式在 LF 上做，寫回走 `withBody`。
+  - e2e 的 `s.type` 是整個換掉（fill）。在尾端真的打字用 `el.setSelectionRange(el.value.length, el.value.length); document.execCommand("insertText", false, t)`。React 受控的 input／select 要設值：`Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(el, v)` 再 `dispatchEvent(new Event("input"|"change", { bubbles: true }))`。輸入框裡按 Enter 要 `preventDefault`，不然焦點回到文字框時會多一個換行（單元 4 踩過）。
+  - Windows CI 的 git 會 `autocrlf`：e2e 範例檔要原樣的放 `e2e/fixtures/posts/`（`.gitattributes` 已標 binary）。
+  - 不要跑 `tsc -b`。元件裡不能寫 effect（`niwa/effects-in-hooks-dir`）。介面文字 `tr("中文")`，英文放 `src/locales/en.ts`；`tr` 的字串不能夾硬寫的全形括號，用 `{label}` 樣板。
+  - commit 訊息用檔案（`git commit -F <檔>`）；pre-commit 跑 `pnpm check` 要幾分鐘，用 `run_in_background`。
+  - `gh pr checks --watch` 在 checks 還沒註冊時會直接結束（先 `sleep 20`）；GitHub macOS runner 排不到就 `gh run rerun <id> --failed`。不要自己推 `content` 分支，也不要對真的 GitHub repo 跑發布。`cargo fmt --check` 本來就不過。repo 是 public。
+  - e2e 換一個 repo 測：`await openRepo(makeRepo(...)); await reset();`（`post-photo` 的 1,000 張那段）。照片條格子 `.post-strip .strip-cell[data-id=…]`，假照片 `sixPhotos()` 不是照時間排的，期望順序要自己排。
+  - 發布視窗的 e2e 用本機 bare repo（看 `e2e/flows/publish.ts`、`publish-blocked.ts`），不要對真的 GitHub 發布。
+
+## 2026-12-11 文章編輯器單元 5 實作時的紀錄（已合：#37）
+- 結果：單元 5 `posts-strip` 做完，截圖用 artifact 網頁給 user 看，user 說可以，#37 合。細節見計畫單元 5「不一樣的地方」和 PLAN.md。下面是這個 session 開始時拿到的交接。
 - 目標：實作文章編輯器單元 5 `posts-strip`（照片條：插入照片、加到文末印樣、設為封面、「只看這篇用到的」；工具列的「插入圖片」按鈕），截圖給 user 看照片條的觀感，合進 main。
 - 現況：main 在 `8f690dd`（#36 單元 4 工具列合併；#35 新文章網址跟著日期合併），沒有開著的 worktree、PR 或分支。main 工作目錄只有這份 `contact-sheet/HANDOFF.md` 沒提交（開 worktree 時帶過去一起提交，main 再 `git checkout HANDOFF.md`）。#35、#36 CI 全過（mac、windows、e2e-app、site、deny）。最後一次本機全測（合 #35 後的工具列分支）：vitest 371、cargo lib 189（另 1 個 `--release`）、bridge 16；build、lint、clippy、deny 過；`pnpm e2e:browser` 19 個流程（`post-toolbar`、`post-date-slug` 是新的）；`cd site && npm run check` 過。
 - 下一步：讀計畫 `contact-sheet/docs/plans/2026-12-10-post-editor.md`「資料形狀／前端」（`insertPhoto`、`photosOf`、`visibleRange`）、「### 5. `posts-strip`」、單元 4 底下「實作完和上面寫的不一樣的地方」（「插入圖片」按鈕留給單元 5、`execCommand` 改文字框才能 ⌘Z），規格 `contact-sheet/docs/specs/2026-12-10-post-editor-design.md`「照片條」；程式 `src/components/PostEditor.tsx`、`PostToolbar.tsx`、`src/hooks/usePostToolbar.ts`（`replaceIn`）、`src/postToolbar.ts`、`src/components/PostForm.tsx`（封面、文末印樣欄位）、格狀的虛擬捲動（`src/library.ts`）、`e2e/flows/many.ts` → 開 worktree `contact-sheet/.claude/worktrees/posts-strip`（分支 `feat/posts-strip`）→ 先寫會紅的 vitest → 實作 → e2e `post-photo` → `pnpm build && pnpm test && pnpm test:rust && pnpm lint && pnpm lint:rust && pnpm deny`、`pnpm e2e:browser` 全過 → 截圖給 user（等 user 看觀感）→ 計畫單元 5 補「實作完和上面寫的不一樣的地方」、PLAN.md「目前進度」加一行 → PR（`gh pr create --body-file`，附測試數字和 1,000 張切到文章模式的時間）→ CI 全過 → `gh pr merge <n> --merge --repo Zuexx/contact-sheet`（單獨一行）→ 清 worktree → `/next-session --repo contact-sheet --task impl --name "文章編輯器 單位6 實作"`（單元 6 `posts-links`，計畫標「審查」：做完交審查，不開 PR）。

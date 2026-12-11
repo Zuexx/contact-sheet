@@ -163,11 +163,13 @@ export type Posts = Posts_Serialize | Posts_Deserialize;
 
 export type Posts_Deserialize = {
 	posts: PostFile_Deserialize[],
+	nested: PostFile_Deserialize[],
 	unreadable: string[],
 };
 
 export type Posts_Serialize = {
 	posts: PostFile_Serialize[],
+	nested: PostFile_Serialize[],
 	unreadable: string[],
 };
 

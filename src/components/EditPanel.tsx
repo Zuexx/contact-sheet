@@ -8,15 +8,17 @@ import { useAutosave, type Text } from "../hooks/useAutosave";
 import { useClipboard } from "../hooks/useClipboard";
 import { useFlash } from "../hooks/useFlash";
 import { PhotoImage } from "./PhotoImage";
+import type { PostUses } from "../postUse";
 
 interface Props {
   photo: Photo;
   preview: boolean;
   onSaved(record: Photo): void;
   onRemoved(id: string): void;
+  uses: PostUses;
 }
 
-export function EditPanel({ photo, preview, onSaved, onRemoved }: Props) {
+export function EditPanel({ photo, preview, onSaved, onRemoved, uses }: Props) {
   const [text, setText] = useState<Text>({ title: photo.title, caption: photo.caption });
   const save = useCallback(async ({ title, caption }: Text) => {
     onSaved(await commands.updateText(photo.id, title, caption));
@@ -65,6 +67,16 @@ export function EditPanel({ photo, preview, onSaved, onRemoved }: Props) {
         {copied ? tr("已複製") : tr("複製 {syntax}", { syntax })}
       </button>
       {copyError !== null && <p className="error">{tr("複製失敗：{error}", { error: copyError })}</p>}
+      {uses.posts.length > 0 && (
+        <div className="used-in">
+          <span className="dim">{tr("用在：")}</span>
+          {uses.posts.map((p) => (
+            <button key={p.name} className="used-in-post" data-name={p.name} onClick={() => uses.open(p.name)}>
+              {p.title === "" ? p.name : tr("〈{title}〉", { title: p.title })}
+            </button>
+          ))}
+        </div>
+      )}
       <div className="remove">
         {confirming ? (
           <div className="remove-confirm">

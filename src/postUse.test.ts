@@ -1,5 +1,8 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { inlinePhotos, photosOf } from "./postUse";
+import type { PostFile } from "./ipc/bindings";
+import { inlinePhotos, mentions, photosOf, usedIn } from "./postUse";
 
 const post = (front: string, body: string) => `---\n${front}---\n${body}`;
 
@@ -28,5 +31,24 @@ describe("photosOf：這篇用到的照片", () => {
 describe("inlinePhotos：只看內文", () => {
   it("內文開頭是分隔線也不當成 frontmatter", () => {
     expect(inlinePhotos("---\n\n![](photo:a)\n\n---\n![](photo:b)\n")).toEqual(["a", "b"]);
+  });
+});
+
+describe("mentions：和 Rust store::mentions 同一份案例", () => {
+  const cases = JSON.parse(readFileSync(join(import.meta.dirname, "../src-tauri/tests/fixtures/mentions.json"), "utf8")) as { text: string; id: string; expected: boolean }[];
+  it("案例不是空的", () => {
+    expect(cases.length).toBeGreaterThan(5);
+  });
+  it.each(cases)("$text", ({ text, id, expected }) => {
+    expect(mentions(text, id)).toBe(expected);
+  });
+});
+
+describe("usedIn：哪些文章用到這張", () => {
+  const A = "3f2b8c1e-9a4d-4e7f-8b21-6c0d5e9a1f47";
+  const file = (name: string, text: string): PostFile => ({ name, text, version: "v", published: false, encoding: null });
+  it("照 mentions 判斷，保留原本順序", () => {
+    const posts = [file("b", `![](photo:${A})\n`), file("a", "沒有\n"), file("c", `---\ncover: ${A}\n---\n`), file("d", `photo:${A}2\n`)];
+    expect(usedIn(posts, A).map((p) => p.name)).toEqual(["b", "c"]);
   });
 });

@@ -367,7 +367,7 @@ fn post_commands_create_list_save_and_delete_through_the_bridge() {
     let list = b.invoke("list_posts", serde_json::json!({})).json();
     assert_eq!(
         list,
-        serde_json::json!({ "posts": [{ "name": "2026-12-10", "text": "---\ntitle: 新\n---\n", "version": version, "published": false, "encoding": null }], "unreadable": [] })
+        serde_json::json!({ "posts": [{ "name": "2026-12-10", "text": "---\ntitle: 新\n---\n", "version": version, "published": false, "encoding": null }], "nested": [], "unreadable": [] })
     );
 
     let pending = b.invoke("pending_changes", serde_json::json!({})).json();

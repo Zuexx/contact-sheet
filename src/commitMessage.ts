@@ -1,7 +1,7 @@
 import type { Change } from "./ipc/bindings";
 import { tr } from "./i18n";
 
-export interface Tally { added: number; replaced: number; captions: number; removed: number; posts: number }
+export interface Tally { added: number; replaced: number; captions: number; removed: number; postsAdded: number; postsUpdated: number; postsRemoved: number }
 
 const PHOTO_ID = "([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})";
 const DATA = new RegExp(`^site/src/data/photos/${PHOTO_ID}\\.json$`);
@@ -19,15 +19,21 @@ export function tally(changes: readonly Change[]): Tally {
     photos.set(id, fresh);
     return fresh;
   };
-  const posts = new Set<string>();
+  const posts = new Map<string, Change["kind"]>();
   for (const c of changes) {
     const data = DATA.exec(c.path);
     const image = IMAGE.exec(c.path);
     if (data) entry(data[1]).json = c.kind;
     else if (image && c.kind !== "Deleted") entry(image[1]).images = true;
-    else if (c.path.startsWith(POSTS)) posts.add(c.path);
+    else if (c.path.startsWith(POSTS)) posts.set(c.path, c.kind);
   }
-  const t: Tally = { added: 0, replaced: 0, captions: 0, removed: 0, posts: posts.size };
+  const kinds = [...posts.values()];
+  const t: Tally = {
+    added: 0, replaced: 0, captions: 0, removed: 0,
+    postsAdded: kinds.filter((k) => k === "Added").length,
+    postsUpdated: kinds.filter((k) => k === "Modified").length,
+    postsRemoved: kinds.filter((k) => k === "Deleted").length,
+  };
   for (const p of photos.values()) {
     if (p.json === "Added") t.added++;
     else if (p.json === "Deleted") t.removed++;
@@ -38,7 +44,7 @@ export function tally(changes: readonly Change[]): Tally {
 }
 
 export function pendingCount(t: Tally): number {
-  return t.added + t.replaced + t.captions + t.removed + t.posts;
+  return t.added + t.replaced + t.captions + t.removed + t.postsAdded + t.postsUpdated + t.postsRemoved;
 }
 
 export function commitMessage(t: Tally): string {
@@ -47,7 +53,9 @@ export function commitMessage(t: Tally): string {
     t.replaced > 0 ? tr("取代 {n} 張照片", { n: t.replaced }) : null,
     t.captions > 0 ? tr("更新 {n} 則說明", { n: t.captions }) : null,
     t.removed > 0 ? tr("移除 {n} 張照片", { n: t.removed }) : null,
-    t.posts > 0 ? tr("更新 {n} 篇文章", { n: t.posts }) : null,
+    t.postsAdded > 0 ? tr("新增 {n} 篇文章", { n: t.postsAdded }) : null,
+    t.postsUpdated > 0 ? tr("更新 {n} 篇文章", { n: t.postsUpdated }) : null,
+    t.postsRemoved > 0 ? tr("刪除 {n} 篇文章", { n: t.postsRemoved }) : null,
   ].filter((p): p is string => p !== null);
   if (parts.length === 0) return tr("更新網站內容");
   const text = parts.join(tr("、"));

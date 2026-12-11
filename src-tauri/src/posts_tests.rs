@@ -280,6 +280,23 @@ fn list_shows_only_markdown_files_at_the_top_of_the_posts_folder() {
 }
 
 #[test]
+fn list_reports_markdown_in_subfolders_separately_because_the_site_builds_them_too() {
+    let r = repo();
+    write_post(&r, "a.md", "a\n");
+    write_post(&r, "2024/old.md", "old\n");
+    write_post(&r, "2024/deep/older.md", "older\n");
+    write_post(&r, "2024/notes.txt", "x\n");
+    write_post(&r, "2024/.hidden.md", "h\n");
+    write_post(&r, ".git-like/x.md", "h\n");
+    std::fs::write(post_path(&r, "2024/big5.md"), [0xff, 0xfe, 0x00, 0xd8]).expect("write");
+    let list = posts::list(&r.paths).expect("list");
+    assert_eq!(list.posts.iter().map(|p| p.name.as_str()).collect::<Vec<_>>(), vec!["a"]);
+    let nested: Vec<(String, String)> = list.nested.into_iter().map(|p| (p.name, p.text)).collect();
+    assert_eq!(nested, vec![("2024/deep/older".into(), "older\n".into()), ("2024/old".into(), "old\n".into())]);
+    assert_eq!(list.unreadable, vec!["2024/big5.md".to_string()]);
+}
+
+#[test]
 fn list_of_a_missing_posts_folder_is_empty() {
     let r = repo();
     std::fs::remove_dir_all(r.paths.posts_dir()).expect("rm");

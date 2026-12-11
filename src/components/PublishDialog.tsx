@@ -3,17 +3,36 @@ import { commitMessage, tally } from "../commitMessage";
 import { fileLines } from "../publishFlow";
 import type { PublishApi } from "../hooks/usePublish";
 import { PublishSteps } from "./PublishStatus";
+import type { PostList } from "../hooks/usePostList";
+import { draftsIn, problems, problemText, warnsOnly, type Problem } from "../postCheck";
+import { entryOf } from "../postEdit";
 
 const SHOWN_LINES = 8;
 
-export function PublishDialog({ api }: { api: PublishApi }) {
+interface Props {
+  api: PublishApi;
+  posts: PostList;
+  photoIds: ReadonlySet<string>;
+}
+
+export function PublishDialog({ api, posts, photoIds }: Props) {
   if (!api.open) return null;
   const s = api.snapshot;
   const busy = api.phase === "committing" || api.phase === "pushing";
   const lines = s === null ? [] : fileLines(s.changes);
   const onMain = s?.branch === "main";
   const blocked = s !== null && s.blocked.length > 0;
-  const canPublish = s !== null && onMain && !blocked && s.changes.length > 0 && !busy;
+  const all = s === null ? [] : problems([...posts.posts, ...posts.nested], posts.unreadable, photoIds);
+  const found = all.filter((p) => !warnsOnly(p));
+  const warnings = all.filter(warnsOnly);
+  const titleOf = new Map(posts.posts.map((p) => [p.name, entryOf(p).title]));
+  const nameOf = (post: string) => {
+    const title = titleOf.get(post) ?? "";
+    return title === "" ? post : tr("〈{title}〉", { title });
+  };
+  const drafts = s === null ? [] : draftsIn(posts.posts, s.changes);
+  const postsOk = posts.error === null && found.length === 0;
+  const canPublish = s !== null && onMain && !blocked && postsOk && s.changes.length > 0 && !busy;
   return (
     <div className="scrim">
       <div className="dlg publish-dlg">
@@ -34,6 +53,28 @@ export function PublishDialog({ api }: { api: PublishApi }) {
                   </ul>
                 </>
               )}
+            {posts.error !== null && <p className="error post-problems">{tr("讀不到文章，沒辦法檢查：{error}", { error: posts.error })}</p>}
+            {found.length > 0 && (
+              <div className="error post-problems">
+                {tr("這些文章會讓網站建置失敗，修好才能發布：")}
+                <ProblemList list={found} nameOf={nameOf} />
+              </div>
+            )}
+            {warnings.length > 0 && (
+              <div className="warn post-warnings">
+                {tr("可以發布，但這些地方在網站上可能和你想的不一樣：")}
+                <ProblemList list={warnings} nameOf={nameOf} />
+              </div>
+            )}
+            {drafts.length > 0 && (
+              <div className="warn draft-note">
+                {tr("{n} 篇草稿會一起提交。草稿在 GitHub 上看得到，網站上看不到：", { n: drafts.length })}
+                <ul className="files">
+                  {drafts.slice(0, SHOWN_LINES).map((p) => <li key={p.name} data-post={p.name}>{nameOf(p.name)}</li>)}
+                  {drafts.length > SHOWN_LINES && <li>{tr("…另外 {n} 項", { n: drafts.length - SHOWN_LINES })}</li>}
+                </ul>
+              </div>
+            )}
             {s.outside.length > 0 && (
               <>
                 <div className="warn outside-note">{tr("另外有 {n} 個沒提交的檔案不在發布範圍，不會被提交：", { n: s.outside.length })}</div>
@@ -76,5 +117,16 @@ export function PublishDialog({ api }: { api: PublishApi }) {
         </div>
       </div>
     </div>
+  );
+}
+
+function ProblemList({ list, nameOf }: { list: readonly Problem[]; nameOf(post: string): string }) {
+  return (
+    <ul className="files">
+      {list.slice(0, SHOWN_LINES).map((p, i) => (
+        <li key={`${i}:${p.post}`} data-post={p.post}>{tr("{post}：{problem}", { post: nameOf(p.post), problem: problemText(p) })}</li>
+      ))}
+      {list.length > SHOWN_LINES && <li>{tr("…另外 {n} 項", { n: list.length - SHOWN_LINES })}</li>}
+    </ul>
   );
 }

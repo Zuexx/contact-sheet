@@ -1,7 +1,7 @@
 use std::collections::BTreeSet;
 use std::fs;
 use std::io;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use serde::Serialize;
 use sha2::{Digest, Sha256};
@@ -54,6 +54,7 @@ pub struct PostFile {
 #[derive(Serialize, specta::Type, Clone, Debug, PartialEq, Eq)]
 pub struct Posts {
     pub posts: Vec<PostFile>,
+    pub nested: Vec<PostFile>,
     pub unreadable: Vec<String>,
 }
 
@@ -124,24 +125,59 @@ fn published_names(paths: &RepoPaths) -> Result<BTreeSet<String>, PostError> {
         .collect())
 }
 
+fn nested_markdown(dir: &Path, prefix: &str, found: &mut Vec<(String, String)>) -> io::Result<()> {
+    for entry in fs::read_dir(dir)? {
+        let entry = entry?;
+        let file_name = entry.file_name().to_string_lossy().into_owned();
+        if file_name.starts_with('.') {
+            continue;
+        }
+        let path = format!("{prefix}{file_name}");
+        let kind = entry.file_type()?;
+        if kind.is_dir() {
+            nested_markdown(&entry.path(), &format!("{path}/"), found)?;
+        } else if kind.is_file()
+            && let Some(name) = path.strip_suffix(".md")
+        {
+            found.push((path.clone(), name.to_string()));
+        }
+    }
+    Ok(())
+}
+
 pub fn list(paths: &RepoPaths) -> Result<Posts, PostError> {
     let entries = match fs::read_dir(paths.posts_dir()) {
-        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(Posts { posts: Vec::new(), unreadable: Vec::new() }),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(Posts { posts: Vec::new(), nested: Vec::new(), unreadable: Vec::new() }),
         other => other?,
     };
     let mut found = Vec::new();
+    let mut nested_found = Vec::new();
     for entry in entries {
         let entry = entry?;
         let file_name = entry.file_name().to_string_lossy().into_owned();
+        let kind = entry.file_type()?;
+        if kind.is_dir() && !file_name.starts_with('.') {
+            nested_markdown(&entry.path(), &format!("{file_name}/"), &mut nested_found)?;
+            continue;
+        }
         let Some(name) = file_name.strip_suffix(".md").and_then(PostName::parse) else { continue };
-        if entry.file_type()?.is_file() {
-            found.push((file_name, name));
+        if kind.is_file() {
+            found.push((file_name, name.0));
         }
     }
     let published = if found.is_empty() { BTreeSet::new() } else { published_names(paths)? };
-    let mut posts = Vec::new();
     let mut unreadable = Vec::new();
-    for (file_name, PostName(name)) in found {
+    let mut posts = read_all(paths, found, &published, &mut unreadable);
+    let mut nested = read_all(paths, nested_found, &BTreeSet::new(), &mut unreadable);
+    posts.sort_by(|a, b| a.name.cmp(&b.name));
+    nested.sort_by(|a, b| a.name.cmp(&b.name));
+    unreadable.sort();
+    Ok(Posts { posts, nested, unreadable })
+}
+
+fn read_all(paths: &RepoPaths, found: Vec<(String, String)>, published: &BTreeSet<String>, unreadable: &mut Vec<String>) -> Vec<PostFile> {
+    let mut posts = Vec::new();
+    for (file_name, name) in found {
         let bytes = match fs::read(paths.posts_dir().join(&file_name)) {
             Ok(bytes) => bytes,
             Err(e) if e.kind() == io::ErrorKind::NotFound => continue,
@@ -159,9 +195,7 @@ pub fn list(paths: &RepoPaths) -> Result<Posts, PostError> {
             None => unreadable.push(file_name),
         }
     }
-    posts.sort_by(|a, b| a.name.cmp(&b.name));
-    unreadable.sort();
-    Ok(Posts { posts, unreadable })
+    posts
 }
 
 fn write_through(paths: &RepoPaths, name: &str, text: &str, hook: &mut impl FnMut(SaveStep) -> io::Result<()>) -> Result<(), PostError> {
