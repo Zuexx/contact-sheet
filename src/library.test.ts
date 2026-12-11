@@ -16,6 +16,7 @@ import {
   select,
   singleSize,
   takenLabel,
+  visibleRange,
   visibleRows,
   type Row,
   type View,
@@ -189,5 +190,23 @@ describe("虛擬捲動", () => {
     const v = visibleRows(rows, 100, 0, 1000, 0);
     expect(v.tops).toEqual([0, 32, 132]);
     expect(v.total).toBe(232);
+  });
+});
+
+describe("visibleRange：照片條的橫向虛擬捲動", () => {
+  it("開頭：看得到的加上前後各 overscan 張", () => {
+    expect(visibleRange(1000, 100, 0, 450, 2)).toEqual({ first: 0, last: 6 });
+  });
+  it("捲到中間", () => {
+    expect(visibleRange(1000, 100, 5050, 450, 2)).toEqual({ first: 48, last: 56 });
+  });
+  it("捲到底不超過最後一張", () => {
+    expect(visibleRange(10, 100, 600, 450, 2)).toEqual({ first: 4, last: 9 });
+  });
+  it("沒有照片", () => {
+    expect(visibleRange(0, 100, 0, 450, 2)).toEqual({ first: 0, last: -1 });
+  });
+  it("還沒量到寬度時一張都不畫", () => {
+    expect(visibleRange(1000, 100, 0, 0, 2)).toEqual({ first: 0, last: -1 });
   });
 });

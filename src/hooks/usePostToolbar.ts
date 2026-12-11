@@ -1,5 +1,6 @@
 import { useRef, useState, type KeyboardEvent, type RefObject } from "react";
 import { tr } from "../i18n";
+import { insertPhoto } from "../postInsert";
 import { ink, insertRule, link, toggleLines, wrap, type Edited, type Ink, type InlineMark, type LineMark, type Selection } from "../postToolbar";
 
 export type ToolAction =
@@ -15,6 +16,7 @@ export interface PostToolbarApi {
   openLink(): void;
   applyLink(url: string): void;
   cancelLink(): void;
+  insertPhoto(id: string): void;
   onKeyDown(e: KeyboardEvent<HTMLTextAreaElement>): void;
 }
 
@@ -92,6 +94,11 @@ export function usePostToolbar(onBody: (body: string) => void): PostToolbarApi {
     area.current?.focus();
   };
 
+  const insertPhotoAt = (id: string) => commit((t, s) => {
+    const made = insertPhoto(t, s.end, id);
+    return { text: made.text, selection: { start: made.caret, end: made.caret } };
+  });
+
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     if (!(e.metaKey || e.ctrlKey) || e.shiftKey || e.altKey) return;
     const action = SHORTCUTS[e.key.toLowerCase()];
@@ -101,5 +108,5 @@ export function usePostToolbar(onBody: (body: string) => void): PostToolbarApi {
     else run(action);
   };
 
-  return { area, linking: linking !== null, run, openLink, applyLink, cancelLink, onKeyDown };
+  return { area, linking: linking !== null, run, openLink, applyLink, cancelLink, insertPhoto: insertPhotoAt, onKeyDown };
 }

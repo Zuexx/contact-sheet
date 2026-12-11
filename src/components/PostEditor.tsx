@@ -2,17 +2,22 @@ import { useState } from "react";
 import { tr } from "../i18n";
 import type { PostError } from "../ipc/bindings";
 import { bodyOf, withBody, withFields } from "../postEdit";
-import { parsePost, type FrontError } from "../postFile";
+import { parsePost, type Fields, type FrontError } from "../postFile";
 import type { Editor } from "../postSave";
+import { addToPrints, setCover } from "../postInsert";
 import { followDate } from "../postSlug";
+import { inlinePhotos, photosOf } from "../postUse";
+import type { Photo } from "../library";
 import type { PostEditorApi } from "../hooks/usePostEditor";
 import { usePostToolbar } from "../hooks/usePostToolbar";
 import { PostForm } from "./PostForm";
+import { PostStrip } from "./PostStrip";
 import { PostToolbar } from "./PostToolbar";
 
 interface Props {
   api: PostEditorApi;
   editor: Editor;
+  photos: readonly Photo[];
   others: ReadonlySet<string>;
   onDelete(): Promise<PostError | null>;
 }
@@ -91,13 +96,21 @@ function Banner({ api, editor }: { api: PostEditorApi; editor: Editor }) {
   }
 }
 
-export function PostEditor({ api, editor, others, onDelete }: Props) {
+export function PostEditor({ api, editor, photos, others, onDelete }: Props) {
   const [renameError, setRenameError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const parsed = parsePost(editor.text);
   const toolbar = usePostToolbar((body) => api.edit(withBody(editor.text, body)));
+  const [picking, setPicking] = useState(false);
+  const used = photosOf(editor.text);
+  const inBody = new Set(inlinePhotos(bodyOf(editor.text)));
+  const fields = parsed.ok ? parsed.post.fields : null;
+  const setFields = (next: Fields) => {
+    const text = withFields(editor.text, next);
+    if (text !== null) api.edit(text);
+  };
 
   const rename = (to: string) => {
     setRenameError(null);
@@ -124,9 +137,7 @@ export function PostEditor({ api, editor, others, onDelete }: Props) {
           others={others}
           renameError={renameError}
           onFields={(fields) => {
-            const next = withFields(editor.text, fields);
-            if (next === null) return;
-            api.edit(next);
+            setFields(fields);
             const moved = fields.date !== parsed.post.fields.date && !editor.published;
             const slug = moved ? followDate(editor.slug, fields.date, others) : null;
             if (slug !== null) rename(slug);
@@ -140,7 +151,7 @@ export function PostEditor({ api, editor, others, onDelete }: Props) {
           <pre className="mono">{parsed.raw.rawFront?.replace(/^\r?\n/, "")}</pre>
         </div>
       )}
-      <PostToolbar api={toolbar} />
+      <PostToolbar api={toolbar} onPickPhoto={() => setPicking(true)} />
       <div className="post-write">
         <textarea
           ref={toolbar.area}
@@ -149,10 +160,23 @@ export function PostEditor({ api, editor, others, onDelete }: Props) {
           placeholder={tr("用 Markdown 寫內文…")}
           value={bodyOf(editor.text)}
           onChange={(e) => api.edit(withBody(editor.text, e.target.value))}
-          onKeyDown={toolbar.onKeyDown}
+          onKeyDown={(e) => {
+            if (picking && e.key === "Escape") { e.preventDefault(); setPicking(false); return; }
+            toolbar.onKeyDown(e);
+          }}
           onBlur={() => void api.flush()}
         />
       </div>
+      <PostStrip
+        photos={photos}
+        used={used}
+        inBody={inBody}
+        fields={fields}
+        picking={picking}
+        onInsert={(id) => { toolbar.insertPhoto(id); setPicking(false); }}
+        onPrint={(id) => { if (fields !== null) setFields(addToPrints(fields, id)); }}
+        onCover={(id) => { if (fields !== null) setFields(setCover(fields, id)); }}
+      />
       <footer className="post-foot">
         <span className={`post-status ${editor.status}`}>{statusLabel(editor)}</span>
         <span className="grow" />

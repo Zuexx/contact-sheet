@@ -2,9 +2,10 @@ import { tr } from "../i18n";
 import { usePosts, type PostsOptions } from "../hooks/usePosts";
 import { entryOf } from "../postEdit";
 import { postDateLabel } from "../postDate";
+import type { Photo } from "../library";
 import { PostEditor } from "./PostEditor";
 
-export function Posts(props: PostsOptions) {
+export function Posts({ photos, ...props }: PostsOptions & { photos: readonly Photo[] }) {
   const { timeZone, posts, ordered, unreadable, listError, session, editor, state, others, isNew, choose, create, remove } = usePosts(props);
   return (
     <div className="posts" hidden={!props.active}>
@@ -44,7 +45,7 @@ export function Posts(props: PostsOptions) {
           <p>{posts.length === 0 ? tr("還沒有文章。按「＋ 新文章」開始寫。") : tr("從左邊選一篇，或按「＋ 新文章」。")}</p>
         </div>
       ) : (
-        <PostEditor key={session} api={editor} editor={state} others={others} onDelete={remove} />
+        <PostEditor key={session} api={editor} editor={state} photos={photos} others={others} onDelete={remove} />
       )}
     </div>
   );

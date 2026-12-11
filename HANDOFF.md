@@ -1,6 +1,26 @@
 # Contact Sheet 交接
 
 ## 下一個 session（2026-12-11，模型：opus）
+- 目標：實作文章編輯器單元 5 `posts-strip`（照片條：插入照片、加到文末印樣、設為封面、「只看這篇用到的」；工具列的「插入圖片」按鈕），截圖給 user 看照片條的觀感，合進 main。
+- 現況：main 在 `8f690dd`（#36 單元 4 工具列合併；#35 新文章網址跟著日期合併），沒有開著的 worktree、PR 或分支。main 工作目錄只有這份 `contact-sheet/HANDOFF.md` 沒提交（開 worktree 時帶過去一起提交，main 再 `git checkout HANDOFF.md`）。#35、#36 CI 全過（mac、windows、e2e-app、site、deny）。最後一次本機全測（合 #35 後的工具列分支）：vitest 371、cargo lib 189（另 1 個 `--release`）、bridge 16；build、lint、clippy、deny 過；`pnpm e2e:browser` 19 個流程（`post-toolbar`、`post-date-slug` 是新的）；`cd site && npm run check` 過。
+- 下一步：讀計畫 `contact-sheet/docs/plans/2026-12-10-post-editor.md`「資料形狀／前端」（`insertPhoto`、`photosOf`、`visibleRange`）、「### 5. `posts-strip`」、單元 4 底下「實作完和上面寫的不一樣的地方」（「插入圖片」按鈕留給單元 5、`execCommand` 改文字框才能 ⌘Z），規格 `contact-sheet/docs/specs/2026-12-10-post-editor-design.md`「照片條」；程式 `src/components/PostEditor.tsx`、`PostToolbar.tsx`、`src/hooks/usePostToolbar.ts`（`replaceIn`）、`src/postToolbar.ts`、`src/components/PostForm.tsx`（封面、文末印樣欄位）、格狀的虛擬捲動（`src/library.ts`）、`e2e/flows/many.ts` → 開 worktree `contact-sheet/.claude/worktrees/posts-strip`（分支 `feat/posts-strip`）→ 先寫會紅的 vitest → 實作 → e2e `post-photo` → `pnpm build && pnpm test && pnpm test:rust && pnpm lint && pnpm lint:rust && pnpm deny`、`pnpm e2e:browser` 全過 → 截圖給 user（等 user 看觀感）→ 計畫單元 5 補「實作完和上面寫的不一樣的地方」、PLAN.md「目前進度」加一行 → PR（`gh pr create --body-file`，附測試數字和 1,000 張切到文章模式的時間）→ CI 全過 → `gh pr merge <n> --merge --repo Zuexx/contact-sheet`（單獨一行）→ 清 worktree → `/next-session --repo contact-sheet --task impl --name "文章編輯器 單位6 實作"`（單元 6 `posts-links`，計畫標「審查」：做完交審查，不開 PR）。
+- 已定案（user，不要再問）：
+  - 規格全部；單元 3 看過截圖後改的範圍（不做預覽、四種顏色、每篇一種字型、不插入照片以外的檔案）。
+  - 單元 4 工具列和網站字型的樣子 user 看過截圖說可以（2026-12-11）。
+  - 新文章網址跟著日期（user 2026-12-11 說要，#35 已合）：網址還是日期形狀、沒發布時，改日期到別天就換成那天（`src/postSlug.ts` 的 `followDate`）；自己取的網址、已發布、同一天只改時間都不換。
+- agent 決定、user 沒逐項確認：計畫單元 4「實作完和上面寫的不一樣的地方」（app 字型選單只用文字、多行每行各自包、連結輸入列、`woff2-only` 外掛等）。
+- 注意：
+  - 跑 cargo 前 `export CARGO_TARGET_DIR=/Users/zuexx/Documents/labs/ai-projects/contact-sheet/src-tauri/target`（共用 main 的快取）。e2e 要 bridge：`mkdir -p src-tauri/target/debug && ln -sf /Users/zuexx/Documents/labs/ai-projects/contact-sheet/src-tauri/target/debug/bridge src-tauri/target/debug/bridge`（沒動 `src-tauri/` 時可用；有動就自己 build），清 worktree 前刪。`pnpm exec vite build --logLevel warn` 後 `node e2e/run-browser.ts --no-build <flow>` 只跑一個流程。
+  - 根目錄 node_modules 在 worktree 裡跑 `pnpm install --frozen-lockfile`（不要 symlink）；`site/` 也可以在 worktree 裡 `npm ci`（gitignored）。
+  - 插入照片要能 ⌘Z：沿用 `usePostToolbar.ts` 的 `replaceIn`（`execCommand("insertText")` 只換有變的那段）。純函式在 LF 上做，寫回走 `withBody`。
+  - e2e 的 `s.type` 是整個換掉（fill）。在尾端真的打字用 `el.setSelectionRange(el.value.length, el.value.length); document.execCommand("insertText", false, t)`。React 受控的 input／select 要設值：`Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(el, v)` 再 `dispatchEvent(new Event("input"|"change", { bubbles: true }))`。輸入框裡按 Enter 要 `preventDefault`，不然焦點回到文字框時會多一個換行（單元 4 踩過）。
+  - Windows CI 的 git 會 `autocrlf`：e2e 範例檔要原樣的放 `e2e/fixtures/posts/`（`.gitattributes` 已標 binary）。
+  - 不要跑 `tsc -b`。元件裡不能寫 effect（`niwa/effects-in-hooks-dir`）。介面文字 `tr("中文")`，英文放 `src/locales/en.ts`；`tr` 的字串不能夾硬寫的全形括號，用 `{label}` 樣板。
+  - commit 訊息用檔案（`git commit -F <檔>`）；pre-commit 跑 `pnpm check` 要幾分鐘，用 `run_in_background`。
+  - `gh pr checks --watch` 在 checks 還沒註冊時會直接結束（先 `sleep 20`）；GitHub macOS runner 排不到就 `gh run rerun <id> --failed`。不要自己推 `content` 分支，也不要對真的 GitHub repo 跑發布。`cargo fmt --check` 本來就不過。repo 是 public。
+
+## 2026-12-11 文章編輯器單元 4 實作＋網址跟著日期時的紀錄（已合：#35、#36）
+- 結果：單元 4 `posts-toolbar` 做完，截圖用 artifact 網頁給 user 看，user 說可以。收尾問的「新文章網址跟著日期」user 說要、先做，另開 #35（`followDate`，e2e `post-date-slug`）先合，工具列分支 merge main（沒衝突）後 #36 合。細節見計畫單元 4「不一樣的地方」和 PLAN.md。下面是這個 session 開始時拿到的交接。
 - 目標：實作文章編輯器單元 4 `posts-toolbar`（文字框上的工具列、四種顏色、每篇一種字型；app＋網站同一個 PR），截圖給 user 看工具列的觀感，合進 main。
 - 現況：main 在 `da981e3`（#34 單元 3 合併，含修審查和非 UTF-8 直接轉），沒有開著的 worktree、PR 或分支。main 工作目錄只有這份 `contact-sheet/HANDOFF.md` 沒提交（開 worktree 時帶過去一起提交，main 再 `git checkout HANDOFF.md`）。#34 CI 全過（mac、windows、e2e-app、site、deny）。最後一次本機全測：vitest 312、cargo lib 189（另 1 個 `--release`）、bridge 16；build、lint、clippy、deny 全過；`pnpm e2e:browser` 17 個流程全過。
 - 下一步：讀計畫 `contact-sheet/docs/plans/2026-12-10-post-editor.md`「### 2026-12-10 看過單元 3 截圖後改的範圍」（顏色、字型的做法比較）、「### 4. `posts-toolbar`」、單元 3 底下「實作完和上面寫的不一樣的地方」，規格 `contact-sheet/docs/specs/2026-12-10-post-editor-design.md`「工具列」「顏色」「字型」；程式 `src/components/PostEditor.tsx`、`PostForm.tsx`、`src/postEdit.ts`（`withBody` 照原檔換行寫回）、`src/postFile.ts`（`Fields` 固定順序）、`site/src/content.config.ts`、`site/src/styles/global.css`、`site/src/pages/posts/[...slug].astro` → 開 worktree `contact-sheet/.claude/worktrees/posts-toolbar`（分支 `feat/posts-toolbar`）→ 先寫會紅的 vitest（`postToolbar.ts`、`font` 讀寫）→ 實作 → `pnpm build && pnpm test && pnpm test:rust && pnpm lint && pnpm lint:rust && pnpm deny`、`pnpm e2e:browser`、`cd site && npm run check` 全過 → 截圖給 user（等 user 看觀感）→ 計畫單元 4 補「實作完和上面寫的不一樣的地方」、PLAN.md「目前進度」加一行 → PR（`gh pr create --body-file`，附測試數字）→ CI 全過 → `gh pr merge <n> --merge --repo Zuexx/contact-sheet`（單獨一行）→ 清 worktree → `/next-session --repo contact-sheet --task impl --name "文章編輯器 單位5 實作"`（單元 5 `posts-strip`；單元 4 計畫沒標審查）。
