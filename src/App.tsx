@@ -71,7 +71,7 @@ export default function App() {
         progress={publisher.progress}
         onPublish={() => void publisher.show()}
       />
-      <Posts key={state.repo} active={shown.mode === "posts"} current={view.post} onSelect={selectPost} onFilesChanged={postFilesChanged} />
+      <Posts key={state.repo} photos={photos} active={shown.mode === "posts"} current={view.post} onSelect={selectPost} onFilesChanged={postFilesChanged} />
       {shown.mode === "posts" ? null : shown.mode === "single" && current !== null ? (
         <Single photos={photos} photo={current} unpublished={state.unpublished} onSelect={choose} onSaved={library.saved} onRemoved={removed} />
       ) : (

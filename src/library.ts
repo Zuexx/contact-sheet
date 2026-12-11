@@ -119,3 +119,12 @@ export function visibleRows(rows: readonly Row[], rowHeight: number, scrollTop: 
     total: y,
   };
 }
+
+export interface Range { first: number; last: number }
+
+export function visibleRange(count: number, itemSize: number, scroll: number, viewport: number, overscan: number): Range {
+  if (count === 0 || viewport <= 0 || itemSize <= 0) return { first: 0, last: -1 };
+  const first = Math.min(count - 1, Math.floor(Math.max(0, scroll) / itemSize));
+  const last = Math.min(count - 1, Math.floor((Math.max(0, scroll) + viewport - 1) / itemSize));
+  return { first: Math.max(0, first - overscan), last: Math.min(count - 1, last + overscan) };
+}

@@ -76,7 +76,7 @@ function LinkInput({ api }: { api: PostToolbarApi }) {
   );
 }
 
-export function PostToolbar({ api }: { api: PostToolbarApi }) {
+export function PostToolbar({ api, onPickPhoto }: { api: PostToolbarApi; onPickPhoto(): void }) {
   const keep = (e: { preventDefault(): void }) => e.preventDefault();
   return (
     <div className="post-toolbar" role="toolbar" aria-label={tr("格式")}>
@@ -93,6 +93,11 @@ export function PostToolbar({ api }: { api: PostToolbarApi }) {
         <div className="tb-group">
           <button className="tb tb-link-btn" title={titleOf(tr("連結"), `${MOD}K`)} aria-label={tr("連結")} onMouseDown={keep} onClick={api.openLink}>
             {icon("M6.5 9.5a3 3 0 0 0 4.2 0l2-2a3 3 0 0 0-4.2-4.2l-.8.8M9.5 6.5a3 3 0 0 0-4.2 0l-2 2a3 3 0 0 0 4.2 4.2l.8-.8")}
+          </button>
+        </div>
+        <div className="tb-group">
+          <button className="tb tb-photo" title={tr("插入圖片（從下面的照片條挑）")} aria-label={tr("插入圖片")} onMouseDown={keep} onClick={onPickPhoto}>
+            {icon("M2 4h12v9H2zM2 11l3.5-3.5 3 3 2-2L14 12M10.5 6.5h.01")}
           </button>
         </div>
         <div className="tb-group tb-inks">
