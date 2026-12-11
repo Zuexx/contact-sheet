@@ -315,6 +315,18 @@ user 看過「文章」模式截圖：「用 Markdown 寫太工程化」，要�
 - e2e：`post-publish`（寫一篇引用不存在照片的文章 → 發布視窗列出問題、不能按 → 修好 → 列出草稿提醒 → 發布到本機 bare repo）、`post-used`（單張的「用在」點了跳到那篇）。
 - 審查重點：反目標「發布會讓網站建置失敗的文章」——拿 `problems()` 判定沒問題的各種寫法真的去 `cd site && npm run build`（暫存 repo 複製一份 `site/`），確認不會有「app 說可以、網站建不起來」。
 
+#### 實作完和上面寫的不一樣的地方
+- **檢查照網站的方式讀 frontmatter**：`postFile.ts` 加 `frontData(text)`，和 Astro 一樣 `parseDocument(…).toJS()`（merge key、alias 都照網站展開），再照 `content.config.ts` 的 schema 一欄一欄比。不用 `parsePost` 的 `Fields`（它比網站嚴，例如 alias 就讀不了）。`problems(posts, unreadable, photoIds)` 多收 `list_posts` 的 `unreadable`（app 讀不了的檔也列出來）。
+- **`Problem` 多幾種**：`badField`（欄位型別不對，例如 `draft: "yes"`、`description:` 空值、`photos:` 不是清單）、`badFont`、`badInk`、`localImage`（`![](./a.jpg)` 這種照片以外的本機圖片，Astro 找不到檔就建置失敗）、`cannotRead`、`oddDate`。
+- **擋下 vs 只提醒**（side agent 提醒 user 要貼舊文章、規則太嚴會卡住每一次發布，連只發照片也不行；agent 改成只擋真的會壞的）：會讓 `astro build` 失敗的（frontmatter 壞、欄位型別、字型、`new Date()` 讀不了的日期、找不到的照片、本機圖片）和規格說要擋的（空標題、找不到的照片，草稿也擋）會停用發布鍵；`astro build` 會過的只提醒、照樣能發布：不認得的 `ink-`（網站上只是不變色）、`oddDate`（讀得了但不是 `2026-12-10T14:30+08:00` 這種形狀，例如 `2026/12/10`、沒加引號的 `2026-13-01` 被 YAML 進位成 2027-01-01）。
+- **日期判斷在 app 的 JS 引擎跑**：`new Date(s)` 在 app 裡（macOS 是 WebKit 的 JavaScriptCore）讀不了就擋；網站是 Node（V8）。`2026-02-30` 這種 V8 會進位、JSC 可能說讀不了，會多擋（安全的方向）。反過來「JSC 讀得了、V8 讀不了」的字串沒找到例子，留給審查。
+- **找照片的寫法**：除了 `](photo:<id>)`，也認 `](<photo:id>)`、參考式 `[r]: photo:id`、`<img src="photo:id">`。實測網站不會把 HTML `<img>` 換成照片（建置會過、網站上是壞圖），照樣擋。寫在行內程式碼或程式碼區塊裡的 `![](photo:…)` 也會被當成引用（多擋，id 存在就沒事）。
+- **「用在」的文章列表**：`App` 另外用 `usePostList` 讀 `list_posts`（開啟、回到前景、從文章模式切出去、發布視窗打開和發布後），不和 `usePosts` 共用狀態（`Posts` 裡那份在打字時每 0.5 秒存檔就更新，`App` 只在看得到編輯欄時需要）。判斷用 `mentions`（和後端擋移除同一條規則），不是 `photosOf`。點了 `App` 送 `jump`（`{ name, seq }`）給 `usePosts`，它重讀列表再走 `choose`（先 flush 目前這篇，衝突時不切）。
+- **發布視窗**：打開時先清掉上次的狀態（`snapshot = null`），`syncMain` 失敗也照樣重讀相簿和文章（原本失敗就不重讀）。草稿提醒只列這次要提交（新增或修改）的草稿。
+- **`commitMessage`**：`Tally.posts` 拆成 `postsAdded`／`postsUpdated`／`postsRemoved`。改網址在 git 是刪一個加一個，所以訊息會是「新增 1 篇文章、刪除 1 篇文章」。
+- **實測（審查重點）**：暫存複本 `site/`（真的 5 張照片）一篇一篇放 27 種寫法跑 `astro build`，沒有「app 說可以、網站建不起來」。app 說可以而且建置過：完整欄位、只有日期、YAML 時間戳（含空格加時區）、小數秒、沒時區、草稿、`<photo:id>`、參考式、HTML img、外部圖片、`/` 開頭的圖片、文字裡的 `photo:`、多的欄位、`cover: ""`、行內程式碼、merge key。擋下而且建置失敗：內文／封面找不到照片、參考式找不到、本機圖片、字型。擋下但建置會過（照規格或保險）：空標題、草稿的 `photos:` 找不到、HTML img 找不到。只提醒：`ink-pink`、`2026/12/10`、`2026-13-01`。
+- **測試數字**：vitest 401 → 437（`postCheck` 20、`postUse` 的 `mentions` 共用案例和 `usedIn`、`commitMessage`），e2e:browser 20 → 22 個流程（`post-publish`、`post-used`）。
+
 ## 和規格不一樣、agent 決定的地方（user 沒逐項確認）
 - **插入照片的位置**：規格寫「在游標位置插入、自成一段」。游標在一行中間時，照字面會把一句話切成兩段；改成插在游標那一行的行尾之後。游標在行首或空行時就是游標位置。
 - **網站的測試文章**：規格寫「`npm run check` 加一篇帶 `+08:00` 和 `+09:00` 的測試文章」。放進 `site/src/content/posts/` 的文章會真的上線（草稿在正式建置不會顯示，就測不到日期）。改成單位 1 用 `node:test` 走「檔案文字 → Astro 的 `parseFrontmatter` → `Date` → `fmtPostDate`」，案例和 app 共用；單位 5 審查時在暫存複本跑一次真的 `astro build`。

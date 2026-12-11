@@ -2,7 +2,8 @@ import { useState } from "react";
 import { tr } from "../i18n";
 import type { PostError } from "../ipc/bindings";
 import { bodyOf, withBody, withFields } from "../postEdit";
-import { parsePost, type Fields, type FrontError } from "../postFile";
+import { parsePost, type Fields } from "../postFile";
+import { frontProblem } from "../postCheck";
 import type { Editor } from "../postSave";
 import { addToPrints, setCover } from "../postInsert";
 import { followDate } from "../postSlug";
@@ -22,14 +23,6 @@ interface Props {
   onDelete(): Promise<PostError | null>;
 }
 
-function frontProblem(error: FrontError): string {
-  switch (error.kind) {
-    case "yaml": return tr("frontmatter 的 YAML 讀不了：{message}", { message: error.message });
-    case "toml": return tr("frontmatter 是 TOML（+++），app 只認得 YAML（---）");
-    case "notMap": return tr("frontmatter 不是「欄位: 值」的格式");
-    case "field": return tr("欄位 {field} 的格式網站讀不了", { field: error.field });
-  }
-}
 
 function renameProblem(error: PostError): string | null {
   switch (error.kind) {

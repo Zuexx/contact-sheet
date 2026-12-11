@@ -114,6 +114,23 @@ export function parsePost(text: string): ParseResult {
   return { ok: true, post: { ...raw, fields, extra, dateNode } };
 }
 
+export type FrontData = { ok: true; data: Record<string, unknown>; dateSource: string | null; body: string } | { ok: false; error: FrontError };
+
+const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
+
+export function frontData(text: string): FrontData {
+  const { raw, fence } = split(text);
+  if (raw.rawFront === null) return { ok: true, data: {}, dateSource: null, body: raw.body };
+  if (fence === "+++") return { ok: false, error: { kind: "toml" } };
+  const doc = parseDocument(raw.rawFront, ASTRO_YAML);
+  if (doc.errors.length > 0) return { ok: false, error: { kind: "yaml", message: doc.errors[0].message } };
+  const js: unknown = doc.contents === null ? undefined : doc.toJS();
+  const data = isObject(js) ? js : {};
+  const dateNode = isMap(doc.contents) ? doc.contents.get("date", true) : undefined;
+  const dateSource = isScalar(dateNode) && dateNode.value instanceof Date ? dateNode.source ?? null : null;
+  return { ok: true, data, dateSource, body: raw.body };
+}
+
 export function writeRaw(post: RawPost): string {
   if (post.rawFront === null) return post.head + post.body;
   return `${post.head}---${post.rawFront}---${post.body}`;

@@ -8,9 +8,12 @@ import { canReload, fresh, opened } from "../postSave";
 import { defaultSlug } from "../postSlug";
 import { nextAfterRemoval } from "../removal";
 
+export interface PostJump { name: string; seq: number }
+
 export interface PostsOptions {
   active: boolean;
   current: string | null;
+  jump: PostJump | null;
   onSelect(name: string | null): void;
   onFilesChanged(): void;
 }
@@ -22,7 +25,7 @@ function newPostText(now: Date): string {
   return writePost(post, post.fields);
 }
 
-export function usePosts({ current, onSelect, onFilesChanged }: PostsOptions) {
+export function usePosts({ current, jump, onSelect, onFilesChanged }: PostsOptions) {
   const [timeZone, setTimeZone] = useState("Asia/Taipei");
   useEffect(() => { commands.siteInfo().then((info) => setTimeZone(info.time_zone), () => undefined); }, []);
   const [posts, setPosts] = useState<PostFile[]>([]);
@@ -111,6 +114,16 @@ export function usePosts({ current, onSelect, onFilesChanged }: PostsOptions) {
       if (latest !== undefined && stateRef.current === shown) reload(latest);
     });
   };
+  const chooseRef = useRef(choose);
+  useEffect(() => { chooseRef.current = choose; });
+  useEffect(() => {
+    if (jump === null) return;
+    void refresh().then((list) => {
+      const file = list?.posts.find((p) => p.name === jump.name);
+      if (file !== undefined) chooseRef.current(file);
+    });
+  }, [jump, refresh]);
+
   const create = () => {
     void switchTo(() => {
       const now = new Date();

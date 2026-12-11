@@ -68,12 +68,13 @@ export function usePublish(reload: () => Promise<void>, ready: boolean): Publish
   const show = useCallback(async () => {
     setOpen(true);
     setNote(null);
+    setSnapshot(null);
     try {
       await commands.syncMain();
-      await reload();
     } catch (e) {
       setNote(message(e));
     }
+    await reload();
     await refresh().catch((e: unknown) => setError(message(e)));
     await commands.publishProgress().then((p) => {
       setProgress(p);

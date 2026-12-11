@@ -9,6 +9,9 @@ import { Single } from "./components/Single";
 import { Toolbar } from "./components/Toolbar";
 import { useImport } from "./hooks/useImport";
 import { usePublish } from "./hooks/usePublish";
+import { usePostList } from "./hooks/usePostList";
+import type { PostJump } from "./hooks/usePosts";
+import { usesOf, type PostUses } from "./postUse";
 import { pendingCount, tally } from "./commitMessage";
 import { useLibrary } from "./hooks/useLibrary";
 import { useLibraryKeys } from "./hooks/useLibraryKeys";
@@ -21,7 +24,15 @@ export default function App() {
   const { state } = library;
   const [view, setView] = useState<View>({ mode: "grid", current: null, post: null });
   const importer = useImport(library.reload);
-  const publisher = usePublish(library.reload, state.kind === "ready");
+  const ready = state.kind === "ready";
+  const postList = usePostList(ready, state.kind === "ready" ? state.repo : null);
+  const { reload: reloadLibrary } = library;
+  const { refresh: refreshPosts } = postList;
+  const reloadAll = useCallback(async () => {
+    await Promise.all([reloadLibrary(), refreshPosts()]);
+  }, [reloadLibrary, refreshPosts]);
+  const publisher = usePublish(reloadAll, ready);
+  const [jump, setJump] = useState<PostJump | null>(null);
 
   const photos = useMemo(() => (state.kind === "ready" ? newestFirst(state.photos) : []), [state]);
   const order = useMemo(() => photos.map((p) => p.id), [photos]);
@@ -38,14 +49,25 @@ export default function App() {
   const selectPost = useCallback((post: string | null) => setView((v) => ({ ...v, post })), []);
   const { refreshPending } = library;
   const postFilesChanged = useCallback(() => void refreshPending(), [refreshPending]);
+  const photoIds = useMemo(() => new Set(order), [order]);
+  const uses: PostUses = useMemo(() => ({
+    posts: current === null ? [] : usesOf(postList.posts, current.id),
+    open: (name: string) => {
+      setView((v) => ({ ...v, mode: "posts", post: name }));
+      setJump((j) => ({ name, seq: (j?.seq ?? 0) + 1 }));
+    },
+  }), [current, postList.posts]);
 
   if (state.kind === "loading") return <main className="loading" />;
   if (state.kind === "choose") return <FirstRun error={state.error} onPick={() => void library.pick()} />;
 
-  const pickMode = (mode: Mode) => setView((v) => {
-    if (mode === "posts") return { ...v, mode };
-    return mode === "grid" ? backToGrid(v) : enterSingle({ ...v, current: current?.id ?? null });
-  });
+  const pickMode = (mode: Mode) => {
+    if (mode !== "posts" && shown.mode === "posts") void refreshPosts();
+    setView((v) => {
+      if (mode === "posts") return { ...v, mode };
+      return mode === "grid" ? backToGrid(v) : enterSingle({ ...v, current: current?.id ?? null });
+    });
+  };
   const choose = (id: string) => setView((v) => select(v, id));
   const open = (id: string) => setView((v) => enterSingle(select(v, id)));
   const removed = (id: string) => {
@@ -71,19 +93,19 @@ export default function App() {
         progress={publisher.progress}
         onPublish={() => void publisher.show()}
       />
-      <Posts key={state.repo} photos={photos} active={shown.mode === "posts"} current={view.post} onSelect={selectPost} onFilesChanged={postFilesChanged} />
+      <Posts key={state.repo} photos={photos} active={shown.mode === "posts"} current={view.post} jump={jump} onSelect={selectPost} onFilesChanged={postFilesChanged} />
       {shown.mode === "posts" ? null : shown.mode === "single" && current !== null ? (
-        <Single photos={photos} photo={current} unpublished={state.unpublished} onSelect={choose} onSaved={library.saved} onRemoved={removed} />
+        <Single photos={photos} photo={current} unpublished={state.unpublished} onSelect={choose} onSaved={library.saved} onRemoved={removed} uses={uses} />
       ) : (
         <div className="library">
           <Grid photos={photos} unpublished={state.unpublished} current={shown.current} onSelect={choose} onOpen={open} />
           {current === null
             ? <aside className="edit empty">{tr("匯入照片後在這裡寫標題和說明")}</aside>
-            : <EditPanel key={current.id} photo={current} preview onSaved={library.saved} onRemoved={removed} />}
+            : <EditPanel key={current.id} photo={current} preview onSaved={library.saved} onRemoved={removed} uses={uses} />}
         </div>
       )}
       <ImportDialog api={importer} />
-      <PublishDialog api={publisher} />
+      <PublishDialog api={publisher} posts={postList} photoIds={photoIds} />
     </div>
   );
 }

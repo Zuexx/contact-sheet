@@ -87,6 +87,9 @@ button.primary { background: var(--accent); border-color: var(--accent); color: 
 }
 .edit input:focus, .edit textarea:focus { outline: none; border-color: var(--dim); }
 .edit textarea { resize: none; height: 96px; }
+.used-in { margin-top: 10px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 6px; font-size: 12px; }
+.used-in-post { background: none; border: 0; padding: 0; color: var(--fg); text-decoration: underline; text-underline-offset: 2px; font-size: 12px; cursor: pointer; text-align: left; }
+.used-in-post:hover { color: var(--accent); }
 .edit .copy { margin-top: 14px; width: 100%; font: 11px var(--mono); padding: 6px 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 .single { flex: 1; display: flex; flex-direction: column; min-height: 0; }
@@ -163,7 +166,7 @@ button.danger { background: var(--accent); border-color: var(--accent); color: #
 button.link { background: none; border: 0; padding: 0 0 0 6px; color: inherit; text-decoration: underline; font-size: 12px; }
 .commit-msg { margin: 8px 0; color: var(--fg); }
 ul.files { margin: 6px 0; padding-left: 18px; font: 11px/1.8 var(--mono); color: var(--dim); overflow-wrap: anywhere; }
-.outside-note, .unpushed, .sync-note { font-size: 12px; margin-top: 12px; }
+.outside-note, .unpushed, .sync-note, .post-problems, .post-warnings, .draft-note { font-size: 12px; margin-top: 12px; }
 .steps { margin-top: 14px; font-size: 12px; color: var(--dim); }
 .step.done { color: var(--ok); }
 .step.now { color: var(--warn); font-weight: 600; }
