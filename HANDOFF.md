@@ -1,6 +1,24 @@
 # Contact Sheet 交接
 
-## 2026-12-10 文章編輯器單位 3 修審查時的紀錄（4 條全修＋非 UTF-8 直接轉，見計畫單位 3）
+## 下一個 session（2026-12-11，模型：opus）
+- 目標：實作文章編輯器單元 4 `posts-toolbar`（文字框上的工具列、四種顏色、每篇一種字型；app＋網站同一個 PR），截圖給 user 看工具列的觀感，合進 main。
+- 現況：main 在 `da981e3`（#34 單元 3 合併，含修審查和非 UTF-8 直接轉），沒有開著的 worktree、PR 或分支。main 工作目錄只有這份 `contact-sheet/HANDOFF.md` 沒提交（開 worktree 時帶過去一起提交，main 再 `git checkout HANDOFF.md`）。#34 CI 全過（mac、windows、e2e-app、site、deny）。最後一次本機全測：vitest 312、cargo lib 189（另 1 個 `--release`）、bridge 16；build、lint、clippy、deny 全過；`pnpm e2e:browser` 17 個流程全過。
+- 下一步：讀計畫 `contact-sheet/docs/plans/2026-12-10-post-editor.md`「### 2026-12-10 看過單元 3 截圖後改的範圍」（顏色、字型的做法比較）、「### 4. `posts-toolbar`」、單元 3 底下「實作完和上面寫的不一樣的地方」，規格 `contact-sheet/docs/specs/2026-12-10-post-editor-design.md`「工具列」「顏色」「字型」；程式 `src/components/PostEditor.tsx`、`PostForm.tsx`、`src/postEdit.ts`（`withBody` 照原檔換行寫回）、`src/postFile.ts`（`Fields` 固定順序）、`site/src/content.config.ts`、`site/src/styles/global.css`、`site/src/pages/posts/[...slug].astro` → 開 worktree `contact-sheet/.claude/worktrees/posts-toolbar`（分支 `feat/posts-toolbar`）→ 先寫會紅的 vitest（`postToolbar.ts`、`font` 讀寫）→ 實作 → `pnpm build && pnpm test && pnpm test:rust && pnpm lint && pnpm lint:rust && pnpm deny`、`pnpm e2e:browser`、`cd site && npm run check` 全過 → 截圖給 user（等 user 看觀感）→ 計畫單元 4 補「實作完和上面寫的不一樣的地方」、PLAN.md「目前進度」加一行 → PR（`gh pr create --body-file`，附測試數字）→ CI 全過 → `gh pr merge <n> --merge --repo Zuexx/contact-sheet`（單獨一行）→ 清 worktree → `/next-session --repo contact-sheet --task impl --name "文章編輯器 單位5 實作"`（單元 5 `posts-strip`；單元 4 計畫沒標審查）。
+- 已定案（user，不要再問）：
+  - 規格全部；單元 3 看過截圖後改的範圍（工具列按鈕、**不做預覽**、顏色只有橘紅／琥珀黃／綠／淡灰、每篇一種字型：預設／思源宋體／霞鶩文楷／芫荽，字型檔跟網站一起部署、不插入照片以外的檔案）。
+  - 非 UTF-8 的文章直接轉（user 2026-12-10：「不是 UTF-8，就轉啊」）：已做在 #34。`unreadable` 沒有按鈕的問題因此幾乎不會發生（只剩沒權限），不用再問。
+- 還沒問 user（收尾時一起問，不要開頭問）：user 有舊文章要貼上。表單的「日期時間」可以改成過去的日期（已經能用），但新文章的網址預設是「今天」，改日期不會跟著改網址，要手動改網址欄。要不要改成「還沒建檔／還沒發布的新文章，網址跟著日期走」？user 說要就另開一個小 PR（`usePosts.create`／`PostForm` 的日期 onChange）。
+- agent 決定、user 沒逐項確認：計畫單元 3「實作完和上面寫的不一樣的地方」（含修審查：點開文章先開再重讀、`pending_changes` 只跑 `git status`、`chardetng` 頂級網域提示 `tw`、LF／CRLF 混著的檔不轉）；顏色存成 `<span class="ink-…">`、字型用 `@fontsource` 只放 400／700。
+- 注意：
+  - 跑 cargo 前 `export CARGO_TARGET_DIR=/Users/zuexx/Documents/labs/ai-projects/contact-sheet/src-tauri/target`（共用 main 的快取，不用冷編譯）。e2e 要 bridge：`mkdir -p src-tauri/target/debug && ln -sf /Users/zuexx/Documents/labs/ai-projects/contact-sheet/src-tauri/target/debug/bridge src-tauri/target/debug/bridge`；改了 Rust 就 `cargo build --manifest-path src-tauri/Cargo.toml --features bridge` 重編。只跑幾個流程：`pnpm exec vite build --logLevel warn && node e2e/run-browser.ts --no-build <flow>`。
+  - e2e 的 `s.type` 是整個換掉（fill）。在尾端真的打字用 `el.setSelectionRange(el.value.length, el.value.length); document.execCommand("insertText", false, t)`；工具列要測選取，用 `el.setSelectionRange(a, b)` 再按按鈕。
+  - 文字框的 `value` 一律是 LF（瀏覽器正規化），寫回走 `withBody`，它會照原檔換行轉回 CRLF。工具列的純函式在 LF 上做就好，不用自己處理 CRLF（計畫寫的「CRLF 照樣用 `\r\n`」由 `withBody` 負責，實作時確認並寫進「不一樣的地方」）。
+  - Windows CI 的 git 會 `autocrlf`：e2e 範例檔要原樣的放 `e2e/fixtures/posts/`（`.gitattributes` 已標 binary），別處的要自己加。
+  - 用 `pgrep -f` 等背景程序時，pattern 會比對到等待迴圈自己的指令列，變成永遠等；用 PID（`kill -0`）或 `run_in_background` 的通知。
+  - worktree 沒有 `site/node_modules`：`ln -s ../../../../site/node_modules site/node_modules`，commit 前刪。不要跑 `tsc -b`。元件裡不能寫 effect（`niwa/effects-in-hooks-dir`）。
+  - `gh pr checks --watch` 在 checks 還沒註冊時會直接結束；GitHub macOS runner 排不到就 `gh run rerun <id> --failed`。不要自己推 `content` 分支，也不要對真的 GitHub repo 跑發布。`cargo fmt --check` 本來就不過。repo 是 public。
+
+## 2026-12-10 文章編輯器單位 3 修審查時的紀錄（已合：#34；4 條全修＋非 UTF-8 直接轉，見計畫單位 3）
 - 結果：4 條發現每條先寫會紅的測試（vitest `postEdit`、e2e `post-outside` 在舊程式上逐條紅）再修；user 中途說「不是 UTF-8，就轉啊」，後端改成猜編碼解開（`encoding_rs`＋`chardetng`），改了字存成 UTF-8。下面是這個 session 開始時拿到的交接。
 - 目標：修文章編輯器單位 3 `posts-editor` 的審查發現，合進 main。報告 `contact-sheet/.decisions/audit-posts-editor.md`（gitignored）。照 Home `.claude/skills/pstack/SKILL.md`「新的實作 session 收到報告後」逐條判斷：成立的先寫會紅的測試（vitest 或 e2e 流程）再修；不修的寫明理由進計畫單位 3「實作完和上面寫的不一樣的地方」。
 - 現況：worktree `contact-sheet/.claude/worktrees/posts-editor`，分支 `feat/posts-editor`（沒 push、沒開 PR），實作 `7c9e157`＋交接 `68ee5af`，從 main `844f51b` 長出來。沒有沒提交的改動（審查沒改程式；暫時的 e2e 流程和 symlink 都刪了）。上次本機全測：vitest 304、cargo lib 187（另 1 個 `--release`）、bridge 16；build、lint、clippy、deny 全過；`pnpm e2e:browser` 16 個流程全過。

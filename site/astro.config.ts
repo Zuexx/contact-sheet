@@ -14,12 +14,22 @@ const commitStamp: AstroIntegration = {
   },
 };
 
+const woff2Only = {
+  name: 'woff2-only',
+  enforce: 'pre' as const,
+  transform(code: string, id: string) {
+    if (!/@fontsource\/[^?]+\.css/.test(id)) return null;
+    return code.replace(/,\s*url\([^)]+\.woff\)\s*format\('woff'\)/g, '');
+  },
+};
+
 const markdownWithPhotoFigures = unified({ rehypePlugins: [rehypePhotos] });
 
 export default defineConfig({
   site: siteInfo.url,
   integrations: [commitStamp],
   trailingSlash: 'always',
+  vite: { plugins: [woff2Only] },
   markdown: {
     processor: markdownWithPhotoFigures,
   },

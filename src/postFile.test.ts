@@ -1,6 +1,9 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { parseDocument, type DocumentOptions, type ParseOptions, type SchemaOptions } from "yaml";
-import { newPost, parsePost, writePost, writeRaw, type Fields, type Parsed } from "./postFile";
+import { POST_FONTS, newPost, parsePost, writePost, writeRaw, type Fields, type Parsed, type PostFont } from "./postFile";
+
+const FONTS: PostFont[] = ["", ...POST_FONTS];
 
 const ASTRO: DocumentOptions & SchemaOptions & ParseOptions = { customTags: ["timestamp"], merge: true, schema: "core" };
 const FRONT = /(?:^﻿?|^\s*\n)(?:---|\+\+\+)([\s\S]*?\n)(?:---|\+\+\+)/;
@@ -25,6 +28,7 @@ const fields = (over: Partial<Fields> = {}): Fields => ({
   description: "",
   cover: "",
   photos: [],
+  font: "",
   draft: false,
   ...over,
 });
@@ -32,7 +36,7 @@ const fields = (over: Partial<Fields> = {}): Fields => ({
 describe("parsePost：讀 frontmatter", () => {
   it("認得的欄位進表單", () => {
     const p = parsed("---\ntitle: 第一捲\ndate: 2026-12-10T14:30+08:00\ndescription: 摘要\ncover: abc\nphotos:\n  - a\n  - b\ndraft: true\n---\n\n內文\n");
-    expect(p.fields).toEqual({ title: "第一捲", date: "2026-12-10T14:30+08:00", description: "摘要", cover: "abc", photos: ["a", "b"], draft: true });
+    expect(p.fields).toEqual({ title: "第一捲", date: "2026-12-10T14:30+08:00", description: "摘要", cover: "abc", photos: ["a", "b"], font: "", draft: true });
     expect(p.body).toBe("\n\n內文\n");
     expect(p.extra).toHaveLength(0);
   });
@@ -41,7 +45,7 @@ describe("parsePost：讀 frontmatter", () => {
     expect(parsed("---\ntitle: t\ndate: 2026-12-10T14:30:00+08:00\n---\n").fields.date).toBe("2026-12-10T14:30:00+08:00");
   });
   it("沒寫的欄位是預設值", () => {
-    expect(parsed("---\ntitle: t\n---\n").fields).toEqual({ title: "t", date: "", description: "", cover: "", photos: [], draft: false });
+    expect(parsed("---\ntitle: t\n---\n").fields).toEqual({ title: "t", date: "", description: "", cover: "", photos: [], font: "", draft: false });
     expect(parsed("---\n---\nbody").fields.title).toBe("");
   });
   it("沒有 frontmatter 的檔案：整份是內文", () => {
@@ -66,6 +70,9 @@ describe("parsePost：讀 frontmatter", () => {
     ["title: t\nphotos: a", "photos"],
     ["title: t\nphotos: [1]", "photos"],
     ["title: t\ndraft: yes", "draft"],
+    ["title: t\nfont: comic", "font"],
+    ["title: t\nfont: 1", "font"],
+    ["title: t\nfont: Serif", "font"],
   ])("網站不收的型別回 field 錯誤：%j", (front, field) => {
     const r = parsePost(`---\n${front}\n---\n`);
     expect(r).toMatchObject({ ok: false, error: { kind: "field", field } });
@@ -181,6 +188,7 @@ describe("property：改表單永遠不動內文", () => {
         description: oneLine(text(next, 6)),
         cover: oneLine(text(next, 3)),
         photos: Array.from({ length: Math.floor(next() * 3) }, () => oneLine(text(next, 3))),
+        font: FONTS[Math.floor(next() * FONTS.length)],
         draft: next() < 0.5,
       });
       const out = writePost(original, f);
@@ -190,5 +198,25 @@ describe("property：改表單永遠不動內文", () => {
       expect(again.post.fields).toEqual(f);
       expect(astro(out).body).toBe(body);
     }
+  });
+});
+
+describe("font：每篇一種字型", () => {
+  it.each(["serif", "kai", "iansui"] as const)("讀得到 %s", (font) => {
+    expect(parsed(`---\ntitle: t\nfont: ${font}\n---\n`).fields.font).toBe(font);
+  });
+  it("沒寫是預設（空字串）", () => {
+    expect(parsed("---\ntitle: t\n---\n").fields.font).toBe("");
+  });
+  it("寫在 draft 前面；預設不寫", () => {
+    expect(writePost(parsed("---\ntitle: x\n---\n"), fields({ font: "kai", photos: ["a"] }))).toBe(
+      "---\ntitle: 第一捲\ndate: 2026-12-10T14:30+08:00\nphotos:\n  - a\nfont: kai\ndraft: false\n---\n",
+    );
+    expect(writePost(parsed("---\ntitle: x\nfont: kai\n---\n"), fields())).toBe("---\ntitle: 第一捲\ndate: 2026-12-10T14:30+08:00\ndraft: false\n---\n");
+  });
+  it("和網站的 enum 一樣", () => {
+    const config = readFileSync(new URL("../site/src/content.config.ts", import.meta.url), "utf8");
+    const m = /font: z\.enum\(\[([^\]]*)\]\)/.exec(config);
+    expect(m?.[1].split(",").map((s) => s.trim().replace(/^'|'$/g, ""))).toEqual([...POST_FONTS]);
   });
 });

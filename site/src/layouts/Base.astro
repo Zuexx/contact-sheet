@@ -37,6 +37,7 @@ const active = (href: string) => (href === '/' ? path === '/' : path.startsWith(
     {image && <meta property="og:image" content={new URL(image, Astro.site)} />}
     <link rel="alternate" type="application/rss+xml" title={name} href="/rss.xml" />
     <meta name="theme-color" content="#0d0d0c" />
+    <slot name="head" />
   </head>
   <body>
     <header class="top">

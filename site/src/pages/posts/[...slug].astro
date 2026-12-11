@@ -6,6 +6,7 @@ import { getPosts, coverOf, camerasOf, inlineIds, type Post } from '../../lib/po
 import { getPhoto, src, camera } from '../../lib/photos';
 import { fmtPostDate } from '../../lib/dates';
 import { timeZone } from '../../data/site.json';
+import { postFontCss } from '../../lib/postFonts';
 
 export async function getStaticPaths() {
   const posts = await getPosts();
@@ -20,11 +21,13 @@ const { post, newer, older } = Astro.props;
 const { Content } = await render(post);
 const cover = coverOf(post);
 const inline = new Set(inlineIds(post));
+const font = post.data.font;
 const sheet = post.data.photos.filter((id) => !inline.has(id)).map(getPhoto);
 ---
 
 <Base title={post.data.title} description={post.data.description} image={cover && src(cover, 1280)}>
-  <article>
+  {font && postFontCss[font].map((href) => <link slot="head" rel="stylesheet" href={href} />)}
+  <article class:list={[font && `font-${font}`]}>
     <header class="prose post-head">
       <p class="mono">{fmtPostDate(post.data.date, timeZone)} · {camerasOf(post).join(' / ')}</p>
       <h1>{post.data.title}</h1>

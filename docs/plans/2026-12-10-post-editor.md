@@ -280,6 +280,18 @@ user 看過「文章」模式截圖：「用 Markdown 寫太工程化」，要�
 - 網站：`npm run check` 過；放一篇用三款字型和四種顏色的暫存文章跑 `astro build`，看輸出 HTML 有 class、只載入那款字型的 CSS，跑完刪掉。
 - e2e `post-toolbar`：打字 → 選取 → 按粗體、橘紅 → 檔案內容對；選字型 → frontmatter 有 `font:`。截圖給 user 看工具列。
 
+#### 實作完和上面寫的不一樣的地方
+- **字型涵蓋實測**：`@fontsource/noto-serif-tc`、`lxgw-wenkai-tc`、`iansui` 5.3.2（OFL-1.1）的 unicode-range 都含拉丁字母和假名（あ、ア、ー、の），不用後備字型。**芫荽只有 400**，粗體由瀏覽器合成；霞鶩文楷的 700 和 400 差得不多（看截圖）。
+- **字型怎麼載入**：不用複製到 `public/`。`site/src/lib/postFonts.ts` 用 `import … from '@fontsource/…/400.css?url'`，Vite 會處理 CSS 裡的字型檔、輸出到 `_astro/`，文章頁用 `<link slot="head">` 只載入那一款（`Base.astro` 加 `head` slot）。`astro.config.ts` 加 Vite 外掛 `woff2-only` 拿掉 CSS 裡的 woff 後備，不然檔案數翻倍（1,083 → 537）。實測：三款 400＋700（芫荽只有 400）輸出 537 個 woff2、約 20 MB；打開一篇只下載 12–14 個切片，預設字型的文章一個都不載入。
+- **app 的字型選單只用文字**（「預設（黑體）」「思源宋體」「霞鶩文楷」「芫荽」），不在 app 裡載入字型，bundle 不變大。
+- **CRLF**：工具列的純函式只處理 LF（文字框的 `value` 一律是 LF），寫回走 `withBody` 照原檔換行轉回 CRLF；`postToolbar.test.ts` 最後一條驗整條路。
+- **改文字框用 `document.execCommand("insertText")`**（只換掉有變的那一段），⌘Z 可以復原工具列做的修改；回傳失敗時退回直接設值。
+- **連結**：按連結或 ⌘K 在工具列下面出現網址輸入列，Enter 加上、Esc 取消。網址有空白或括號時用 `<…>` 包。e2e 抓到在網址框按 Enter 時那個 Enter 會漏進文字框多一個換行，已修（`preventDefault`）。
+- **多行選取**：行內格式和顏色每一行各自包（Markdown 的 `**` 和 `<span>` 不能跨段落），全部都包了才拿掉；選取前後的空白留在記號外面（`**字 **` 網站不會變粗）。斜體和粗體疊在一起時用星號數量的奇偶判斷（`***字***` 按斜體變 `**字**`）。整行格式的空行不加記號；編號從 1 往下數，清單和編號互換。分隔線插在游標那一行之後、前後各空一行，鄰近多的空行收成一行。
+- **快速鍵**：⌘B、⌘I、⌘K（Windows 是 Ctrl），寫在按鈕的 `title`。
+- **「插入圖片」按鈕留給單元 5**（它要捲到照片條）。
+- **測試數字**：vitest 312 → 361（`postToolbar` 40、`postFile` 的 `font` +9），e2e:browser 17 → 18 個流程（`post-toolbar`：粗體、Ctrl+B 拿掉再加、橘紅換綠、undo、連結、清單、分隔線、字型）。
+
 ### 5. `posts-strip`：照片條（原單元 4 去掉預覽）
 - 照片條 `PostStrip.tsx`：全部照片新到舊、橫向虛擬捲動、切換「只看這篇用到的」（`photosOf`）；點照片 `insertPhoto`；每張「加到文末印樣」「設為封面」（改表單欄位，走同一個自動存）。工具列的「插入圖片」按鈕捲到照片條、提示點一張。
 - vitest：`insertPhoto`（空文件、游標在行中間 → 插在行尾後、前後已經有空行不重複補、在文件結尾、CRLF 文件用 `\r\n`）；`photosOf`；`visibleRange`。

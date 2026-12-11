@@ -20,7 +20,7 @@ npm run dev
 
 ## 文章寫法
 
-在 app 工具列的「文章」裡寫（表單、Markdown、點照片插入），存檔就是 `src/content/posts/<網址>.md`。想用別的編輯器手寫也可以，範本在 `docs/post-template.md`：
+在 app 工具列的「文章」裡寫（表單、Markdown、文字框上的格式按鈕、點照片插入），存檔就是 `src/content/posts/<網址>.md`。想用別的編輯器手寫也可以，範本在 `docs/post-template.md`：
 
 ```md
 ---
@@ -29,6 +29,7 @@ date: 2026-12-05T14:30+08:00   # 帶時區；網站照 src/data/site.json 的 ti
 description: 一句話摘要（選填）
 cover: <photo id>        # 選填，預設用內文第一張
 photos: [<id>, <id>]     # 選填，文末以印樣排列
+font: serif              # 選填：serif（思源宋體）、kai（霞鶩文楷）、iansui（芫荽）；不寫是預設黑體
 draft: false             # true 只在 npm run dev 看得到
 ---
 
@@ -36,6 +37,8 @@ draft: false             # true 只在 npm run dev 看得到
 
 ![照片說明](photo:6f1c2a3b-4d5e-4f60-8a7b-9c0d1e2f3a4b)
 ```
+
+字上色只有四種，用 `<span class="ink-accent">字</span>`（`ink-accent` 橘紅、`ink-amber` 琥珀黃、`ink-green` 綠、`ink-dim` 淡灰），app 的色塊按鈕會幫你加。字型檔來自 `@fontsource`（Google Fonts 同一份、照 unicode-range 切片），建置時跟網站一起輸出（只輸出 woff2），只有寫了 `font:` 的文章頁會載入那一款，訪客只下載頁面上用到的切片。
 
 單張照片的標題和說明在 app 裡改（存在 `src/data/photos/<id>.json` 的 `title`、`caption`）。
 

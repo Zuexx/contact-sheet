@@ -5,6 +5,8 @@
   --fg: #e9e6df;
   --fg-dim: #8c8a84;
   --accent: #e5532d;
+  --ink-amber: #d9a441;
+  --ink-green: #7fae6a;
   --grain: 0.07;
 
   --sans: 'Helvetica Neue', 'Inter', 'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei', system-ui, sans-serif;
@@ -128,6 +130,15 @@ main { flex: 1; width: 100%; padding: clamp(2rem, 6vw, 4.5rem) var(--gutter); }
 .prose hr { border: 0; text-align: center; margin-block: 3em; }
 .prose hr::before { content: '—  ·  —'; color: var(--fg-dim); letter-spacing: 0.5em; }
 .prose code { font-family: var(--mono); font-size: 0.85em; background: var(--bg-2); padding: 0.1em 0.35em; }
+
+.ink-accent { color: var(--accent); }
+.ink-amber { color: var(--ink-amber); }
+.ink-green { color: var(--ink-green); }
+.ink-dim { color: var(--fg-dim); }
+
+.font-serif { font-family: 'Noto Serif TC', 'Songti TC', serif; }
+.font-kai { font-family: 'LXGW WenKai TC', 'Kaiti TC', var(--sans); }
+.font-iansui { font-family: 'Iansui', var(--sans); }
 
 .frame {
   margin: 3.5rem 0;

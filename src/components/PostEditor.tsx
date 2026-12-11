@@ -6,7 +6,9 @@ import { parsePost, type FrontError } from "../postFile";
 import type { Editor } from "../postSave";
 import { followDate } from "../postSlug";
 import type { PostEditorApi } from "../hooks/usePostEditor";
+import { usePostToolbar } from "../hooks/usePostToolbar";
 import { PostForm } from "./PostForm";
+import { PostToolbar } from "./PostToolbar";
 
 interface Props {
   api: PostEditorApi;
@@ -95,6 +97,7 @@ export function PostEditor({ api, editor, others, onDelete }: Props) {
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const parsed = parsePost(editor.text);
+  const toolbar = usePostToolbar((body) => api.edit(withBody(editor.text, body)));
 
   const rename = (to: string) => {
     setRenameError(null);
@@ -137,13 +140,16 @@ export function PostEditor({ api, editor, others, onDelete }: Props) {
           <pre className="mono">{parsed.raw.rawFront?.replace(/^\r?\n/, "")}</pre>
         </div>
       )}
+      <PostToolbar api={toolbar} />
       <div className="post-write">
         <textarea
+          ref={toolbar.area}
           className="post-body mono"
           spellCheck={false}
           placeholder={tr("用 Markdown 寫內文…")}
           value={bodyOf(editor.text)}
           onChange={(e) => api.edit(withBody(editor.text, e.target.value))}
+          onKeyDown={toolbar.onKeyDown}
           onBlur={() => void api.flush()}
         />
       </div>
