@@ -16,6 +16,7 @@ export interface PublishApi {
   hide(): void;
   publish(): Promise<void>;
   retry(): Promise<void>;
+  recheck(): Promise<void>;
 }
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -83,6 +84,9 @@ export function usePublish(reload: () => Promise<void>, ready: boolean): Publish
   }, [reload, refresh]);
 
   const hide = useCallback(() => setOpen(false), []);
+  const recheck = useCallback(async () => {
+    await refresh().catch((e: unknown) => setError(message(e)));
+  }, [refresh]);
 
   const push = useCallback(async () => {
     try {
@@ -119,5 +123,5 @@ export function usePublish(reload: () => Promise<void>, ready: boolean): Publish
     await push();
   }, [push]);
 
-  return { phase, open, snapshot, progress, error, note, show, hide, publish, retry };
+  return { phase, open, snapshot, progress, error, note, show, hide, publish, retry, recheck };
 }

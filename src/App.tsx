@@ -25,7 +25,9 @@ export default function App() {
   const [view, setView] = useState<View>({ mode: "grid", current: null, post: null });
   const importer = useImport(library.reload);
   const ready = state.kind === "ready";
-  const postList = usePostList(ready, state.kind === "ready" ? state.repo : null);
+  const { refreshPending } = library;
+  const postFilesChanged = useCallback(() => void refreshPending(), [refreshPending]);
+  const postList = usePostList(ready, state.kind === "ready" ? state.repo : null, postFilesChanged);
   const { reload: reloadLibrary } = library;
   const { refresh: refreshPosts } = postList;
   const reloadAll = useCallback(async () => {
@@ -47,8 +49,6 @@ export default function App() {
   }), [order]);
   useLibraryKeys({ mode: shown.mode, enter, back, step, paused: shown.mode === "posts" || importer.state.kind !== "closed" || publisher.open });
   const selectPost = useCallback((post: string | null) => setView((v) => ({ ...v, post })), []);
-  const { refreshPending } = library;
-  const postFilesChanged = useCallback(() => void refreshPending(), [refreshPending]);
   const photoIds = useMemo(() => new Set(order), [order]);
   const uses: PostUses = useMemo(() => ({
     posts: current === null ? [] : usesOf(postList.posts, current.id),
@@ -93,7 +93,7 @@ export default function App() {
         progress={publisher.progress}
         onPublish={() => void publisher.show()}
       />
-      <Posts key={state.repo} photos={photos} active={shown.mode === "posts"} current={view.post} jump={jump} onSelect={selectPost} onFilesChanged={postFilesChanged} />
+      <Posts key={state.repo} photos={photos} active={shown.mode === "posts"} current={view.post} jump={jump} outsideEdits={postList.edits} onSelect={selectPost} onFilesChanged={postFilesChanged} />
       {shown.mode === "posts" ? null : shown.mode === "single" && current !== null ? (
         <Single photos={photos} photo={current} unpublished={state.unpublished} onSelect={choose} onSaved={library.saved} onRemoved={removed} uses={uses} />
       ) : (

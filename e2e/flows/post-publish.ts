@@ -43,6 +43,22 @@ export default async ({ s, shot, openRepo, untilGit, log }: Ctx) => {
   await s.click(".publish-dlg button", "關閉");
 
   await s.click(".mode-switch button", "文章");
+  await s.exec(`window.dispatchEvent(new Event("focus"));`);
+  await s.click(".post-list .post-item[data-name=empty]", "有標題了");
+  await s.wait("input.post-date.mono");
+  await s.click(".publish-btn");
+  await s.click(".publish-dlg .post-warnings li[data-post=empty] .fix-date", "改成 2026-12-06T00:00");
+  await s.gone(".publish-dlg .post-warnings li[data-post=empty]");
+  expect(/\ndate: 2026-12-06T00:00[+-]\d\d:\d\d\n/.test(readFileSync(postFile(repo, "empty"), "utf8")), true, "日期改成標準格式寫進檔案");
+  await s.click(".publish-dlg button", "關閉");
+  await s.wait("input.post-date[type=datetime-local]");
+  const local = await s.exec<string>(`return document.querySelector("input.post-date").value;`);
+  expect(local, "2026-12-06T00:00", "編輯器裡的日期跟著更新");
+  await s.exec(`const el = document.querySelector(".post-body"); el.focus(); el.setSelectionRange(el.value.length, el.value.length); document.execCommand("insertText", false, "補一句");`);
+  await untilGit(() => readFileSync(postFile(repo, "empty"), "utf8").includes("補一句"), { css: ".post-status", text: "已存" }, "改完日期接著打字");
+  await s.gone(".post-conflict");
+  log("發布視窗按「改成 2026-12-06T00:00」：檔案的日期換成標準格式、提醒消失；開著的那篇跟著更新，接著打字照常存，沒有衝突");
+
   await s.click(".post-list .post-item", "旅行");
   await s.wait(".post-form input.post-title");
   await s.type(".post-editor textarea.post-body", `\n![](photo:${photos[0].id})\n`);
@@ -51,11 +67,11 @@ export default async ({ s, shot, openRepo, untilGit, log }: Ctx) => {
   await s.click(".publish-btn");
   await s.wait(".publish-dlg .commit-msg", "新增 2 篇文章");
   await s.gone(".publish-dlg .post-problems");
-  await s.wait(".publish-dlg .post-warnings li[data-post=empty]", "日期 2026/12/06");
+  await s.gone(".publish-dlg .post-warnings");
   await s.wait(".publish-dlg .draft-note", "草稿在 GitHub 上看得到，網站上看不到");
   await s.wait(".publish-dlg .draft-note li[data-post=trip]", "〈旅行〉");
   await s.gone(".publish-dlg .draft-note li[data-post=empty]");
-  log("修好後沒有擋下的問題，不標準的日期只提醒、可以按；列出草稿提醒，commit 訊息說新增 2 篇");
+  log("修好後沒有擋下的問題、也沒有提醒，可以按；列出草稿提醒，commit 訊息說新增 2 篇");
   await shot("草稿提醒");
 
   await s.click(".publish-dlg .primary", "提交並 push");

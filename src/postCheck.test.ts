@@ -1,6 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { PostFile } from "./ipc/bindings";
-import { draftsIn, problems, warnsOnly } from "./postCheck";
+import { dateFix, draftsIn, problems, warnsOnly } from "./postCheck";
 
 const A = "3f2b8c1e-9a4d-4e7f-8b21-6c0d5e9a1f47";
 const B = "0b7c4d2a-1e3f-4a5b-9c6d-7e8f9a0b1c2d";
@@ -140,5 +140,36 @@ describe("draftsIn：待發布裡的草稿", () => {
   it("刪掉的草稿不算", () => {
     const posts = [file("a", ok("draft: true\n"))];
     expect(draftsIn(posts, [{ path: "site/src/content/posts/a.md", kind: "Deleted" }])).toEqual([]);
+  });
+});
+
+describe("dateFix：日期改成標準格式", () => {
+  const originalTz = process.env.TZ;
+  beforeAll(() => { process.env.TZ = "Asia/Taipei"; });
+  afterAll(() => { process.env.TZ = originalTz; });
+  const fix = (date: string) => dateFix(file("a", post(`title: t\ndate: ${date}\nfont: kai\n`, "\n內文\n")));
+
+  it("只提醒的形狀照字面轉，有時區就用那個時區、沒有就用電腦的時區", () => {
+    expect(fix("2026/12/10")?.date).toBe("2026-12-10T00:00+08:00");
+    expect(fix("2026/1/5 9:05")?.date).toBe("2026-01-05T09:05+08:00");
+    expect(fix("2019-03-04 10:00:00 -0500")?.date).toBe("2019-03-04T10:00-05:00");
+    expect(fix("\"2019-03-04 10:00:30\"")?.date).toBe("2019-03-04T10:00:30+08:00");
+  });
+  it("YAML 時間戳進位過的照網站算出來的那一刻", () => {
+    expect(fix("2026-13-01")?.date).toBe("2027-01-01T08:00+08:00");
+  });
+  it("app 讀得懂的其他寫法用 app 讀到的時間", () => {
+    expect(fix("\"December 10, 2026 14:30\"")?.date).toBe("2026-12-10T14:30+08:00");
+  });
+  it("讀不懂、沒有日期、已經是標準格式的不給", () => {
+    expect(fix("\"2026-02-30T10:00+08:00\"")).toBeNull();
+    expect(fix("下週")).toBeNull();
+    expect(fix("2026-12-10T14:30+08:00")).toBeNull();
+    expect(dateFix(file("a", post("title: t\n")))).toBeNull();
+  });
+  it("只換日期，其他欄位和內文照舊；改完檢查不再有日期問題", () => {
+    const fixed = fix("2026/12/10");
+    expect(fixed?.text).toBe(post("title: t\ndate: 2026-12-10T00:00+08:00\nfont: kai\ndraft: false\n", "\n內文\n"));
+    expect(problems([file("a", fixed?.text ?? "")], [], photos)).toEqual([]);
   });
 });
