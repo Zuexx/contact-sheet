@@ -60,6 +60,7 @@ zuexx 的照片與文字。一個 repo 兩個部分：
 
 - 2026-12-11 文章編輯器單元 4 `posts-toolbar`（分支 `feat/posts-toolbar`）：文字框上面的工具列（粗體、斜體、刪除線、行內程式碼、大／中標題、清單、編號、引言、分隔線、連結、四個色塊；選取再按一次拿掉；⌘B／⌘I／⌘K；⌘Z 可復原），純函式 `src/postToolbar.ts`。表單多「字型」（預設／思源宋體／霞鶩文楷／芫荽 → frontmatter `font:`，網站 enum 一致）。網站：`.ink-*` 四種顏色、`font-*` class、`@fontsource` 字型只在用到的文章頁載入、只輸出 woff2（537 個檔、約 20 MB，打開一篇下載 12–14 個切片）
 - 2026-12-11 文章編輯器單元 5 `posts-strip`（分支 `feat/posts-strip`）：文字框下面的照片條（全部照片新到舊、橫向虛擬捲動、縮圖 640），點一張插入自成一段的 `![](photo:<id>)`（插在游標那一行之後，⌘Z 可復原）；每張「＋ 印樣」「封面」改表單欄位、走同一個自動存；「只看這篇用到的」（內文、`photos:`、`cover:`）；工具列「插入圖片」讓照片條提示點一張。純函式 `src/postInsert.ts`、`src/postUse.ts` 的 `photosOf`、`library.ts` 的 `visibleRange`。1,000 張切到文章模式到照片條出現 197 ms
+- 2026-12-11 文章編輯器單元 6 `posts-links`（分支 `feat/posts-links`）：照片編輯欄「用在：〈文章〉」可跳轉；發布前檢查（`src/postCheck.ts`）擋會讓網站建置失敗的文章（frontmatter／欄位型別、字型、日期、找不到的照片、本機圖片、建置不了的檔名和 `slug:`）和空標題，不認得的 `ink-` 和不標準但讀得了的日期只提醒；草稿提醒；commit 訊息分新增／更新／刪除文章。獨立審查 4 條全修（`.decisions/audit-posts-links.md`）：內文改用 mdast 解析（參考式圖片的各種寫法）、`posts/` 子資料夾的文章也檢查（`list_posts` 多回 `nested`）、日期改用固定規則（不靠 WebKit 的 `new Date`，它讀得了的字串 Node 不一定讀得了）、空檔名和 `slug: ../x`。52 個寫法跑真的 `astro build`，沒有 app 說可以、建置卻失敗的。user 看過日期分界：維持擋下，另做一鍵改日期
 - 2026-12-11 文章編輯器單元 6 `posts-links`（分支 `feat/posts-links`，待審查）：照片編輯欄（格狀、單張）「用在：〈文章〉」，點了切到文章模式那篇；發布視窗開的時候重讀文章，會讓網站建置失敗的（frontmatter／欄位型別、字型、日期、找不到的照片、本機圖片）和空標題列出哪篇什麼問題、停用發布鍵，不認得的顏色和不標準的日期只提醒；待發布裡的草稿提醒「GitHub 看得到、網站看不到」；commit 訊息分新增／更新／刪除文章。純函式 `src/postCheck.ts`、`postUse.ts` 的 `mentions`／`usedIn`（和 Rust 共用案例）。27 種寫法真的跑 `astro build`，沒有 app 說可以、網站建不起來的
 
 ## 待辦

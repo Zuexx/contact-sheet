@@ -1,6 +1,30 @@
 # Contact Sheet 交接
 
 ## 下一個 session（2026-12-11，模型：opus）
+- 目標：修文章編輯器單元 6 `posts-links` 的審查發現，合進 main。報告 `contact-sheet/.decisions/audit-posts-links.md`（gitignored）。照 Home `.claude/skills/pstack/SKILL.md`「新的實作 session 收到報告後」逐條判斷：成立的先寫會紅的測試再修；不修的寫明理由進計畫單元 6「實作完和上面寫的不一樣的地方」。
+- 現況：worktree `contact-sheet/.claude/worktrees/posts-links`，分支 `feat/posts-links`（沒 push、沒開 PR），實作 `894df11`＋交接 `3cd6b50`，從 main `b31a34c` 長出來。審查沒改程式，worktree 沒有沒提交的改動（暫時的 e2e 流程已刪）。`src-tauri/target/debug/bridge` 是指到 main 的 symlink（清 worktree 前刪）。上次本機全測：vitest 437、cargo lib 189（另 1 個 `--release`）、bridge 16；build、lint、clippy、deny 過；`pnpm e2e:browser` 22 個流程過。main 工作目錄的這份 `contact-sheet/HANDOFF.md` 是未提交的新版：複製進 worktree 一起提交，main 再 `git checkout HANDOFF.md`。
+- 四條發現（細節、重現在報告；腳本在 `contact-sheet/.decisions/audit-posts-links-probe/`）：
+  1. （中）參考式圖片：`[r]: photo&#58;<id>`、`[r]: photo\:<id>`、定義放在引言／清單裡、`[r]: ./a.jpg`（本機圖片）→ `problems()` 空、`astro build` 失敗。方向：用 remark（mdast）解析內文取 `image`／`imageReference`＋`definition`，不要再靠 regex。
+  2. （中）`site/src/content/posts/` 子資料夾裡的 `.md`：網站 `glob('**/*.md')` 會讀，`posts::list` 只讀第一層 → 完全不檢查，建置失敗。
+  3. （中低）日期 `"December 10, 2026 at 2:30 PM"`、`"2026-12-10T14:30:60"`：app（WebKit JSC）`new Date` 讀得了 → 只給 `oddDate` 提醒、照樣能發布；網站（Node V8）讀不了 → 建置失敗。vitest 在 Node 跑，測不到（Node 裡是 `badDate`）。方向：不靠引擎的 `new Date`，用固定規則判斷。
+  4. （低）檔名 slugify 後是空的（`!!!.md`、`🎉.md`）→ `ID must be a non-empty string`；`slug: ../x` → `NoMatchingStaticPathFound`。只有外面放進來的檔會這樣；值不值得修自己判斷。
+- 下一步：讀報告 → 逐條判斷 → 先寫會紅的測試（vitest `postCheck.test.ts`；發現 2 可能要 Rust `posts_tests.rs` 或 vitest）→ 修 → 用 `.decisions/audit-posts-links-probe/probe.ts` 在暫存 `site/` 複本重跑確認（用法在報告「重現方式」；腳本裡 import 的絕對路徑指到這個 worktree 的 `src/postCheck.ts`，發現 2 的案例要改成把子資料夾的檔也交給 `problems()` 或照新介面改）；發現 3 用報告寫的 JSC 打包法在 `jsc` 裡跑一次 → `pnpm build && pnpm test && pnpm test:rust && pnpm lint && pnpm lint:rust && pnpm deny`、`pnpm e2e:browser` 全過 → 計畫 `contact-sheet/docs/plans/2026-12-10-post-editor.md` 單元 6「不一樣的地方」補修審查、PLAN.md「目前進度」加單元 6 一行（附審查結果）→ commit（`git commit -F <檔>`，pre-commit 幾分鐘，`run_in_background`）→ merge main → push → PR（`gh pr create --body-file`，附測試數字）→ CI 全過 → `gh pr merge <n> --merge --repo Zuexx/contact-sheet`（單獨一行）→ 清 worktree（先刪 bridge symlink）→ 收尾把「給 user 的」列給 user。
+- 已定案（user，不要再問）：
+  - 規格全部；單元 3 看過截圖後改的範圍（不做預覽、四種顏色、每篇一種字型、不插入照片以外的檔案）。
+  - 單元 4 工具列、網站字型；單元 5 照片條：user 看過截圖說可以（2026-12-11）。
+  - 新文章網址跟著日期（#35）。
+- agent 決定、user 沒逐項確認（收尾時列給 user）：
+  - **擋下 vs 只提醒**：會讓建置失敗的和規格說要擋的停用發布鍵；不認得的 `ink-`、形狀不對但讀得了的日期只提醒。發現 3 顯示「只提醒」的日期不保證建置會過，改日期判斷時連同這個分界給 user 看。
+  - 發布檢查掃全部文章：一篇外面放進來的壞文章會擋住所有發布（和網站建置一致）。
+  - 計畫單元 6「實作完和上面寫的不一樣的地方」其他條；單元 5 的「插入圖片」不開視窗、結尾多空一行、表單的封面／文末印樣顯示 id 文字（user 要再改）。
+- 注意：
+  - 跑 cargo 前 `export CARGO_TARGET_DIR=/Users/zuexx/Documents/labs/ai-projects/contact-sheet/src-tauri/target`。動了 `src-tauri/` 就不能用 main 的 bridge symlink：刪 symlink、`cargo build --manifest-path src-tauri/Cargo.toml --features bridge` 自己編。只跑幾個 e2e：`pnpm exec vite build --logLevel warn` 後 `node e2e/run-browser.ts --no-build <flow>`。
+  - 暫存 `site/` 複本：`rsync -a --exclude node_modules --exclude dist --exclude .astro <worktree>/site/ <暫存>/site/` 再 symlink `node_modules`。不要在 worktree 的 `site/src/content/posts/` 放測試文章。
+  - 網站的 `inlineIds`（`site/src/lib/posts.ts`）掃原始內文的 `](photo:<id>)`，HTML 註解、程式碼裡的也算（建置會失敗），app 的檢查要保留這個行為。
+  - e2e 的 `s.type` 是整個換掉（fill）；尾端打字用 `execCommand("insertText")`。發布視窗的 e2e 用本機 bare repo，不要對真的 GitHub 發布、不要推 `content`。不要跑 `tsc -b`。`cargo fmt --check` 本來就不過。repo 是 public。元件裡不能寫 effect。介面文字 `tr("中文")`，英文放 `src/locales/en.ts`。
+
+## 2026-12-11 文章編輯器單元 6 審查時的紀錄（4 條發現，見 `.decisions/audit-posts-links.md`）
+- 結果：在暫存 `site/` 複本跑真的 `astro build`（約 45 個新案例）、JSC／V8 比 42 個日期字串、在 JSC 跑打包的 `problems()`、暫時 e2e 流程（`jump` 衝突／已刪、快速切模式，已刪）。捨棄的懷疑寫在報告。下面是這個 session 開始時拿到的交接。
 - 目標：獨立審查文章編輯器單元 6 `posts-links`（照片編輯欄「用在」、發布前檢查、草稿提醒、`commitMessage` 分新增／更新／刪除文章）。你沒看過實作過程，照 Home `.claude/skills/pstack/SKILL.md`「拷問改動」做：試著弄壞、每個發現用實際執行證明，只報不改。報告寫 `contact-sheet/.decisions/audit-posts-links.md`（目標、發現附重現方式、捨棄的懷疑）。
 - 現況：worktree `contact-sheet/.claude/worktrees/posts-links`，分支 `feat/posts-links`（沒 push、沒開 PR），實作 `894df11`＋這份交接的 commit，從 main `b31a34c` 長出來。沒有沒提交的改動。worktree 已經 `pnpm install`、`site/` 已經 `npm ci`；`src-tauri/target/debug/bridge` 是指到 main 的 symlink（這個分支沒動 `src-tauri/`，可以直接用；清 worktree 前刪）。本機全測：vitest 437（401 → 437）、cargo lib 189（另 1 個 `--release`）、bridge 16；build、lint、clippy、deny 過；`pnpm e2e:browser` 22 個流程全過（`post-publish`、`post-used` 是新的）。commit 時 pre-commit `pnpm check` 也過。沒動 `site/`。
 - 範圍：`git diff b31a34c..feat/posts-links`。新檔 `src/postCheck.ts`(+test)、`src/hooks/usePostList.ts`、`e2e/flows/post-publish.ts`、`post-used.ts`；改 `src/postFile.ts`（`frontData`）、`src/postUse.ts`（`mentions`、`usedIn`、`usesOf`）、`src/commitMessage.ts`、`src/App.tsx`、`src/components/EditPanel.tsx`／`Single.tsx`／`PublishDialog.tsx`／`PostEditor.tsx`（`frontProblem` 搬到 `postCheck.ts`）、`src/hooks/usePosts.ts`（`jump`）、`src/hooks/usePublish.ts`（`show` 先清 `snapshot`、`syncMain` 失敗也重讀）。計畫 `contact-sheet/docs/plans/2026-12-10-post-editor.md`「### 6. `posts-links`」和底下「實作完和上面寫的不一樣的地方」；規格 `contact-sheet/docs/specs/2026-12-10-post-editor-design.md`「反目標」「欄位」。

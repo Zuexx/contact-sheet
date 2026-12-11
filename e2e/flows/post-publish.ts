@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { mkdirSync, readFileSync, rmSync } from "node:fs";
+import { dirname } from "node:path";
 import type { Ctx } from "../harness.ts";
 import { expect } from "../expect.ts";
 import { addOrigin, commitAll, makeRepo, postFile, refOf, sixPhotos, writePost } from "../repo.ts";
@@ -14,6 +15,8 @@ export default async ({ s, shot, openRepo, untilGit, log }: Ctx) => {
   const origin = addOrigin(repo);
   writePost(repo, "trip", `---\ntitle: 旅行\ndate: 2026-12-05T09:00+08:00\ndraft: true\n---\n\n![](photo:${GONE})\n`);
   writePost(repo, "empty", `---\ntitle: ""\ndate: 2026-12-06T09:00+08:00\nfont: comic\n---\n\n<span class="ink-pink">粉</span>\n`);
+  mkdirSync(dirname(postFile(repo, "2019/kyoto")), { recursive: true });
+  writePost(repo, "2019/kyoto", `---\ntitle: 京都\ndate: 2019-03-04 10:00:00 +0800\n---\n\n![x][r]\n\n[r]: ./kyoto.jpg\n`);
   await openRepo(repo);
 
   await s.click(".publish-btn");
@@ -21,14 +24,18 @@ export default async ({ s, shot, openRepo, untilGit, log }: Ctx) => {
   await s.wait(".publish-dlg .post-problems li[data-post=empty]", "empty：沒有標題");
   await s.wait(".publish-dlg .post-problems li[data-post=empty]", "不認得的字型 comic");
   await s.wait(".publish-dlg .post-warnings li[data-post=empty]", "不認得的顏色 ink-pink");
+  await s.wait(".publish-dlg .post-problems li[data-post='2019/kyoto']", "圖片 ./kyoto.jpg 不是照片");
+  await s.wait(".publish-dlg .post-warnings li[data-post='2019/kyoto']", "日期 2019-03-04 10:00:00 +0800");
   await s.wait(".publish-dlg .primary:disabled", "提交並 push");
-  log("發布視窗列出哪篇、什麼問題，發布鍵停用；不認得的顏色只提醒");
+  log("發布視窗列出哪篇、什麼問題，發布鍵停用；不認得的顏色只提醒；子資料夾裡的文章也檢查（參考式本機圖片擋下、Jekyll 日期只提醒）");
   await shot("發布前檢查");
   await s.click(".publish-dlg button", "關閉");
 
+  rmSync(dirname(postFile(repo, "2019/kyoto")), { recursive: true });
   writePost(repo, "empty", `---\ntitle: 有標題了\ndate: 2026/12/06\nfont: kai\n---\n\n<span class="ink-dim">灰</span>\n`);
   await s.click(".publish-btn");
   await s.gone(".publish-dlg .post-problems li[data-post=empty]");
+  await s.gone(".publish-dlg li[data-post='2019/kyoto']");
   await s.gone(".publish-dlg .post-warnings li", "ink-pink");
   await s.wait(".publish-dlg .post-warnings li[data-post=empty]", "日期 2026/12/06");
   await s.wait(".publish-dlg .post-problems li[data-post=trip]");

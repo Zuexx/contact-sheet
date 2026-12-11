@@ -326,6 +326,13 @@ user 看過「文章」模式截圖：「用 Markdown 寫太工程化」，要�
 - **`commitMessage`**：`Tally.posts` 拆成 `postsAdded`／`postsUpdated`／`postsRemoved`。改網址在 git 是刪一個加一個，所以訊息會是「新增 1 篇文章、刪除 1 篇文章」。
 - **實測（審查重點）**：暫存複本 `site/`（真的 5 張照片）一篇一篇放 27 種寫法跑 `astro build`，沒有「app 說可以、網站建不起來」。app 說可以而且建置過：完整欄位、只有日期、YAML 時間戳（含空格加時區）、小數秒、沒時區、草稿、`<photo:id>`、參考式、HTML img、外部圖片、`/` 開頭的圖片、文字裡的 `photo:`、多的欄位、`cover: ""`、行內程式碼、merge key。擋下而且建置失敗：內文／封面找不到照片、參考式找不到、本機圖片、字型。擋下但建置會過（照規格或保險）：空標題、草稿的 `photos:` 找不到、HTML img 找不到。只提醒：`ink-pink`、`2026/12/10`、`2026-13-01`。
 - **測試數字**：vitest 401 → 437（`postCheck` 20、`postUse` 的 `mentions` 共用案例和 `usedIn`、`commitMessage`），e2e:browser 20 → 22 個流程（`post-publish`、`post-used`）。
+- **修審查**（`.decisions/audit-posts-links.md`，4 條全修）：
+  - 1 參考式圖片（實體字元 `photo&#58;`、跳脫 `photo\:`、定義放在引言／清單裡、`[r]: ./a.jpg`）：內文用 `mdast-util-from-markdown`＋GFM（和網站 remark 同一組）解析，從 `image`／`imageReference`＋`definition` 取網址再判斷。原本的 regex 保留（網站的 `inlineIds` 也掃原始文字，HTML 註解、程式碼裡的也算），兩者聯集。打包多 92 KB（gzip 27 KB），主 chunk 504 KB 超過 Vite 的 500 KB 提醒；本機 app、不走網路，不拆。瀏覽器版的 `decode-named-character-reference` 用 `document` 解具名實體，app（WebView）有，JSC 單獨跑要補一個 stub。
+  - 2 `posts/` 子資料夾：`list_posts` 多回 `nested`（子資料夾裡、不是 `.` 開頭的 `.md`，名字是相對路徑去掉 `.md`，例如 `2019/kyoto`），讀不了的放進 `unreadable`（`2019/big5.md`）。發布視窗把 `nested` 一起交給 `problems()`；文章列表不列它們（app 不編輯子資料夾）。
+  - 3 日期不靠引擎的 `new Date`：字串只有 `wellFormed` 的 ISO 形狀放行；兩邊引擎實測讀法一樣的少數形狀只提醒（`2026/12/10`、`2026/1/5 9:05`、Jekyll 的 `2019-03-04 10:00:00 +0800`、`2019-03-04 10:00`，月日時分秒要在範圍內）；其他一律 `badDate`。`badDate` 文字改成「網站不一定讀得了」。YAML 時間戳（`Date`）照舊。**user 2026-12-11 看過分界後決定：維持擋下，另開小 PR 在發布視窗加「日期改成標準格式」一鍵轉換。**
+  - 4 檔名和 `slug:`：檔名照 Astro 用 `github-slugger` 一段一段轉，轉完是空的（`!!!`、`🎉`）擋 `badName`；`slug:` 有 `.` 或 `..` 段落擋 `badSlug`。
+  - **實測**：在暫存 `site/` 複本用審查的 `probe.ts`（加上子資料夾、新日期、`./x`、`🎉`、`_`、參考式連結等 11 個案例）跑 52 次真的 `astro build`：46 個一致，0 個「app 說可以、建置失敗」，6 個 app 多擋（程式碼區塊裡的本機圖片、TOML、數字／`null` 日期、`2026/02/30`、`"2026-02-30T10:00+08:00"`）。打包的 `problems()` 在 JSC 跑：`"December 10, 2026 at 2:30 PM"`、`"2026-12-10T14:30:60"` 都是 `badDate`，Jekyll 日期、`2026/12/10` 是 `oddDate`，參考式案例抓到 `missingPhoto`、`localImage`。
+  - 測試數字：vitest 437 → 441，cargo lib 189 → 190，e2e `post-publish` 加子資料夾文章（參考式本機圖片擋下、Jekyll 日期只提醒）。
 
 ## 和規格不一樣、agent 決定的地方（user 沒逐項確認）
 - **插入照片的位置**：規格寫「在游標位置插入、自成一段」。游標在一行中間時，照字面會把一句話切成兩段；改成插在游標那一行的行尾之後。游標在行首或空行時就是游標位置。

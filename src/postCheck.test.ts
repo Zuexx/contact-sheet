@@ -41,8 +41,19 @@ describe("problems：發布前檢查", () => {
       expect(found.every(warnsOnly)).toBe(true);
     };
     odd("date: 2026/12/10\n", "2026/12/10");
+    odd("date: 2026/1/5 9:05\n", "2026/1/5 9:05");
     odd("date: 2026-13-01\n", "2026-13-01");
-    odd("date: \"2026-02-30T10:00+08:00\"\n", "2026-02-30T10:00+08:00");
+    odd("date: 2019-03-04 10:00:00 +0800\n", "2019-03-04 10:00:00 +0800");
+    odd("date: 2019-03-04 10:00\n", "2019-03-04 10:00");
+  });
+  it("字串日期不靠引擎的 new Date：app（WebKit）讀得了、網站建置（Node）讀不了的也擋", () => {
+    const bad = (date: string) => expect(check(post(`title: t\ndate: "${date}"\n`))).toEqual([{ kind: "badDate", post: "a", date }]);
+    bad("December 10, 2026 at 2:30 PM");
+    bad("2026-12-10T14:30:60");
+    bad("2026-02-30T10:00+08:00");
+    bad("2026/02/30");
+    bad("2026/12/10 24:00");
+    bad("2026-12-10 14:30:00 UTC");
   });
   it("內文、photos:、cover: 各引用一張不存在的照片", () => {
     expect(check(ok("", `\n![](photo:${GONE})\n`))).toEqual([{ kind: "missingPhoto", post: "a", id: GONE }]);
@@ -54,6 +65,18 @@ describe("problems：發布前檢查", () => {
     expect(check(ok("", `\n![說明](photo:${GONE} "標題")\n`))).toEqual([{ kind: "missingPhoto", post: "a", id: GONE }]);
     expect(check(ok("", `\n![x][r]\n\n[r]: photo:${GONE}\n`))).toEqual([{ kind: "missingPhoto", post: "a", id: GONE }]);
     expect(check(ok("", `\n<img src="photo:${GONE}">\n`))).toEqual([{ kind: "missingPhoto", post: "a", id: GONE }]);
+  });
+  it("參考式圖片照 Markdown 解析：實體字元、跳脫、定義在引言或清單裡", () => {
+    const gone = [{ kind: "missingPhoto", post: "a", id: GONE }];
+    expect(check(ok("", `\n![x][r]\n\n[r]: photo&#58;${GONE}\n`))).toEqual(gone);
+    expect(check(ok("", `\n![x][r]\n\n[r]: photo\\:${GONE}\n`))).toEqual(gone);
+    expect(check(ok("", `\n![x][r]\n\n> [r]: photo:${GONE}\n`))).toEqual(gone);
+    expect(check(ok("", `\n![x][r]\n\n- [r]: photo:${GONE}\n`))).toEqual(gone);
+  });
+  it("參考式的本機圖片", () => {
+    expect(check(ok("", "\n![x][r]\n\n[r]: ./a.jpg\n"))).toEqual([{ kind: "localImage", post: "a", src: "./a.jpg" }]);
+    expect(check(ok("", "\n![r][]\n\n[R]: <b c.jpg>\n"))).toEqual([{ kind: "localImage", post: "a", src: "b c.jpg" }]);
+    expect(check(ok("", "\n[x][r] 是連結不是圖片\n\n[r]: ./a.pdf\n"))).toEqual([]);
   });
   it("同一張不存在的照片只列一次", () => {
     expect(check(ok(`cover: ${GONE}\n`, `\n![](photo:${GONE})\n\n![](photo:${GONE})\n`))).toEqual([{ kind: "missingPhoto", post: "a", id: GONE }]);
@@ -90,6 +113,14 @@ describe("problems：發布前檢查", () => {
     const found = check(ok("", "\n<span class=\"ink-pink\">粉</span> <span class='big ink-dim'>灰</span>\n"));
     expect(found).toEqual([{ kind: "badInk", post: "a", ink: "ink-pink" }]);
     expect(found.every(warnsOnly)).toBe(true);
+  });
+  it("網站建置不了的檔名和 slug:", () => {
+    expect(problems([file("!!!", ok())], [], photos)).toEqual([{ kind: "badName", post: "!!!" }]);
+    expect(problems([file("🎉", ok())], [], photos)).toEqual([{ kind: "badName", post: "🎉" }]);
+    expect(problems([file("🎉 旅行", ok()), file("日記", ok()), file("_", ok())], [], photos)).toEqual([]);
+    expect(check(ok("slug: ../x\n"))).toEqual([{ kind: "badSlug", post: "a", slug: "../x" }]);
+    expect(check(ok("slug: 2019/./trip\n"))).toEqual([{ kind: "badSlug", post: "a", slug: "2019/./trip" }]);
+    expect(check(ok("slug: 2019/trip\n"))).toEqual([]);
   });
   it("app 讀不了的檔案也列出來", () => {
     expect(problems([], ["b.md"], photos)).toEqual([{ kind: "cannotRead", post: "b.md" }]);

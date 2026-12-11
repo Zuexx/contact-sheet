@@ -22,7 +22,7 @@ export function PublishDialog({ api, posts, photoIds }: Props) {
   const lines = s === null ? [] : fileLines(s.changes);
   const onMain = s?.branch === "main";
   const blocked = s !== null && s.blocked.length > 0;
-  const all = s === null ? [] : problems(posts.posts, posts.unreadable, photoIds);
+  const all = s === null ? [] : problems([...posts.posts, ...posts.nested], posts.unreadable, photoIds);
   const found = all.filter((p) => !warnsOnly(p));
   const warnings = all.filter(warnsOnly);
   const titleOf = new Map(posts.posts.map((p) => [p.name, entryOf(p).title]));

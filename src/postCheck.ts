@@ -1,3 +1,8 @@
+import { slug as githubSlug } from "github-slugger";
+import type { Definition, Nodes } from "mdast";
+import { fromMarkdown } from "mdast-util-from-markdown";
+import { gfmFromMarkdown } from "mdast-util-gfm";
+import { gfm } from "micromark-extension-gfm";
 import type { Change, PostFile } from "./ipc/bindings";
 import { frontData, parsePost, POST_FONTS, type FrontError } from "./postFile";
 import { INKS } from "./postToolbar";
@@ -15,7 +20,9 @@ export type Problem =
   | { kind: "badFont"; post: string; font: string }
   | { kind: "missingPhoto"; post: string; id: string }
   | { kind: "localImage"; post: string; src: string }
-  | { kind: "badInk"; post: string; ink: string };
+  | { kind: "badInk"; post: string; ink: string }
+  | { kind: "badName"; post: string }
+  | { kind: "badSlug"; post: string; slug: string };
 
 export const warnsOnly = (p: Problem) => p.kind === "oddDate" || p.kind === "badInk";
 
@@ -35,6 +42,16 @@ function wellFormed(source: string, fromYamlTimestamp: boolean): boolean {
   return true;
 }
 
+const SLASH_DATE = /^(\d{4})\/(\d{1,2})\/(\d{1,2})(?: (\d{1,2}):(\d{2})(?::(\d{2}))?)?$/;
+const SPACED_DATE = /^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2})(?::(\d{2}))?(?: [+-]\d{4})?$/;
+
+function readableEverywhere(source: string): boolean {
+  const m = SLASH_DATE.exec(source) ?? SPACED_DATE.exec(source);
+  if (m === null) return false;
+  const [year, month, day, hour, minute, second] = m.slice(1, 7).map((x) => Number(x ?? 0));
+  return month >= 1 && month <= 12 && day >= 1 && day <= daysIn(year, month) && hour <= 23 && minute <= 59 && second <= 59;
+}
+
 function dateProblem(post: string, value: unknown, source: string | null): Problem | null {
   if (value instanceof Date) {
     const date = source ?? value.toISOString();
@@ -42,8 +59,8 @@ function dateProblem(post: string, value: unknown, source: string | null): Probl
     return wellFormed(date, true) ? null : { kind: "oddDate", post, date };
   }
   if (typeof value === "string") {
-    if (Number.isNaN(new Date(value).getTime())) return { kind: "badDate", post, date: value };
-    return wellFormed(value, false) ? null : { kind: "oddDate", post, date: value };
+    if (wellFormed(value, false)) return null;
+    return readableEverywhere(value) ? { kind: "oddDate", post, date: value } : { kind: "badDate", post, date: value };
   }
   return { kind: "badDate", post, date: value === undefined || value === null ? "" : String(value) };
 }
@@ -55,11 +72,37 @@ const KEEPS_BUILDING = /^(?:photo:|[a-z][a-z0-9+.-]*:|\/|#)/i;
 
 const unique = <T,>(xs: T[]) => [...new Set(xs)];
 
+const PHOTO_SRC = /^photo:([\w-]+)$/;
+
+function walk(node: Nodes, visit: (n: Nodes) => void) {
+  visit(node);
+  if ("children" in node) for (const child of node.children) walk(child, visit);
+}
+
+function imageUrls(body: string): string[] {
+  const tree = fromMarkdown(body, { extensions: [gfm()], mdastExtensions: [gfmFromMarkdown()] });
+  const definitions = new Map<string, Definition>();
+  walk(tree, (n) => {
+    if (n.type === "definition" && !definitions.has(n.identifier)) definitions.set(n.identifier, n);
+  });
+  const urls: string[] = [];
+  walk(tree, (n) => {
+    if (n.type === "image") urls.push(n.url);
+    if (n.type === "imageReference") {
+      const url = definitions.get(n.identifier)?.url;
+      if (url !== undefined) urls.push(url);
+    }
+  });
+  return urls;
+}
+
 function bodyProblems(post: string, body: string, ids: string[], photoIds: ReadonlySet<string>): Problem[] {
   const out: Problem[] = [];
-  const referenced = unique([...ids, ...[...body.matchAll(PHOTO_REF)].map((m) => m[1])]);
+  const urls = imageUrls(body);
+  const parsedIds = urls.flatMap((url) => PHOTO_SRC.exec(url)?.[1] ?? []);
+  const referenced = unique([...ids, ...[...body.matchAll(PHOTO_REF)].map((m) => m[1]), ...parsedIds]);
   for (const id of referenced) if (!photoIds.has(id)) out.push({ kind: "missingPhoto", post, id });
-  for (const src of unique([...body.matchAll(MARKDOWN_IMAGE)].map((m) => m[1]))) {
+  for (const src of unique([...[...body.matchAll(MARKDOWN_IMAGE)].map((m) => m[1]), ...urls])) {
     if (!KEEPS_BUILDING.test(src)) out.push({ kind: "localImage", post, src });
   }
   const classes = [...body.matchAll(CLASS_ATTR)].flatMap((m) => (m[1] ?? m[2] ?? m[3]).split(/\s+/));
@@ -72,12 +115,19 @@ function bodyProblems(post: string, body: string, ids: string[], photoIds: Reado
 
 const isStringOrMissing = (v: unknown) => v === undefined || typeof v === "string";
 
+const slugifiesEmpty = (name: string) => name.split("/").map((segment) => githubSlug(segment)).join("/").replace(/\/index$/, "") === "";
+const DOT_SEGMENT = /(?:^|\/)\.{1,2}(?:\/|$)/;
+
 function postProblems(file: PostFile, photoIds: ReadonlySet<string>): Problem[] {
   const post = file.name;
   const front = frontData(file.text);
   if (!front.ok) return [{ kind: "unreadable", post, error: front.error }];
   const { data, dateSource, body } = front;
   const out: Problem[] = [];
+
+  if (data.slug !== undefined && data.slug !== null && data.slug !== "") {
+    if (DOT_SEGMENT.test(String(data.slug))) out.push({ kind: "badSlug", post, slug: String(data.slug) });
+  } else if (slugifiesEmpty(post)) out.push({ kind: "badName", post });
 
   if (data.title === undefined || (typeof data.title === "string" && data.title.trim() === "")) out.push({ kind: "noTitle", post });
   else if (typeof data.title !== "string") out.push({ kind: "badField", post, field: "title" });
@@ -135,12 +185,14 @@ export function problemText(p: Problem): string {
     case "unreadable": return frontProblem(p.error);
     case "cannotRead": return tr("app 讀不了這個檔（沒有權限或認不出編碼）");
     case "noTitle": return tr("沒有標題");
-    case "badDate": return p.date === "" ? tr("沒有日期") : tr("日期 {date} 網站讀不了，要像 2026-12-10T14:30+08:00", { date: p.date });
+    case "badDate": return p.date === "" ? tr("沒有日期") : tr("日期 {date} 網站不一定讀得了，要像 2026-12-10T14:30+08:00", { date: p.date });
     case "oddDate": return tr("日期 {date} 不是 2026-12-10T14:30+08:00 的格式，網站顯示的日子可能不對", { date: p.date });
     case "badField": return tr("欄位 {field} 的格式網站讀不了", { field: p.field });
     case "badFont": return tr("不認得的字型 {font}", { font: p.font });
     case "missingPhoto": return tr("找不到照片 {id}", { id: p.id });
     case "localImage": return tr("圖片 {src} 不是照片，網站建置會失敗；照片請從照片條插入", { src: p.src });
     case "badInk": return tr("不認得的顏色 {ink}，網站上不會變色", { ink: p.ink });
+    case "badName": return tr("檔名裡沒有字母或數字，網站做不出網址；請改檔名");
+    case "badSlug": return tr("slug: {slug} 裡有 . 或 .. 的路徑，網站做不出網址", { slug: p.slug });
   }
 }
