@@ -11,6 +11,16 @@ export function defaultSlug(today: string, taken: ReadonlySet<string>): string {
   }
 }
 
+const DATE_SLUG = /^(\d{4}-\d{2}-\d{2})(?:-\d+)?$/;
+const DAY = /^\d{4}-\d{2}-\d{2}/;
+
+export function followDate(slug: string, date: string, taken: ReadonlySet<string>): string | null {
+  const auto = DATE_SLUG.exec(slug);
+  const day = DAY.exec(date)?.[0];
+  if (auto === null || day === undefined || auto[1] === day) return null;
+  return defaultSlug(day, taken);
+}
+
 export type SlugProblem = "locked" | "invalid" | "taken";
 
 export function slugProblem(s: string, taken: ReadonlySet<string>, published: boolean): SlugProblem | null {
