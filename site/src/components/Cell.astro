@@ -1,4 +1,5 @@
 ---
+import { frameDigits } from '../lib/cell';
 import { gridSrcset } from '../lib/grid';
 import { src, type Photo } from '../lib/photos';
 
@@ -8,28 +9,29 @@ interface Props {
   frame: string;
   meta?: string;
   title?: string;
-  words?: string;
   eager?: boolean;
 }
-const { href, photo, frame, meta = '', title, words = '', eager = false } = Astro.props;
+const { href, photo, frame, meta = '', title, eager = false } = Astro.props;
 ---
 
 <a class="cell" href={href}>
-  <div class:list={['shot', { words: !photo }]} style={photo ? `background:${photo.color} url(${photo.placeholder}) center/cover` : undefined}>
-    {!photo && words && <p>{words}</p>}
-    {photo && (
-      <img
-        src={src(photo, 640)}
-        srcset={gridSrcset(photo)}
-        sizes="(min-width: 1100px) 340px, (min-width: 600px) 45vw, 100vw"
-        width={photo.width}
-        height={photo.height}
-        alt={photo.title || title || ''}
-        loading={eager ? 'eager' : 'lazy'}
-        decoding="async"
-      />
-    )}
+  <div class="film">
+    <div class:list={['shot', { blank: !photo }]} style={photo ? `background:${photo.color} url(${photo.placeholder}) center/cover` : undefined}>
+      {!photo && <span class="frame-no" aria-hidden="true">{frameDigits(frame)}</span>}
+      {photo && (
+        <img
+          src={src(photo, 640)}
+          srcset={gridSrcset(photo)}
+          sizes="(min-width: 1100px) 340px, (min-width: 600px) 45vw, 100vw"
+          width={photo.width}
+          height={photo.height}
+          alt={photo.title || title || ''}
+          loading={eager ? 'eager' : 'lazy'}
+          decoding="async"
+        />
+      )}
+    </div>
+    <p class="edge"><span>▸ {frame}</span><span>{meta}</span></p>
   </div>
-  <p class="edge"><span>▸ {frame}</span><span>{meta}</span></p>
   {title && <h2>{title}</h2>}
 </a>
