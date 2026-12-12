@@ -1,6 +1,14 @@
 # Contact Sheet 交接
 
-## 下一個 session（2026-12-11，模型：opus）
+## 下一個 session（2026-12-12，模型：opus）
+- 目標：沒有排定的功能。user 先用 app 一段時間再說要調整什麼（user 2026-12-12）。user 說要發第一版時跑 `pnpm release`（從 `0.1.0-beta.0` 出 `0.1.0`），等 Actions 打包完，確認 Releases 有 `.dmg`、`-setup.exe`、`latest.json`。
+- 現況：發版和自動更新（`feat/release`）做完，見 PLAN.md 2026-12-12 和 README「發版」。repo 維持 public（user 2026-12-12 決定不改 private）。簽章私鑰在 user 電腦 `~/.tauri/contact-sheet.key`；repo secret `TAURI_SIGNING_PRIVATE_KEY` 要 user 允許後才設得上（auto mode 擋 `gh secret set`），沒設的話 release.yml 會簽章失敗。
+- 下一步：等 user：發版（`pnpm release`，一定先問 user）、在 Windows 上 clone repo 裝 app 試用。
+- 已定案（user，不要再問）：repo 維持 public；Windows 版也要；release 照 Kumiko（雲端打 Mac＋Windows、自動更新）。之前的定案見下面 2026-12-11 那段。
+- agent 決定、user 沒逐項確認（收尾時列給 user）：一篇壞文章會擋住整次發布；「插入圖片」不開視窗、插入後結尾多空一行；版號一律正式版 X.Y.Z（`releases/latest` 不看預覽版）；自動更新開啟 5 秒後和每 6 小時檢查、沒有手動「檢查更新」按鈕；`webpki-root-certs`（CA 憑證清單，CDLA-Permissive-2.0）在 `deny.toml` 單獨放行（updater 需要，Kumiko 也這樣）。
+- 注意：跑 cargo 前 `export CARGO_TARGET_DIR=/Users/zuexx/Documents/labs/ai-projects/contact-sheet/src-tauri/target`。bridge 沒註冊 updater，`update_check`／`update_install` 回「這個版本不能自動更新」，e2e 用 `fake()`。其他照下面 2026-12-11 那段的「注意」。
+
+## 2026-12-11 表單縮圖時的紀錄（已合：#45）
 - 目標：文章表單的「封面」和「文末印樣」欄位改成顯示照片縮圖（現在只顯示 id 文字，user 之前說要再改）。做完截圖給 user 看觀感，合進 main。
 - 現況：main 在 `7f92177`（#44 合併），沒有開著的 worktree、PR 或分支；main 工作目錄只有這份 `contact-sheet/HANDOFF.md` 沒提交（開 worktree 時帶過去一起提交，main 再 `git checkout HANDOFF.md`）。文章編輯器 6 個單元都合了（#38 單元 6＋修審查、#39 一鍵改日期），另一個 session 合了 #43（網址欄離開就套用），#44 網站卡片改成底片。最後一次本機全測（#39）：vitest 446、cargo lib 190（另 1 個 `--release`）、bridge 16；build、lint、clippy、deny 過；`pnpm e2e:browser` 22 個流程全過。#44 時 `cd site && npm run check` 過（node:test 28）。user 已經用 app 真的發布過 3 次（#40–#42），網站上有一篇「淡水，還在嗎？」（`site/src/content/posts/2008-01-20.md`）。
 - 下一步：讀 `contact-sheet/src/components/PostForm.tsx`（`pf-cover`、`pf-photos` 兩塊，約 115–135 行：封面是 `chip mono` 顯示 id＋×，文末印樣是 id 清單＋↑↓×）、`contact-sheet/src/hooks/usePhotoImage.ts`（`usePhotoImage(id, size)`，照片條和格狀用它拿縮圖）、照片條的格子樣式（`src/styles/app.css` 的 `.post-strip`）、計畫 `contact-sheet/docs/plans/2026-12-10-post-editor.md` 單元 5「實作完和上面寫的不一樣的地方」→ 開 worktree `contact-sheet/.claude/worktrees/form-thumbs`（分支 `feat/form-thumbs`）→ 先寫會紅的 e2e（例如 `post-photo` 加：設封面／加印樣後表單裡出現 `img`，id 不存在時顯示「找不到」）→ 實作（縮圖用 640，小格；找不到的照片要看得出來；保留 ↑↓× 和清掉封面）→ `pnpm build && pnpm test && pnpm test:rust && pnpm lint && pnpm lint:rust && pnpm deny`、`pnpm e2e:browser` 全過 → 截圖給 user（**等 user 看過觀感再開 PR**）→ 計畫單元 5「不一樣的地方」補一條、PLAN.md「目前進度」加一行 → PR（`gh pr create --body-file`，附測試數字）→ CI 全過 → `gh pr merge <n> --merge --repo Zuexx/contact-sheet`（單獨一行）→ 清 worktree。

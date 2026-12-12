@@ -7,6 +7,8 @@ import { ImportDialog } from "./components/ImportDialog";
 import { PublishDialog } from "./components/PublishDialog";
 import { Single } from "./components/Single";
 import { Toolbar } from "./components/Toolbar";
+import { UpdateDialog } from "./components/Update";
+import { useUpdate } from "./hooks/useUpdate";
 import { useImport } from "./hooks/useImport";
 import { usePublish } from "./hooks/usePublish";
 import { usePostList } from "./hooks/usePostList";
@@ -21,6 +23,7 @@ import { backToGrid, enterSingle, neighbor, newestFirst, select, type Mode, type
 
 export default function App() {
   const library = useLibrary();
+  const updater = useUpdate();
   const { state } = library;
   const [view, setView] = useState<View>({ mode: "grid", current: null, post: null });
   const importer = useImport(library.reload);
@@ -92,6 +95,7 @@ export default function App() {
         phase={publisher.phase}
         progress={publisher.progress}
         onPublish={() => void publisher.show()}
+        update={updater}
       />
       <Posts key={state.repo} photos={photos} active={shown.mode === "posts"} current={view.post} jump={jump} outsideEdits={postList.edits} onSelect={selectPost} onFilesChanged={postFilesChanged} />
       {shown.mode === "posts" ? null : shown.mode === "single" && current !== null ? (
@@ -106,6 +110,7 @@ export default function App() {
       )}
       <ImportDialog api={importer} />
       <PublishDialog api={publisher} posts={postList} photoIds={photoIds} />
+      <UpdateDialog api={updater} />
     </div>
   );
 }

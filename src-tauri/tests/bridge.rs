@@ -180,7 +180,9 @@ fn every_registered_command_is_reachable_through_the_bridge() {
             "save_post",
             "rename_post",
             "delete_post",
-            "site_info"
+            "site_info",
+            "update_check",
+            "update_install"
         ]
     );
     let b = Bridge::start();

@@ -34,12 +34,15 @@ export const commands = {
 	renamePost: (from: string, to: string, base: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("rename_post", { from, to, base }, options),
 	deletePost: (name: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_post", { name }, options),
 	siteInfo: (options?: InvokeOptions) => __TAURI_INVOKE<SiteInfo>("site_info", undefined, options),
+	updateCheck: (options?: InvokeOptions) => __TAURI_INVOKE<UpdateInfo_Serialize | null>("update_check", undefined, options),
+	updateInstall: (options?: InvokeOptions) => __TAURI_INVOKE<null>("update_install", undefined, options),
 };
 
 /** Events */
 export const events = {
 	greeted: makeEvent<Greeted, Greeted>("greeted"),
 	importEvent: makeEvent<ImportEvent, ImportEvent>("import-event"),
+	updateProgress: makeEvent<UpdateProgress_Serialize, UpdateProgress_Deserialize>("update-progress"),
 };
 
 /* Types */
@@ -203,6 +206,32 @@ export type Settings_Serialize = {
 
 export type SiteInfo = {
 	time_zone: string,
+};
+
+export type UpdateInfo = UpdateInfo_Serialize | UpdateInfo_Deserialize;
+
+export type UpdateInfo_Deserialize = {
+	current: string,
+	version: string,
+	notes?: string | null,
+};
+
+export type UpdateInfo_Serialize = {
+	current: string,
+	version: string,
+	notes: string | null,
+};
+
+export type UpdateProgress = UpdateProgress_Serialize | UpdateProgress_Deserialize;
+
+export type UpdateProgress_Deserialize = {
+	done: number,
+	total?: number | null,
+};
+
+export type UpdateProgress_Serialize = {
+	done: number,
+	total: number | null,
 };
 
 export type Write = "New" | "Replace";

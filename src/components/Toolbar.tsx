@@ -3,6 +3,8 @@ import { tr } from "../i18n";
 import { WARN_AT, formatBytes, nearLimit, type Mode } from "../library";
 import { LangMenu } from "./LangMenu";
 import { PublishStatus } from "./PublishStatus";
+import { UpdatePill } from "./Update";
+import type { UpdateApi } from "../hooks/useUpdate";
 import type { Progress } from "../ipc/bindings";
 import type { Phase } from "../publishFlow";
 
@@ -20,9 +22,10 @@ interface Props {
   phase: Phase;
   progress: Progress | null;
   onPublish(): void;
+  update: UpdateApi;
 }
 
-export function Toolbar({ count, totalBytes, unreadable, mode, canSingle, repo, onMode, onPick, onImport, pendingCount, phase, progress, onPublish }: Props) {
+export function Toolbar({ count, totalBytes, unreadable, mode, canSingle, repo, onMode, onPick, onImport, pendingCount, phase, progress, onPublish, update }: Props) {
   const [settings, setSettings] = useState(false);
   const [importMenu, setImportMenu] = useState(false);
   const [pickError, setPickError] = useState<string | null>(null);
@@ -49,6 +52,7 @@ export function Toolbar({ count, totalBytes, unreadable, mode, canSingle, repo, 
         <span className="warn" title={unreadable.join("\n")}>{tr("{n} 個照片檔讀不了", { n: unreadable.length })}</span>
       )}
       <span className="grow" />
+      <UpdatePill api={update} />
       <div className="import-wrap">
         <button className="import-btn" onClick={() => setImportMenu(!importMenu)}>{tr("匯入照片…")}</button>
         {importMenu && (
