@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import cases from "../site/src/lib/dates.cases.json";
-import { fromLocalInput, postDateLabel, stampDate, toLocalInput } from "./postDate";
+import { fromLocalInput, typedDate, postDateLabel, stampDate, toLocalInput } from "./postDate";
 
 const originalTz = process.env.TZ;
 function inZone<T>(tz: string, run: () => T): T {
@@ -74,5 +74,24 @@ describe("postDateLabel：和網站 fmtPostDate 同一組案例", () => {
   });
   it("讀不懂的日期照原樣顯示", () => {
     expect(postDateLabel("昨天", "Asia/Taipei")).toBe("昨天");
+  });
+});
+
+describe("typedDate：認不得的日期改字時，打完整才算數", () => {
+  it("完整日期時間加時區：收下", () => {
+    expect(typedDate("2020-01-20T00:37+08:00")).toBe("2020-01-20T00:37+08:00");
+    expect(typedDate(" 2026-12-10T14:30-05:00 ")).toBe("2026-12-10T14:30-05:00");
+  });
+
+  it("打到一半：不收，免得欄位中途換成日期選擇器", () => {
+    for (const partial of ["2", "2020", "2020-01-20", "2020-01-20T00:37", "2020-01-20T00:37+08", "2020-01-20T00:37+08:0"]) {
+      expect(typedDate(partial)).toBeNull();
+    }
+  });
+
+  it("不存在的日期時間：不收", () => {
+    expect(typedDate("2020-13-01T00:00+08:00")).toBeNull();
+    expect(typedDate("2020-01-20T24:00+08:00")).toBeNull();
+    expect(typedDate("0NaN-NaN-NaNTNaN:NaN+NaN:NaN")).toBeNull();
   });
 });

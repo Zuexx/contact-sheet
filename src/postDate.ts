@@ -44,3 +44,10 @@ export function postDateLabel(date: string, timeZone: string): string {
   const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((p) => p.type === type)?.value ?? "";
   return `${part("year")}.${part("month")}.${part("day")}`;
 }
+
+const TYPED_DATE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}[+-]\d{2}:\d{2}$/;
+
+export function typedDate(text: string): string | null {
+  const date = text.trim();
+  return TYPED_DATE.test(date) && readDate(date) !== null ? date : null;
+}

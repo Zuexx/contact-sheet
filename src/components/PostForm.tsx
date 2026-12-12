@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { tr } from "../i18n";
 import type { Photo } from "../library";
-import { fromLocalInput, toLocalInput } from "../postDate";
+import { fromLocalInput, toLocalInput, typedDate } from "../postDate";
 import { POST_FONTS, type Fields, type PostFont } from "../postFile";
 import { slugProblem, tidySlugInput, type SlugProblem } from "../postSlug";
 import { PhotoImage } from "./PhotoImage";
@@ -94,6 +94,20 @@ function SlugField({ slug, published, others, renameError, onRename }: SlugProps
   );
 }
 
+function DateText({ date, onDate }: { date: string; onDate(date: string): void }) {
+  const [draft, setDraft] = useState(date);
+  return (
+    <>
+      <input id="post-date" className="post-date mono bad" value={draft} onChange={(e) => {
+        setDraft(e.target.value);
+        const typed = typedDate(e.target.value);
+        if (typed !== null) onDate(typed);
+      }} />
+      <p className="date-note error">{tr("app 認不得這個日期，直接改字，例如 2026-12-10T14:30+08:00")}</p>
+    </>
+  );
+}
+
 export function PostForm({ fields, slug, published, others, library, renameError, onFields, onRename }: Props) {
   const set = (patch: Partial<Fields>) => onFields({ ...fields, ...patch });
 
@@ -108,10 +122,7 @@ export function PostForm({ fields, slug, published, others, library, renameError
       <div className="pf pf-date">
         <label htmlFor="post-date">{tr("日期時間")}</label>
         {local === null && fields.date !== ""
-          ? <>
-            <input id="post-date" className="post-date mono bad" value={fields.date} onChange={(e) => set({ date: e.target.value })} />
-            <p className="date-note error">{tr("app 認不得這個日期，直接改字，例如 2026-12-10T14:30+08:00")}</p>
-          </>
+          ? <DateText key={slug} date={fields.date} onDate={(date) => set({ date })} />
           : <input id="post-date" className="post-date" type="datetime-local" min="0001-01-01T00:00" max="9999-12-31T23:59" value={local ?? ""} onChange={(e) => {
             const date = fromLocalInput(e.target.value);
             if (date !== null) set({ date });

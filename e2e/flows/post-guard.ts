@@ -14,9 +14,10 @@ export default async ({ s, shot, openRepo, untilGit, log }: Ctx) => {
   await s.click(".post-list .post-item", "壞日期");
   await s.wait(".post-form .date-note", "認不得這個日期");
   await shot("認不得的日期");
-  await s.type("#post-date", "2020-01-20T00:37+08:00");
+  await s.type("#post-date", "");
+  for (const key of "2020-01-20T00:37+08:00") await s.keys(key);
   await untilGit(() => read().includes("\ndate: 2020-01-20T00:37+08:00\n"), { css: "input.post-date[type=datetime-local]" }, "認不得的日期可以直接改字");
-  log("日期壞掉（0NaN-…）時可以直接打字改回來，改好就換回日期欄");
+  log("日期壞掉（0NaN-…）時可以一個字一個字打回來，打完整才換回日期欄");
 
   await s.exec(`const el = document.querySelector(".post-body"); el.focus(); el.setSelectionRange(0, 2);`);
   await s.click(".post-toolbar .tb-link-btn");
