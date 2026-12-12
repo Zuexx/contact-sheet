@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { defaultSlug, followDate, isSlug, MAX_SLUG_LENGTH, slugProblem } from "./postSlug";
+import { defaultSlug, followDate, isSlug, MAX_SLUG_LENGTH, slugProblem, tidySlugInput } from "./postSlug";
 
 describe("isSlug：網址只接受小寫英數和 -", () => {
   it.each(["2026-12-10", "a", "first-roll", "x1-2-3"])("接受 %j", (s) => expect(isSlug(s)).toBe(true));
@@ -40,4 +40,15 @@ describe("slugProblem", () => {
     expect(slugProblem("second-roll", taken, true)).toBe("locked");
     expect(slugProblem("Bad", taken, true)).toBe("locked");
   });
+});
+
+describe("tidySlugInput：打字時順手修成網址能用的樣子", () => {
+  it.each([
+    ["First Roll", "first-roll"],
+    ["tokyo_2026", "tokyo-2026"],
+    ["a  b", "a-b"],
+    ["Café", "café"],
+    ["first-", "first-"],
+    ["2026-12-10", "2026-12-10"],
+  ])("%j → %j", (input, out) => expect(tidySlugInput(input)).toBe(out));
 });

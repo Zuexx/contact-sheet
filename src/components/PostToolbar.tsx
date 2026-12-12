@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { tr } from "../i18n";
 import type { PostToolbarApi, ToolAction } from "../hooks/usePostToolbar";
-import { INKS, type Ink } from "../postToolbar";
+import { INKS, linkTarget, type Ink } from "../postToolbar";
 
 const MOD = /Mac/.test(navigator.userAgent) ? "⌘" : "Ctrl+";
 
@@ -53,6 +53,7 @@ const titleOf = (label: string, shortcut?: string) => (shortcut ? tr("{label}（
 
 function LinkInput({ api }: { api: PostToolbarApi }) {
   const [url, setUrl] = useState("");
+  const refused = url.trim() !== "" && linkTarget(url) === null;
   return (
     <div className="tb-link">
       <label htmlFor="post-link-url">{tr("網址")}</label>
@@ -70,8 +71,9 @@ function LinkInput({ api }: { api: PostToolbarApi }) {
           else api.cancelLink();
         }}
       />
-      <button className="primary" disabled={url.trim() === ""} onClick={() => api.applyLink(url)}>{tr("加上連結")}</button>
+      <button className="primary" disabled={linkTarget(url) === null} onClick={() => api.applyLink(url)}>{tr("加上連結")}</button>
       <button onClick={api.cancelLink}>{tr("取消")}</button>
+      {refused && <span className="error tb-link-note">{tr("要像 https://example.com、/posts/… 或 mailto:…")}</span>}
     </div>
   );
 }

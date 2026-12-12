@@ -1,7 +1,7 @@
 import { useRef, useState, type KeyboardEvent, type RefObject } from "react";
 import { tr } from "../i18n";
 import { insertPhoto } from "../postInsert";
-import { ink, insertRule, link, toggleLines, wrap, type Edited, type Ink, type InlineMark, type LineMark, type Selection } from "../postToolbar";
+import { ink, insertRule, link, linkTarget, toggleLines, wrap, type Edited, type Ink, type InlineMark, type LineMark, type Selection } from "../postToolbar";
 
 export type ToolAction =
   | { kind: "inline"; mark: InlineMark }
@@ -84,8 +84,9 @@ export function usePostToolbar(onBody: (body: string) => void): PostToolbarApi {
   };
 
   const applyLink = (url: string) => {
-    if (linking === null || url.trim() === "") return;
-    commit((t, s) => link(t, s, url, tr("連結文字")), linking);
+    const target = linkTarget(url);
+    if (linking === null || target === null) return;
+    commit((t, s) => link(t, s, target, tr("連結文字")), linking);
     setLinking(null);
   };
 

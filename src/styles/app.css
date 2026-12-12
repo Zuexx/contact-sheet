@@ -147,8 +147,8 @@ button.primary { background: var(--accent); border-color: var(--accent); color: 
 .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
 
 .remove { margin-top: 28px; padding-top: 14px; border-top: 1px solid var(--line); }
-.remove-btn { background: none; border: 0; padding: 0; color: var(--dim); font-size: 12px; }
-.remove-btn:hover { color: var(--accent); }
+.remove-btn { background: none; border: 1px solid var(--accent); border-radius: 5px; padding: 3px 10px; color: var(--accent); font-size: 12px; }
+.remove-btn:hover { background: var(--accent); color: #120804; }
 .remove-confirm p { font-size: 12px; color: var(--fg); margin: 0; }
 .remove-confirm .actions { margin-top: 10px; }
 button.danger { background: var(--accent); border-color: var(--accent); color: #120804; font-weight: 600; }
@@ -225,7 +225,8 @@ ul.files { margin: 6px 0; padding-left: 18px; font: 11px/1.8 var(--mono); color:
 .post-slug-row { display: flex; align-items: center; gap: 6px; }
 .post-slug-row .post-slug { flex: 1; }
 .post-slug-row button { flex: 0 0 auto; }
-.slug-note { font-size: 12px; margin: 4px 0 0; }
+.slug-note, .date-note { font-size: 12px; margin: 4px 0 0; }
+.tb-link-note { font-size: 12px; }
 .thumb-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .form-thumb { width: 108px; display: flex; flex-direction: column; gap: 3px; }
 .thumb-frame { height: 72px; border: 1px solid var(--line); border-radius: 4px; overflow: hidden; background: var(--bg); }
