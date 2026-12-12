@@ -1,0 +1,77 @@
+# 推 v* tag 時（pnpm release）做出 Mac（universal）與 Windows（x64）安裝檔，放上 Releases（正式版：自動更新讀 releases/latest，預覽版讀不到）。
+# 也產生自動更新用的 latest.json 與簽章。
+name: 打包安裝檔
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  notes:
+    runs-on: ubuntu-latest
+    outputs:
+      body: ${{ steps.notes.outputs.body }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - id: notes
+        name: 組 Releases 說明
+        run: |
+          prev=$(git describe --tags --abbrev=0 --match 'v*' "${GITHUB_REF_NAME}^" 2>/dev/null || true)
+          range=${prev:+$prev..}${GITHUB_REF_NAME}
+          {
+            echo 'body<<CONTACT_SHEET_NOTES_EOF'
+            cat docs/release-notes-header.md
+            echo
+            echo '## 這一版的變更 · Changes'
+            echo
+            git log --no-merges --pretty='- %s' --invert-grep --grep='^版本 ' "$range"
+            echo 'CONTACT_SHEET_NOTES_EOF'
+          } >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: notes
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            args: "--target universal-apple-darwin"
+            rust_targets: "aarch64-apple-darwin,x86_64-apple-darwin"
+          - os: windows-latest
+            args: ""
+            rust_targets: ""
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.rust_targets }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - run: pnpm install --frozen-lockfile
+      - uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # 自動更新的簽章（私鑰在 user 電腦 ~/.tauri/contact-sheet.key，沒有密碼）
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ""
+        with:
+          tagName: ${{ github.ref_name }}
+          releaseName: "Contact Sheet ${{ github.ref_name }}"
+          releaseBody: ${{ needs.notes.outputs.body }}
+          prerelease: false
+          releaseDraft: false
+          args: ${{ matrix.args }}

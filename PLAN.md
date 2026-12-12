@@ -7,6 +7,7 @@ zuexx 的照片與文字。一個 repo 兩個部分：
 ## 開發規則
 共用的流程與規則（最高原則、grill-me → pstack、TDD、worktree、PR、實測、不寫註解）見 Home（`../`）的 `docs/workflow.md` 和 `docs/coding-standards.md`。skills 在 Home 的 `.claude/skills/`，session 從 Home 開。這裡只寫本專案專屬的：
 - 測試：後端 `pnpm test:rust`（src-tauri/src/commands_tests.rs、bridge 測試 src-tauri/tests/bridge.rs）；前端純邏輯 `pnpm test`（vitest，`*.test.ts`）；網站 `cd site && npm run check`（`astro check`＋`astro build`）
+- 發版：`pnpm release [patch|minor|major|X.Y.Z]`（省略＝patch），一定先問 user。見 README「發版」
 - 實測：Mac、Windows 都能跑 `pnpm e2e:browser`（瀏覽器＋真的 Rust 後端）；`pnpm e2e`（真的 app）只能在 Windows 跑。說明見 README「e2e」
 - 根目錄用 pnpm，`site/` 用 npm（自己的 package-lock.json，Cloudflare 照它安裝）。根目錄的 `pnpm lint` 也檢查 `site/` 的 TS（不寫註解、不用 any）
 - app 和網站的介面：`site/src/data/photos/<id>.json`、`site/public/photos/<id>/`、`site/src/content/posts/*.md` 的 frontmatter、`photo:<id>` 語法。改格式時 app 和網站在同一個 PR 一起改
@@ -65,6 +66,8 @@ zuexx 的照片與文字。一個 repo 兩個部分：
 - 2026-12-11 網址欄、沒照片的卡片（分支 `fix/slug-and-textcard`）：user 第一篇（2008 舊文）在網址欄打了新網址沒按「改網址」就發布，檔名沒變、發布後欄位還留著沒套用的字，看起來像改了。改成離開網址欄就套用、已發布時顯示真的網址（e2e `post-slug` 加兩段，各自在舊程式上紅）。網站首頁沒有照片的文章原本是一塊黑，改成印出摘要或內文開頭（`site/src/lib/excerpt.ts`），沒相機時日期後面不再多一個「·」
 - 2026-12-11 網站卡片改成底片（分支 `fix/blank-cell`）：所有卡片（首頁、FRAMES、機身頁、文章文末印樣）的畫面上下加黑色片邊和一排淡色孔洞，格號和日期／相機印在下片邊（像底片的邊緣印字），標題在底片下面。沒有照片的文章是一格偏暖的片基色、正中間大號淡色兩碼格號（取代 #43 印內文開頭的版本）。user 看過預覽：選了片基底＋兩碼、全部卡片都有孔、字收進片邊、空框底色要和頁面分開
 - 2026-12-11 文章表單的封面、文末印樣改成縮圖（分支 `feat/form-thumbs`）：原本只顯示 id 文字；改成小格縮圖，文末印樣橫排、← → 換順序，照片庫沒有的 id 顯示紅框「找不到」
+
+- 2026-12-12 發版和自動更新（分支 `feat/release`，照 Kumiko）：`pnpm release` 改版號、PR、打 tag；推 tag 由 GitHub Actions 打 Mac universal `.dmg` 和 Windows `-setup.exe` 放上 Releases（正式版，不是預覽版）。app 開啟 5 秒後和每 6 小時讀 `releases/latest` 的 `latest.json`，有新版工具列顯示「新版 X」，按了看這一版的變更、更新並重新開啟（`src-tauri/src/app_update.rs`）。repo 維持 public（user 2026-12-12：不改 private），Releases 的 CI 不扣額度。說明見 README「發版」。e2e `update`、vitest `scripts/version.test.ts`、`release-config.test.ts`、`src/update.test.ts`
 
 ## 待辦
 - app 文章編輯器也能改關於頁 `site/src/pages/about.md`（user 2026-12-10：先不做，不在發布的三個資料夾內、不能放照片）

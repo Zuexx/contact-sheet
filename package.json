@@ -17,6 +17,7 @@
     "check": "pnpm build && pnpm lint && vitest run && pnpm lint:rust",
     "e2e": "node e2e/run.ts",
     "e2e:browser": "node e2e/run-browser.ts",
+    "release": "node scripts/release.ts",
     "prepare": "git config core.hooksPath .githooks"
   },
   "dependencies": {

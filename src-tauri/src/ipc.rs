@@ -57,6 +57,8 @@ macro_rules! specta_runtime {
                             crate::commands::rename_post,
                             crate::commands::delete_post,
                             crate::commands::site_info,
+                            crate::app_update::update_check::<$runtime>,
+                            crate::app_update::update_install::<$runtime>,
                         ])
                         .events(crate::events::collect())
                         .error_handling(ErrorHandlingMode::Throw)

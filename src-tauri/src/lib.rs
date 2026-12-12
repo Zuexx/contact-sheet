@@ -1,5 +1,6 @@
 #[macro_use]
 mod i18n;
+mod app_update;
 mod commands;
 pub mod events;
 pub mod ipc;
@@ -73,6 +74,8 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .manage(app_update::UpdaterRegistered)
         .setup(|app| Ok(setup(app.handle())?))
         .invoke_handler(invoke_handler())
         .run(context())

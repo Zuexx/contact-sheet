@@ -32,12 +32,22 @@ pnpm tauri dev
 | `pnpm check` | tsc、lint、前端測試、clippy 全部跑一次；pre-commit 會跑它 |
 | `pnpm e2e:browser [流程] [--no-build]` | 用瀏覽器＋真的 Rust 後端跑自動化流程（Mac、Windows） |
 | `pnpm e2e [流程] [--no-build]` | 在真的 app 裡跑自動化流程（只有 Windows） |
+| `pnpm release [patch\|minor\|major\|X.Y.Z]` | 發版（省略＝patch），見「發版」 |
 
 ## CI
 
 推到 main 或開 PR 時，`.github/workflows/test.yml` 會在 Windows 與 Mac 跑 `pnpm build`、`pnpm lint:rust`、`pnpm test`、`pnpm test:rust`、`pnpm e2e:browser`，`pnpm lint` 和「release build 編不進 bridge」只在 Mac 跑；`e2e-app` job 在 Windows 用真的 app 跑 `pnpm e2e`。`deny` job 在 Ubuntu 跑 `pnpm deny` 同樣的檢查，是 PR 的必要檢查。
 
 `.github/workflows/audit.yml` 檢查漏洞：`cargo deny check advisories` 和 `pnpm audit`。每週一 01:00（UTC）排程跑，`Cargo.lock` 或 `pnpm-lock.yaml` 改動時也跑，也能手動觸發。漏洞資料庫隨時會變，所以不是必要檢查。排程、main、手動觸發的失敗會開 `dependency-audit` 標籤的 issue；同一個 job 已有開著的 issue，就在那個 issue 留言附 run 連結，不重複開。PR 上只會紅，不開 issue。
+
+## 發版
+
+`pnpm release [patch|minor|major|X.Y.Z]`（省略＝patch；目前是預覽版 `0.1.0-beta.0` 時 patch 得到 `0.1.0`）。流程：檢查在乾淨的 main → 跑測試 → 在 `release/vX` 分支改 `package.json`、`Cargo.toml` 的版號並提交 → 開 PR、等 CI 全過、合併 → 在合併後的提交打 tag、只推 tag。推 tag 觸發 `.github/workflows/release.yml`：GitHub Actions 打 Mac（universal `.dmg`）和 Windows（x64 `-setup.exe`）安裝檔，連同 `latest.json` 和簽章放上 Releases。說明的前半是 `docs/release-notes-header.md`，後半是上一個 tag 到這個 tag 的 commit 標題。
+
+- 一律是正式版（不是 pre-release）：app 的自動更新讀 `https://github.com/Zuexx/contact-sheet/releases/latest/download/latest.json`，GitHub 的 `releases/latest` 不看預覽版。`scripts/release-config.test.ts` 鎖住這幾處要一致。
+- 自動更新：app 開啟 5 秒後、之後每 6 小時檢查一次，有新版就在工具列顯示「新版 X」，按了看這一版的變更、下載安裝、重新開啟。檢查和安裝在 Rust（`src-tauri/src/app_update.rs`，`tauri-plugin-updater`）。
+- 簽章：私鑰在 user 電腦的 `~/.tauri/contact-sheet.key`（沒有密碼），內容放在 repo secret `TAURI_SIGNING_PRIVATE_KEY`；公鑰在 `tauri.conf.json` 的 `plugins.updater.pubkey`。私鑰弄丟就不能再推更新，已安裝的 app 要手動重裝。
+- 安裝檔沒有付費簽章：Mac 第一次打開要到「隱私權與安全性」按「仍要打開」，Windows 要按「仍要執行」。
 
 ## e2e
 

@@ -13,6 +13,7 @@ macro_rules! app_events {
     };
 }
 
+pub use crate::app_update::UpdateProgress;
 pub use crate::photo::import::ImportEvent;
 
-app_events![Greeted, ImportEvent];
+app_events![Greeted, ImportEvent, UpdateProgress];
