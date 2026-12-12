@@ -21,7 +21,7 @@ export default async ({ s, shot, openRepo, untilGit, log }: Ctx) => {
   await shot("已發布的網址");
 
   await s.click(".post-list .post-item", "草稿這篇");
-  await s.type(".post-form input.post-slug", "Bad Name");
+  await s.type(".post-form input.post-slug", "第一捲");
   await s.wait(".post-form .slug-note", "小寫英數");
   await s.type(".post-form input.post-slug", "kyoto");
   await s.wait(".post-form .slug-note", "別篇");
@@ -43,7 +43,7 @@ export default async ({ s, shot, openRepo, untilGit, log }: Ctx) => {
   await untilGit(() => existsSync(postFile(repo, "winter-walk-2")) && !existsSync(postFile(repo, "winter-walk")), { css: ".post-list .post-item.current", text: "草稿這篇" }, "離開網址欄就套用");
   log("網址欄打完離開，不用按改網址也會改檔名");
 
-  await s.type(".post-form input.post-slug", "Bad Name");
+  await s.type(".post-form input.post-slug", "第一捲");
   commitAll(repo, "publish");
   pushMain(repo);
   await s.exec(`window.dispatchEvent(new Event("focus"));`);

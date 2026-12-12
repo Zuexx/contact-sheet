@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import cases from "../site/src/lib/dates.cases.json";
-import { postDateLabel, stampDate, toLocalInput } from "./postDate";
+import { fromLocalInput, postDateLabel, stampDate, toLocalInput } from "./postDate";
 
 const originalTz = process.env.TZ;
 function inZone<T>(tz: string, run: () => T): T {
@@ -53,6 +53,18 @@ describe("toLocalInput：給 datetime-local 用的電腦時間", () => {
   });
   it.each(["", "昨天", "2026/12/10", "2026-13-01", "2026-12-10 14:30", "2026-12-10T25:00+08:00", "12-10-2026"])("認不得 %j", (s) => {
     expect(toLocalInput(s)).toBeNull();
+  });
+});
+
+describe("fromLocalInput：datetime-local 的值換成 frontmatter 日期", () => {
+  it("帶電腦的時區", () => {
+    expect(inZone("Asia/Taipei", () => fromLocalInput("2020-01-20T00:37"))).toBe("2020-01-20T00:37+08:00");
+  });
+  it("年份打到一半（0002）照樣接受，不打斷輸入", () => {
+    expect(inZone("Asia/Taipei", () => fromLocalInput("0002-01-20T00:37"))).toMatch(/^0002-01-20T00:37[+-]/);
+  });
+  it.each(["202020-01-20T00:37", "20201-01-20T00:37", "", "2020-01-20", "2020-13-01T00:00", "2020-01-20T24:00"])("WebView2 打到一半的值不寫進檔案：%j", (s) => {
+    expect(fromLocalInput(s)).toBeNull();
   });
 });
 

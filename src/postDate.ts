@@ -25,6 +25,18 @@ export function toLocalInput(date: string): string | null {
   return stampDate(at).slice(0, 16);
 }
 
+const LOCAL_INPUT = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/;
+
+export function fromLocalInput(value: string): string | null {
+  const m = LOCAL_INPUT.exec(value);
+  if (!m) return null;
+  const [year, month, day, hour, minute] = m.slice(1).map(Number);
+  const at = new Date(2000, 0, 1, hour, minute);
+  at.setFullYear(year, month - 1, day);
+  const same = at.getFullYear() === year && at.getMonth() === month - 1 && at.getDate() === day && at.getHours() === hour && at.getMinutes() === minute;
+  return same ? stampDate(at) : null;
+}
+
 export function postDateLabel(date: string, timeZone: string): string {
   const at = new Date(date);
   if (Number.isNaN(at.getTime())) return date;

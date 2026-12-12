@@ -244,6 +244,19 @@ export function insertRule(text: string, sel: Selection): Edited {
   return { text: head + after, selection: { start: head.length, end: head.length } };
 }
 
+const SCHEME = /^([a-z][a-z0-9+.-]*):/i;
+const SAFE_SCHEMES = new Set(["http", "https", "mailto", "tel"]);
+const BARE_DOMAIN = /^[^\s/:]+\.[a-z]{2,}(?:[/?#]\S*)?$/i;
+
+export function linkTarget(url: string): string | null {
+  const href = url.trim();
+  if (href === "") return null;
+  if (href.startsWith("/") || href.startsWith("#")) return href;
+  const scheme = SCHEME.exec(href)?.[1].toLowerCase();
+  if (scheme !== undefined) return SAFE_SCHEMES.has(scheme) ? href : null;
+  return BARE_DOMAIN.test(href) ? `https://${href}` : null;
+}
+
 export function link(text: string, sel: Selection, url: string, placeholder: string): Edited {
   const href = url.trim();
   const dest = /[\s()<>]/.test(href) ? `<${href}>` : href;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { bodyOf, withBody } from "./postEdit";
-import { ink, insertRule, link, toggleLines, wrap, type Edited, type Selection } from "./postToolbar";
+import { ink, insertRule, link, linkTarget, toggleLines, wrap, type Edited, type Selection } from "./postToolbar";
 
 function at(marked: string): [string, Selection] {
   const start = marked.indexOf("«");
@@ -166,4 +166,19 @@ describe("CRLF 文章：工具列在 LF 上做，寫回時照原檔換行", () =
     const listed = toggleLines(ruled.text, { start: 0, end: 3 }, "ul");
     expect(withBody(file, listed.text)).toBe("---\r\ntitle: t\r\n---\r\n\r\n- 第一段\r\n\r\n---\r\n\r\n第二段\r\n");
   });
+});
+
+describe("linkTarget：連結網址防呆", () => {
+  it.each([
+    ["https://a.b/", "https://a.b/"],
+    ["  http://a.b  ", "http://a.b"],
+    ["zuexx.pages.dev/posts/x", "https://zuexx.pages.dev/posts/x"],
+    ["www.example.com", "https://www.example.com"],
+    ["mailto:a@b.c", "mailto:a@b.c"],
+    ["/posts/2026-12-10", "/posts/2026-12-10"],
+    ["#結尾", "#結尾"],
+  ])("%j → %j", (input, out) => expect(linkTarget(input)).toBe(out));
+  it.each(["", "   ", "javascript:alert(1)", "JavaScript:x", "data:text/html,x", "vbscript:x", "file:///C:/x", "看這裡"])("不接受 %j", (input) =>
+    expect(linkTarget(input)).toBeNull(),
+  );
 });

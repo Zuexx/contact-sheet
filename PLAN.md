@@ -68,6 +68,7 @@ zuexx 的照片與文字。一個 repo 兩個部分：
 - 2026-12-11 文章表單的封面、文末印樣改成縮圖（分支 `feat/form-thumbs`）：原本只顯示 id 文字；改成小格縮圖，文末印樣橫排、← → 換順序，照片庫沒有的 id 顯示紅框「找不到」
 
 - 2026-12-12 發版和自動更新（分支 `feat/release`，照 Kumiko）：`pnpm release` 改版號、PR、打 tag；推 tag 由 GitHub Actions 打 Mac universal `.dmg` 和 Windows `-setup.exe` 放上 Releases（正式版，不是預覽版）。app 開啟 5 秒後和每 6 小時讀 `releases/latest` 的 `latest.json`，有新版工具列顯示「新版 X」，按了看這一版的變更、更新並重新開啟（`src-tauri/src/app_update.rs`）。repo 維持 public（user 2026-12-12：不改 private），Releases 的 CI 不扣額度。說明見 README「發版」。e2e `update`、vitest `scripts/version.test.ts`、`release-config.test.ts`、`src/update.test.ts`
+- 2026-12-12 輸入防呆（分支 `fix/date-input`，user 在 Windows 上回報）：WebView2 的日期欄年份能打 5–6 位數，`new Date` 讀不了，`0NaN-NaN-…` 被寫進檔案，表單又把認不得的日期設成唯讀，改不回來。改成日期欄打到一半讀不了的值不寫（`postDate.ts` 的 `fromLocalInput`）、年份限 4 位、清空不寫；認不得的日期可以直接改字並顯示紅字提示。另外：網址欄打字時大寫轉小寫、空白和 `_` 轉 `-`（`tidySlugInput`）；連結只接受 http(s)／mailto／tel／`/`／`#`，沒寫 `https://` 的網域自動補上，`javascript:` 等擋下（`linkTarget`）；「刪除文章…」「從網站移除…」改成紅框按鈕（user 說太不起眼）。vitest 484 → 505、e2e 加 `post-guard`
 
 ## 待辦
 - app 文章編輯器也能改關於頁 `site/src/pages/about.md`（user 2026-12-10：先不做，不在發布的三個資料夾內、不能放照片）

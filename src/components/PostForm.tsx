@@ -1,9 +1,9 @@
 import { useState, type ReactNode } from "react";
 import { tr } from "../i18n";
 import type { Photo } from "../library";
-import { stampDate, toLocalInput } from "../postDate";
+import { fromLocalInput, toLocalInput } from "../postDate";
 import { POST_FONTS, type Fields, type PostFont } from "../postFile";
-import { slugProblem, type SlugProblem } from "../postSlug";
+import { slugProblem, tidySlugInput, type SlugProblem } from "../postSlug";
 import { PhotoImage } from "./PhotoImage";
 
 interface Props {
@@ -83,7 +83,7 @@ function SlugField({ slug, published, others, renameError, onRename }: SlugProps
           className={`post-slug mono${problem !== null && !published ? " bad" : ""}`}
           value={published ? slug : slugInput}
           readOnly={published}
-          onChange={(e) => setSlugInput(e.target.value)}
+          onChange={(e) => setSlugInput(tidySlugInput(e.target.value))}
           onBlur={apply}
           onKeyDown={(e) => { if (e.key === "Enter") apply(); }}
         />
@@ -108,8 +108,14 @@ export function PostForm({ fields, slug, published, others, library, renameError
       <div className="pf pf-date">
         <label htmlFor="post-date">{tr("日期時間")}</label>
         {local === null && fields.date !== ""
-          ? <input id="post-date" className="post-date mono" value={fields.date} readOnly title={tr("這個日期格式 app 認不得，原樣保留")} />
-          : <input id="post-date" className="post-date" type="datetime-local" value={local ?? ""} onChange={(e) => set({ date: e.target.value === "" ? "" : stampDate(new Date(e.target.value)) })} />}
+          ? <>
+            <input id="post-date" className="post-date mono bad" value={fields.date} onChange={(e) => set({ date: e.target.value })} />
+            <p className="date-note error">{tr("app 認不得這個日期，直接改字，例如 2026-12-10T14:30+08:00")}</p>
+          </>
+          : <input id="post-date" className="post-date" type="datetime-local" min="0001-01-01T00:00" max="9999-12-31T23:59" value={local ?? ""} onChange={(e) => {
+            const date = fromLocalInput(e.target.value);
+            if (date !== null) set({ date });
+          }} />}
       </div>
       <div className="pf pf-slug">
         <SlugField key={slug} slug={slug} published={published} others={others} renameError={renameError} onRename={onRename} />
