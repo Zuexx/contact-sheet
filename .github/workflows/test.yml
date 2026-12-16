@@ -61,6 +61,8 @@ jobs:
           cache: pnpm
       - uses: dtolnay/rust-toolchain@stable
         if: needs.changes.outputs.code == 'true'
+      - uses: ./.github/actions/libheif
+        if: needs.changes.outputs.code == 'true' && runner.os == 'Windows'
       - uses: Swatinem/rust-cache@v2
         if: needs.changes.outputs.code == 'true'
         with:
@@ -117,6 +119,8 @@ jobs:
           node-version: 24
           cache: pnpm
       - uses: dtolnay/rust-toolchain@stable
+        if: needs.changes.outputs.code == 'true'
+      - uses: ./.github/actions/libheif
         if: needs.changes.outputs.code == 'true'
       - uses: Swatinem/rust-cache@v2
         if: needs.changes.outputs.code == 'true'

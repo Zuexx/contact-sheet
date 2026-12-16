@@ -73,6 +73,14 @@ uuid = { version = "1", features = ["v4"] }
 encoding_rs = "0.8.44"
 chardetng = "1.0.0"
 
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2-image-io = { version = "0.3", features = ["CGImageSource", "CGImageProperties"] }
+objc2-core-graphics = { version = "0.3", features = ["CGImage", "CGContext", "CGBitmapContext", "CGColorSpace"] }
+objc2-core-foundation = { version = "0.3", features = ["CFData", "CFDictionary", "CFString", "CFNumber", "CFCGTypes"] }
+
+[target.'cfg(windows)'.dependencies]
+libheif-rs = { version = "3", default-features = false, features = ["v1_18"] }
+
 # Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration
 [profile.release]
 codegen-units = 1

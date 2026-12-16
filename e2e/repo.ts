@@ -27,8 +27,10 @@ const git = (dir: string, ...args: string[]) => execFileSync("git", args, { cwd:
 
 export const dataFile = (repo: string, id: string) => join(repo, "site", "src", "data", "photos", `${id}.json`);
 
-export function readRecord(repo: string, id: string): { title: string; caption: string } {
-  return JSON.parse(readFileSync(dataFile(repo, id), "utf8")) as { title: string; caption: string };
+type StoredRecord = { title: string; caption: string; width: number; height: number; make: string; lens: string | null };
+
+export function readRecord(repo: string, id: string): StoredRecord {
+  return JSON.parse(readFileSync(dataFile(repo, id), "utf8")) as StoredRecord;
 }
 
 function idsOfFile(repo: string, file: string): string[] {

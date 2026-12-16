@@ -1,0 +1,9 @@
+{
+  "bundle": {
+    "resources": {
+      "libheif-dlls/heif.dll": "heif.dll",
+      "libheif-dlls/libde265.dll": "libde265.dll",
+      "libheif-dlls/THIRD-PARTY-NOTICES.txt": "THIRD-PARTY-NOTICES.txt"
+    }
+  }
+}

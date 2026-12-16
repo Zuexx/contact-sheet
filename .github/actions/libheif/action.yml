@@ -1,0 +1,46 @@
+name: libheif
+description: 在 Windows 用固定版本的 vcpkg 裝 libheif＋libde265（DLL，不含 x265），設好 libheif-sys 要的環境變數
+inputs:
+  vcpkg-commit:
+    description: vcpkg 的 commit（2026-12-16 master，libheif 1.23.7，libde265 是可選功能）
+    default: 8d993c10174d856627d548c538e57c278c9e3018
+runs:
+  using: composite
+  steps:
+    - name: 取 vcpkg
+      id: vcpkg
+      shell: pwsh
+      run: |
+        $root = Join-Path $env:RUNNER_TEMP vcpkg
+        git init -q $root
+        git -C $root fetch -q --depth 1 https://github.com/microsoft/vcpkg.git ${{ inputs.vcpkg-commit }}
+        git -C $root checkout -q FETCH_HEAD
+        & (Join-Path $root bootstrap-vcpkg.bat) -disableMetrics
+        $cache = Join-Path $env:RUNNER_TEMP vcpkg-binary
+        New-Item -ItemType Directory -Force $cache | Out-Null
+        "VCPKG_ROOT=$root" >> $env:GITHUB_ENV
+        "VCPKGRS_DYNAMIC=1" >> $env:GITHUB_ENV
+        "VCPKG_BINARY_SOURCES=clear;files,$cache,readwrite" >> $env:GITHUB_ENV
+        if (-not $env:ImageVersion) { throw "runner 沒有 ImageVersion，快取的 key 會和工具版本脫鉤" }
+        "image=$env:ImageVersion" >> $env:GITHUB_OUTPUT
+    - id: cache
+      uses: actions/cache/restore@v4
+      with:
+        path: ${{ runner.temp }}/vcpkg-binary
+        key: vcpkg-libheif-${{ runner.os }}-${{ steps.vcpkg.outputs.image }}-${{ inputs.vcpkg-commit }}
+    - name: vcpkg install libheif[core,libde265]
+      shell: pwsh
+      run: |
+        $sw = [Diagnostics.Stopwatch]::StartNew()
+        & (Join-Path $env:VCPKG_ROOT vcpkg.exe) install "libheif[core,libde265]:x64-windows" --clean-after-build
+        if ($LASTEXITCODE -ne 0) { throw "vcpkg install failed" }
+        "vcpkg install 花了 $([int]$sw.Elapsed.TotalSeconds) 秒"
+        $bin = Join-Path $env:VCPKG_ROOT installed/x64-windows/bin
+        Get-ChildItem $bin | Format-Table Name, Length
+        if (Get-ChildItem $bin -Filter *x265*) { throw "x265（GPL）不能被帶進來" }
+        $bin >> $env:GITHUB_PATH
+    - if: steps.cache.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v4
+      with:
+        path: ${{ runner.temp }}/vcpkg-binary
+        key: vcpkg-libheif-${{ runner.os }}-${{ steps.vcpkg.outputs.image }}-${{ inputs.vcpkg-commit }}
