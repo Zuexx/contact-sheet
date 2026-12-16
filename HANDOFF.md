@@ -7,6 +7,7 @@
   3. user 回覆下面「agent 決定」的項目；有異議就照 user 的改。
 - 現況：main 含 #56（renders＋修審查）和 Qwen 文字編碼節點。沒有開著的 worktree、PR。最後一次本機全測見 PLAN.md 單元 2 那行和計畫「不一樣的地方 ### 2」。
 - 已定案（user，不要再問）：規格全部；小標記用 A「GEN」右上角字牌。
+- 已定案（user 2026-12-16，不要再問）：ComfyUI 放大的圖，user 以後一律用「放大時把原本的 `prompt` 區塊一起存進 PNG」的方式（實測 3840×2160 的 VOSR2 放大圖，目前的程式就讀得到 prompt）。「放大圖沒有 prompt 時照 LoadImage 的原圖檔名去接 prompt」**先不做**。
 - agent 決定、user 沒逐項確認：計畫「不一樣的地方 ### 2」全部，特別是修審查改的兩件：**讀不了的 PNG 不再當一般照片**（自己掃區塊找 `prompt`，CRC 錯、截斷、後面接超大 `workflow` 也算生成圖或拒絕）、**上限 prompt 區塊 16 MiB、組出的 prompt 64 KiB**；計畫「和規格不一樣、agent 決定的地方」；單元 1 修審查的決定（`ispe` 壞檔不修、nclx-only 兩平台顏色不同、AVIF 不支援、有 alpha 的 HEIC 保留透明）。
 - 注意：
   - **user 要知道**：在 Windows 上從原始碼編 app 要先裝夠新的 vcpkg 和 `libheif[core,libde265]`（README 有寫）；Releases 的安裝檔不受影響。
