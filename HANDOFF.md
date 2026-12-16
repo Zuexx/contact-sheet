@@ -2,10 +2,10 @@
 
 ## 下一個 session（2026-12-16，模型：opus）
 - 目標：沒有排定的功能。HEIC＋ComfyUI 計畫兩個單元都合進 main（#55、#56）。等 user：
-  1. 用自己 ComfyUI 生成的 2～3 張真圖匯入試（PNG）。被拒絕時錯誤會寫出節點名稱（例如 `CLIPTextEncodeSDXL`），把那個節點加進 `src-tauri/src/photo/render.rs` 的 `TEXT_ENCODERS`／`PASS_THROUGH`，先寫會紅的 `render_tests.rs`。
+  1. 再用自己 ComfyUI 的其他工作流程生成的圖匯入試（PNG）。第一張（Qwen Image 2.1，`TextEncodeQwenImage21`）2026-12-16 已支援。被拒絕時錯誤會寫出節點名稱，把那個節點加進 `src-tauri/src/photo/render.rs` 的 `TEXT_ENCODERS`／`PASS_THROUGH`，先寫會紅的 `render_tests.rs`。user 的真圖不能提交。
   2. 下一次發版（`pnpm release`，一定先問 user）後，在 Windows 裝起來確認 app 開得起來、HEIC 匯入得了。
   3. user 回覆下面「agent 決定」的項目；有異議就照 user 的改。
-- 現況：main 含 #56（renders＋修審查）。沒有開著的 worktree、PR。最後一次本機全測見 PLAN.md 單元 2 那行和計畫「不一樣的地方 ### 2」。
+- 現況：main 含 #56（renders＋修審查）和 Qwen 文字編碼節點。沒有開著的 worktree、PR。最後一次本機全測見 PLAN.md 單元 2 那行和計畫「不一樣的地方 ### 2」。
 - 已定案（user，不要再問）：規格全部；小標記用 A「GEN」右上角字牌。
 - agent 決定、user 沒逐項確認：計畫「不一樣的地方 ### 2」全部，特別是修審查改的兩件：**讀不了的 PNG 不再當一般照片**（自己掃區塊找 `prompt`，CRC 錯、截斷、後面接超大 `workflow` 也算生成圖或拒絕）、**上限 prompt 區塊 16 MiB、組出的 prompt 64 KiB**；計畫「和規格不一樣、agent 決定的地方」；單元 1 修審查的決定（`ispe` 壞檔不修、nclx-only 兩平台顏色不同、AVIF 不支援、有 alpha 的 HEIC 保留透明）。
 - 注意：

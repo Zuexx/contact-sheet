@@ -48,6 +48,22 @@ fn flux_text_encoder_reads_t5xxl() {
 }
 
 #[test]
+fn qwen_image_text_encoder_reads_prompt_not_negative_prompt() {
+    let graph = json!({
+        "2": { "class_type": "CLIPLoader", "inputs": { "clip_name": "qwen.safetensors", "type": "qwen_image" } },
+        "4": { "class_type": "TextEncodeQwenImage21", "inputs": {
+            "clip": ["2", 0], "resolution": 1024, "prompt": "ink girl with headphones", "negative_prompt": "NEGATIVE-WORDS"
+        } },
+        "6": { "class_type": "KSampler", "inputs": { "positive": ["4", 0], "negative": ["4", 1], "seed": 909 } }
+    });
+    assert_eq!(prompt(&graph), Ok("ink girl with headphones".to_string()));
+
+    let mut swapped = graph;
+    swapped["6"]["inputs"]["positive"] = json!(["4", 1]);
+    assert_eq!(prompt(&swapped), Err(unknown("TextEncodeQwenImage21")));
+}
+
+#[test]
 fn flux_guider_chain_is_followed() {
     let graph = json!({
         "6": { "class_type": "CLIPTextEncode", "inputs": { "text": "neon street at night", "clip": ["11", 0] } },

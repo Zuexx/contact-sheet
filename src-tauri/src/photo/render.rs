@@ -17,7 +17,8 @@ const PART_SEPARATOR: &str = "\n\n";
 const SAMPLERS: [(&str, &str); 4] =
     [("KSampler", "positive"), ("KSamplerAdvanced", "positive"), ("SamplerCustom", "positive"), ("SamplerCustomAdvanced", "guider")];
 
-const TEXT_ENCODERS: [(&str, &str); 2] = [("CLIPTextEncode", "text"), ("CLIPTextEncodeFlux", "t5xxl")];
+const TEXT_ENCODERS: [(&str, &str); 3] =
+    [("CLIPTextEncode", "text"), ("CLIPTextEncodeFlux", "t5xxl"), ("TextEncodeQwenImage21", "prompt")];
 
 const PASS_THROUGH: [(&str, &str); 9] = [
     ("FluxGuidance", "conditioning"),
