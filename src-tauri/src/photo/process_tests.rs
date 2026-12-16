@@ -10,7 +10,7 @@ use super::record::Origin;
 use super::render::{Render, RenderTool};
 use super::store::PhotoId;
 use super::test_images::{
-    COMFY_SECRETS, adobe_rgb_icc, ascii, comfy_png, comfy_png_with_node, broken_rgb_icc, exif_tiff, gps_fields, jpeg, png_claiming_size, png_rgba, rational, short, solid,
+    COMFY_SECRETS, adobe_rgb_icc, comfy_graph, png_spliced, text_chunk, ascii, comfy_png, comfy_png_with_node, broken_rgb_icc, exif_tiff, gps_fields, jpeg, png_claiming_size, png_rgba, rational, short, solid,
     srational, tiff_rgb16,
 };
 
@@ -432,4 +432,14 @@ fn identify_gives_a_render_the_same_origin_as_processing() {
     let record = process(&bytes, "ComfyUI_1.png", file_time, &id()).expect("process").record;
     assert_eq!(origin, record.origin());
     assert_eq!(origin, Origin::new(&local_stamp(file_time), "ComfyUI_1.png", "ComfyUI", ""));
+}
+
+#[test]
+fn a_render_with_a_damaged_prompt_block_does_not_become_a_photo() {
+    let file_time = SystemTime::UNIX_EPOCH + Duration::from_secs(FILE_TIME_SECS);
+    let bytes = png_spliced(&[text_chunk("prompt", &comfy_graph("CLIPTextEncode", "tower"), false)], &[]);
+    let origin = identify(Cursor::new(bytes.clone()), "ComfyUI_2.png", file_time).expect("identify");
+    assert_eq!(origin, Origin::new(&local_stamp(file_time), "ComfyUI_2.png", "ComfyUI", ""));
+    let record = process(&bytes, "ComfyUI_2.png", file_time, &id()).expect("process").record;
+    assert_eq!(record.render, Some(Render { tool: RenderTool::ComfyUI, prompt: "tower".to_string() }));
 }

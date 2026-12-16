@@ -89,7 +89,7 @@ pub struct Render { pub tool: RenderTool, pub prompt: String }
 #[derive(Serialize, Deserialize, specta::Type, Clone, Copy, Debug, PartialEq)]
 pub enum RenderTool { ComfyUI }
 pub enum RenderError { NotJson, NoSampler, Unknown { class_type: String }, Empty, Broken /* 連線指到不存在的節點、迴圈 */ }
-pub fn from_png<R: BufRead + Seek>(source: R) -> Result<Option<Render>, RenderError>;   // 沒有 prompt 區塊 → Ok(None)
+pub fn from_png<R: Read + Seek>(source: R) -> Result<Option<Render>, RenderError>;   // 沒有 prompt 區塊 → Ok(None)
 fn positive_prompt(prompt_json: &str) -> Result<String, RenderError>;   // 測試主要打這個
 
 // photo/record.rs：PhotoRecord 最後加
@@ -210,9 +210,10 @@ export const renderLine = (p: Photo) => `ComfyUI · ${p.width}×${p.height}`;
 
 ### 2. `renders`（2026-12-16，分支 `feat/renders`）
 - **小標記 user 選 A：右上角琥珀色小字牌「GEN」**（小樣 `design/render-marker.html`，三種：A 字牌、B 折角、C 底線）。格狀、單張縮圖列、文章模式照片條都有；有「待發布」紅點時字牌往左讓一格，紅點留在最右。「GEN」不翻譯，滑過去的提示是 `tr("{tool} 生成的圖")`。
-- **`from_png` 不是 PNG 或讀不了 PNG 檔頭時回 `Ok(None)`**，交給原本的解碼流程（壞檔照樣是「無法讀取」）。文字區塊用 `png` 的 `Reader::finish()` 讀到 IEND，它不解壓 IDAT，所以 `identify` 不用解碼整張圖。IDAT 後面壞掉時，壞掉之後的區塊讀不到，照一般 PNG 處理。zTXt／iTXt 解壓失敗算 `NotJson`。
+- **`from_png` 自己掃 PNG 區塊找 `prompt`，不用 `png::Decoder`**（修審查後改；原本是 `png` 的 `read_info`＋`finish()`，讀不了就回 `Ok(None)` 照一般 PNG 處理）：簽章對了就一個區塊一個區塊往下讀，不檢查 CRC，tEXt／zTXt／iTXt 只讀 keyword 那幾個 bytes，不是 `prompt` 就 seek 過去，IDAT 也是 seek 過去不解壓，遇到 IEND 或檔案結束就停。找到第一個 `prompt` 區塊就照常解析，解析失敗（包括區塊被截斷）就拒絕。所以區塊 CRC 錯、IDAT 後截斷、後面接一個超過 64 MB 的 `workflow` 的生成圖，都照樣是生成圖或被拒絕，不會變成一般照片進 Frames。`png` 改成只在測試用（`dev-dependencies`），解壓直接用 `fdeflate`（原本就在 `Cargo.lock`，`png` 帶進來的）。原本 tEXt 優先於 zTXt、iTXt，現在是檔案裡第一個 `prompt` 區塊。zTXt／iTXt 解壓失敗、iTXt 不是 UTF-8 算 `NotJson`。
 - **生成的圖完全不讀 EXIF**（PNG 的 eXIf 也不看）：`make` 固定 `ComfyUI`、其他參數 null、時間一律用檔案修改時間，`identify` 和 `process` 同一個 `Shot::of`。
 - **找 prompt 的上限**：往回找的深度 64 層、總共走 10,000 個節點，超過就是 `Broken`（實測：60 層 `ConditioningCombine` 兩邊接同一個節點、10 萬個 `FluxGuidance` 串成一條，都馬上回 `Broken`，不會卡住或 stack overflow）。JSON 本身的巢狀深度由 serde_json 的 128 層上限擋。
+- **大小上限**（修審查後加）：`prompt` 區塊（tEXt 的原始長度、zTXt／iTXt 解壓後）最多 16 MiB（`MAX_PROMPT_BLOCK`），超過回 `TooLarge`「prompt 區塊超過 16 MiB」；解壓用 `fdeflate::decompress_to_vec_bounded`，解到上限就停。組出來的 prompt（每段文字、每個合併節點、`StringConcatenate` 的結果）最多 64 KiB（`MAX_PROMPT_LEN`），超過回 `TooLong`「組出來的 prompt 超過 64 KiB」。正常的 prompt 頂多幾 KB；ComfyUI 的 `prompt` JSON 一般幾十 KB，16 MiB 留給節點裡塞了 base64 圖的工作流程。每一段都先擋，所以每次回傳的字串都不超過 64 KiB，最多走 10,000 個節點，最壞約搬 1.3 GB 的記憶體（不是同時佔用），實測馬上回錯誤。
 - **連線的輸出序號不是 0 就算不認得**：`ControlNetApplyAdvanced` 的第 1 個輸出是 negative，接到 positive 時回「不認得的節點 `ControlNetApplyAdvanced`」，不會把 negative 當 prompt。連線的節點 id 只接受字串（ComfyUI API 格式都是字串）。
 - **合併節點空的那段不留空行**；`StringConcatenate` 沒有 `delimiter` 時直接接起來。
 - **網站純函式放 `site/src/lib/render.ts`**（不是 `photos.ts`：`photos.ts` 用 `import.meta.glob`，`node:test` 跑不了）。`photos.ts` 匯出 `frames`、`renders`。多一個 `cameraName`：文章頁的相機欄、文末印樣、Markdown 裡的照片說明，生成的圖顯示 `ComfyUI`（原本會是 `Unknown`）。
@@ -221,3 +222,8 @@ export const renderLine = (p: Photo) => `ComfyUI · ${p.width}×${p.height}`;
 - **app 資訊欄是「ComfyUI · 寬×高」**（和網站一樣），下面「Prompt（唯讀）」是 `<pre>`，可以選取、不能改，太長時捲動（最高 30% 視窗）。
 - **e2e**：`make-fixtures` 把兩張生成圖放在 `renders/` 子資料夾（選資料夾只看第一層，`import` 流程的張數不變）；`import` 流程比對原圖時改成連子資料夾一起比。新流程 `render`。
 - **網站實測**（暫存 `site/` 複本，放一張生成圖的 JSON＋WebP 和一篇非草稿文章當封面、`photos:`、內文）：`npm run build`（含 `verify-photos`）過；`dist/renders/<id>/` 有 prompt（`<in>` 有跳脫）和 `ComfyUI · 寬×高`；沒有 `dist/photos/<id>/`；`/photos/`、`/cameras/` 找不到這個 id；文章裡的連結是 `/renders/<id>/`；導覽有 Renders；狀態列 9 FR（10 張裡 1 張是生成圖）。
+- **審查（`.decisions/audit-renders.md`，4 條）的處理**：
+  - 1 zTXt／iTXt 解壓沒有上限（1 MB 的檔 1.47 GB 記憶體）、2 `ConditioningCombine`／`StringConcatenate` 接同一個節點讓 prompt 翻倍（1 MB 的檔組出 1 GB 的 prompt 還被接受）：修了，上面「大小上限」。先寫會紅的測試 `a_compressed_prompt_bomb_is_refused`、`an_oversized_plain_prompt_block_is_refused`、`a_fan_out_cannot_blow_up_the_prompt`、`one_huge_text_is_too_long`。
+  - 3 讀不了的 PNG 讓生成圖變成一般照片：修了，上面「`from_png` 自己掃 PNG 區塊」。**這條改了原本 agent 的決定，user 還沒確認**。先寫會紅的測試 `a_prompt_block_with_a_bad_crc_still_counts`（IDAT 前、後）、`a_prompt_before_a_huge_block_still_counts`（65 MiB `workflow`）、`a_cut_off_prompt_block_is_refused`、`process_tests::a_render_with_a_damaged_prompt_block_does_not_become_a_photo`；`other_broken_blocks_do_not_hide_the_prompt` 原本就過，留著防退步。
+  - 4 `CLIPTextEncodeSDXL` 等不認得：不修。照規格是拒絕＋寫出節點名稱；等 user 用自己 ComfyUI 的真圖試，被拒的節點再加。
+  - 用審查的 probe（release）重跑：`ztxt-1g`／`itxt-1g` 13 ms、22 MB 回 `TooLarge`（原本 7 秒、1.47 GB）；`fanout-1g` 4 ms 回 `TooLong`（原本 17 秒、1.7 GB 而且接受）；`crc-before`、`crc-after`、`huge-workflow`、`other-before-prompt-after` 都是 `ComfyUI`、有 prompt；`truncated-after` 回 `NotJson`；`deep` 回 `NotJson`。72 MB、8,790 個 IDAT 的一般 PNG `identify` 4.5 ms。`make.py` 的 4 GB 版沒跑。

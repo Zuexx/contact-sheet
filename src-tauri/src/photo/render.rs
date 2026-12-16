@@ -1,11 +1,15 @@
 use std::fmt;
-use std::io::{BufRead, Seek, SeekFrom};
+use std::io::{Read, Seek, SeekFrom};
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 const PNG_SIGNATURE: &[u8; 8] = b"\x89PNG\r\n\x1a\n";
-const PROMPT_KEYWORD: &str = "prompt";
+const PROMPT_PREFIX: &[u8] = b"prompt\0";
+const IEND: &[u8; 4] = b"IEND";
+const CRC_LEN: u64 = 4;
+pub const MAX_PROMPT_BLOCK: usize = 16 << 20;
+pub const MAX_PROMPT_LEN: usize = 64 << 10;
 const MAX_DEPTH: usize = 64;
 const MAX_STEPS: usize = 10_000;
 const PART_SEPARATOR: &str = "\n\n";
@@ -51,6 +55,8 @@ pub enum RenderError {
     Unknown { class_type: String },
     Empty,
     Broken,
+    TooLarge,
+    TooLong,
 }
 
 impl fmt::Display for RenderError {
@@ -61,34 +67,111 @@ impl fmt::Display for RenderError {
             Self::Unknown { class_type } => trf!("不認得的節點 `{class_type}`", "unknown node `{class_type}`"),
             Self::Empty => tr!("prompt 是空的", "the prompt is empty").to_string(),
             Self::Broken => tr!("節點的連線壞掉了", "the node links are broken").to_string(),
+            Self::TooLarge => tr!("prompt 區塊超過 16 MiB", "the prompt block is over 16 MiB").to_string(),
+            Self::TooLong => tr!("組出來的 prompt 超過 64 KiB", "the assembled prompt is over 64 KiB").to_string(),
         };
         f.write_str(&text)
     }
 }
 
-pub fn from_png<R: BufRead + Seek>(mut source: R) -> Result<Option<Render>, RenderError> {
+pub fn from_png<R: Read + Seek>(mut source: R) -> Result<Option<Render>, RenderError> {
     let mut signature = [0u8; 8];
-    let is_png = source.read_exact(&mut signature).is_ok() && &signature == PNG_SIGNATURE;
-    if !is_png || source.seek(SeekFrom::Start(0)).is_err() {
+    if source.read_exact(&mut signature).is_err() || &signature != PNG_SIGNATURE {
         return Ok(None);
     }
-    let Ok(mut reader) = png::Decoder::new(source).read_info() else {
+    let Some(text) = prompt_block(&mut source)? else {
         return Ok(None);
     };
-    let _ = reader.finish();
-    let info = reader.info();
-    let text = info
-        .uncompressed_latin1_text
-        .iter()
-        .find(|c| c.keyword == PROMPT_KEYWORD)
-        .map(|c| Ok(c.text.clone()))
-        .or_else(|| info.compressed_latin1_text.iter().find(|c| c.keyword == PROMPT_KEYWORD).map(|c| c.get_text()))
-        .or_else(|| info.utf8_text.iter().find(|c| c.keyword == PROMPT_KEYWORD).map(|c| c.get_text()));
-    let Some(text) = text else {
-        return Ok(None);
-    };
-    let prompt = positive_prompt(&text.map_err(|_| RenderError::NotJson)?)?;
+    let prompt = positive_prompt(&text)?;
     Ok(Some(Render { tool: RenderTool::ComfyUI, prompt }))
+}
+
+fn prompt_block<R: Read + Seek>(source: &mut R) -> Result<Option<String>, RenderError> {
+    loop {
+        let mut head = [0u8; 8];
+        if source.read_exact(&mut head).is_err() {
+            return Ok(None);
+        }
+        let length = u64::from(u32::from_be_bytes([head[0], head[1], head[2], head[3]]));
+        let kind = [head[4], head[5], head[6], head[7]];
+        if &kind == IEND {
+            return Ok(None);
+        }
+        let mut skip = length;
+        if let Some(text_kind) = TextBlock::of(&kind) {
+            let mut start = Vec::new();
+            let _ = source.by_ref().take(length.min(PROMPT_PREFIX.len() as u64)).read_to_end(&mut start);
+            if start == PROMPT_PREFIX {
+                if length > MAX_PROMPT_BLOCK as u64 {
+                    return Err(RenderError::TooLarge);
+                }
+                let mut data = Vec::new();
+                let _ = source.by_ref().take(length - start.len() as u64).read_to_end(&mut data);
+                return text_kind.decode(&data).map(Some);
+            }
+            skip -= start.len() as u64;
+        }
+        let Ok(offset) = i64::try_from(skip + CRC_LEN) else {
+            return Ok(None);
+        };
+        if source.seek(SeekFrom::Current(offset)).is_err() {
+            return Ok(None);
+        }
+    }
+}
+
+#[derive(Clone, Copy)]
+enum TextBlock {
+    Text,
+    Ztxt,
+    Itxt,
+}
+
+impl TextBlock {
+    fn of(kind: &[u8; 4]) -> Option<Self> {
+        match kind {
+            b"tEXt" => Some(Self::Text),
+            b"zTXt" => Some(Self::Ztxt),
+            b"iTXt" => Some(Self::Itxt),
+            _ => None,
+        }
+    }
+
+    fn decode(self, data: &[u8]) -> Result<String, RenderError> {
+        match self {
+            Self::Text => Ok(latin1(data)),
+            Self::Ztxt => match data {
+                [0, packed @ ..] => inflate(packed).map(|raw| latin1(&raw)),
+                _ => Err(RenderError::NotJson),
+            },
+            Self::Itxt => {
+                let [compressed, method, rest @ ..] = data else {
+                    return Err(RenderError::NotJson);
+                };
+                let mut fields = rest.splitn(3, |b| *b == 0);
+                let (Some(_language), Some(_translated), Some(text)) = (fields.next(), fields.next(), fields.next()) else {
+                    return Err(RenderError::NotJson);
+                };
+                let raw = match (compressed, method) {
+                    (0, _) => text.to_vec(),
+                    (1, 0) => inflate(text)?,
+                    _ => return Err(RenderError::NotJson),
+                };
+                String::from_utf8(raw).map_err(|_| RenderError::NotJson)
+            }
+        }
+    }
+}
+
+fn inflate(packed: &[u8]) -> Result<Vec<u8>, RenderError> {
+    fdeflate::decompress_to_vec_bounded(packed, MAX_PROMPT_BLOCK).map_err(|e| match e {
+        fdeflate::BoundedDecompressionError::OutputTooLarge { .. } => RenderError::TooLarge,
+        fdeflate::BoundedDecompressionError::DecompressionError { .. } => RenderError::NotJson,
+    })
+}
+
+fn latin1(bytes: &[u8]) -> String {
+    bytes.iter().map(|&b| char::from(b)).collect()
 }
 
 pub fn positive_prompt(prompt_json: &str) -> Result<String, RenderError> {
@@ -122,6 +205,13 @@ fn first_sampler(nodes: &Map<String, Value>) -> Option<(&Value, &'static str)> {
         .map(|(_, node, input)| (node, input))
 }
 
+fn within_limit(text: String) -> Result<String, RenderError> {
+    if text.len() > MAX_PROMPT_LEN {
+        return Err(RenderError::TooLong);
+    }
+    Ok(text)
+}
+
 #[derive(Clone, Copy, PartialEq)]
 enum Want {
     Conditioning,
@@ -142,7 +232,12 @@ impl<'a> Walk<'a> {
 
     fn value(&mut self, value: &'a Value, want: Want) -> Result<String, RenderError> {
         match value {
-            Value::String(text) if want == Want::Text => Ok(text.clone()),
+            Value::String(text) if want == Want::Text => {
+                if text.len() > MAX_PROMPT_LEN {
+                    return Err(RenderError::TooLong);
+                }
+                Ok(text.clone())
+            }
             Value::Array(link) => match link.as_slice() {
                 [Value::String(id), output] => self.node(id, output.as_u64().ok_or(RenderError::Broken)?, want),
                 _ => Err(RenderError::Broken),
@@ -187,7 +282,7 @@ impl<'a> Walk<'a> {
                         parts.push(part.to_string());
                     }
                 }
-                Ok(parts.join(PART_SEPARATOR))
+                within_limit(parts.join(PART_SEPARATOR))
             }
             Want::Text if STRING_VALUES.contains(&class) => self.input(node, "value", Want::Text),
             Want::Text if class == STRING_CONCATENATE => {
@@ -197,7 +292,7 @@ impl<'a> Walk<'a> {
                     Some(value) => self.value(value, Want::Text)?,
                     None => String::new(),
                 };
-                Ok(format!("{a}{delimiter}{b}"))
+                within_limit(format!("{a}{delimiter}{b}"))
             }
             Want::Text => Err(unknown()),
         }

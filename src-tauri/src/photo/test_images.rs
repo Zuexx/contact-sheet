@@ -190,3 +190,31 @@ pub fn comfy_png(positive: &str) -> Vec<u8> {
 pub fn comfy_png_with_node(class_type: &str) -> Vec<u8> {
     png_with_text("prompt", &comfy_graph(class_type, "x"), TextKind::Text)
 }
+
+pub fn png_chunk(kind: &[u8; 4], data: &[u8], crc_ok: bool) -> Vec<u8> {
+    let mut hasher = crc32fast::Hasher::new();
+    hasher.update(kind);
+    hasher.update(data);
+    let crc = hasher.finalize() ^ u32::from(!crc_ok);
+    let length = u32::try_from(data.len()).expect("chunk length");
+    [&length.to_be_bytes()[..], kind, data, &crc.to_be_bytes()].concat()
+}
+
+pub fn text_chunk(keyword: &str, text: &str, crc_ok: bool) -> Vec<u8> {
+    png_chunk(b"tEXt", &[keyword.as_bytes(), b"\0", text.as_bytes()].concat(), crc_ok)
+}
+
+const IHDR_END: usize = 8 + 8 + 13 + 4;
+const IEND_LEN: usize = 12;
+
+pub fn png_spliced(before_image: &[Vec<u8>], after_image: &[Vec<u8>]) -> Vec<u8> {
+    let plain = png_rgba(&RgbaImage::from_pixel(8, 8, image::Rgba([30, 60, 120, 255])), None);
+    let iend = plain.len() - IEND_LEN;
+    [&plain[..IHDR_END], &before_image.concat(), &plain[IHDR_END..iend], &after_image.concat(), &plain[iend..]].concat()
+}
+
+pub fn png_cut_inside_last_block(block: &[u8], keep: usize) -> Vec<u8> {
+    let whole = png_spliced(&[], &[block.to_vec()]);
+    let start = whole.len() - IEND_LEN - block.len();
+    whole[..start + keep].to_vec()
+}

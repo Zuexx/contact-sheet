@@ -1,18 +1,37 @@
 # Contact Sheet 交接
 
 ## 下一個 session（2026-12-16，模型：opus）
-- 目標：獨立審查 HEIC＋ComfyUI 單元 2 `renders`（PR #56 `feat/renders`，commit `9551962`＋這份交接）。你沒看過實作過程，照 Home pstack「拷問改動」：試著弄壞、每個發現用實際執行證明，只報不改。報告寫 `contact-sheet/.decisions/audit-renders.md`（目標、發現附重現方式、捨棄的懷疑）。
-- 現況：worktree `contact-sheet/.claude/worktrees/renders`（分支 `feat/renders`，已 push，PR #56 開著、CI 全過：mac test 11 分、Windows test 20 分、e2e-app 11 分、site、deny）。沒有沒提交的改動。`src-tauri/target/debug/bridge` 是指到 `contact-sheet/src-tauri/target/debug/bridge` 的 symlink（那個 bridge 是用這個分支編的；清 worktree 前刪 symlink）。worktree 已 `pnpm install`、`site/` 已 `npm ci`。本機：vitest 511、cargo lib 239（1 ignored 是 `--release`）、bridge 16；build、lint、clippy、deny 過；`pnpm e2e:browser` 25 個流程過（新 `render`）；`site/` `npm run check`（node:test 34、astro check 0 errors）過。
-- 範圍：`git diff bbf37ed..feat/renders`。後端 `src-tauri/src/photo/render.rs`(+`render_tests.rs`)、`process.rs`（`process` 和 `identify` 呼叫 `render::from_png`、`Shot::of`、`ProcessError::NoPrompt`）、`record.rs`（`render`）、`test_images.rs`（`png_with_text`、`comfy_png`）、`examples/make-fixtures.rs`（`renders/` 子資料夾兩張）。網站 `site/src/lib/render.ts`(+test)、`photos.ts`（`frames`／`renders`）、`photo-audit.ts`、`components/SingleFrame.astro`、`pages/renders/*`、`pages/photos/*`、`pages/cameras/*`、`posts/[...slug].astro`、`lib/posts.ts`、`lib/rehype-photos.ts`、`layouts/Base.astro`。app `src/renderInfo.ts`(+test)、`components/RenderMark.tsx`、`Grid.tsx`、`Single.tsx`、`PostStrip.tsx`、`EditPanel.tsx`、`styles/app.css`、e2e `render`。計畫 `contact-sheet/docs/plans/2026-12-16-heic-comfyui.md`「### 2. `renders`」（含審查重點）和最後「### 2. `renders`」不一樣的地方；規格 `contact-sheet/docs/specs/2026-12-16-heic-comfyui-design.md`「單元 2」。
-- 審查重點（計畫寫的＋實作時想到的）：prompt 解析各種連法、惡意或超大 JSON（深度 64／10,000 步、serde_json 128 層、巨大 zTXt 解壓）會不會卡住、panic、吃光記憶體；`from_png` 讀不了的 PNG（截斷、CRC 錯、IDAT 後壞掉）會不會把帶 prompt 的圖當一般照片匯入（反目標）；一般 PNG（截圖、相機 PNG、A1111 的 `parameters`）不被誤認或拒絕；生成圖不會出現在 Frames、Bodies、`/photos/<id>/`、狀態列；JSON 和 WebP 裡沒有 prompt 以外的 ComfyUI 資料；`identify` 和 `process` 的 `Origin` 一致（重複判斷）；網站 prompt 跳脫（`<`、`&`）；`photo-audit` 的 `render` 驗證和 app 寫出的形狀一致。
-- 下一步：審查 → 報告 → `/next-session --repo contact-sheet --task fix --name "renders 修審查"`。修審查的 session：成立的先寫會紅的測試再修 → 全測 → 計畫「不一樣的地方 ### 2」補修審查、PLAN.md 單元 2 那行補審查結果 → commit → push → CI 全過 → `gh pr merge 56 --merge --repo Zuexx/contact-sheet`（單獨一行）→ 清 worktree（先刪 bridge symlink）→ 收尾把「給 user 的」列給 user。
-- 已定案（user，不要再問）：規格全部；小標記用 A「GEN」右上角字牌（user 2026-12-16 看小樣選的）。
-- agent 決定、user 沒逐項確認（收尾時列給 user）：計畫「不一樣的地方 ### 2」全部（`from_png` 讀不了就當一般 PNG、上限 64／10,000、輸出序號非 0 算不認得、狀態列只算 frames、網站相機欄顯示 ComfyUI、app 資訊欄 `ComfyUI · 寬×高`）；計畫「和規格不一樣、agent 決定的地方」；單元 1 修審查的決定（`ispe` 壞檔不修、nclx-only 兩平台顏色不同、AVIF 不支援、有 alpha 的 HEIC 保留透明）。
+- 目標：沒有排定的功能。HEIC＋ComfyUI 計畫兩個單元都合進 main（#55、#56）。等 user：
+  1. 用自己 ComfyUI 生成的 2～3 張真圖匯入試（PNG）。被拒絕時錯誤會寫出節點名稱（例如 `CLIPTextEncodeSDXL`），把那個節點加進 `src-tauri/src/photo/render.rs` 的 `TEXT_ENCODERS`／`PASS_THROUGH`，先寫會紅的 `render_tests.rs`。
+  2. 下一次發版（`pnpm release`，一定先問 user）後，在 Windows 裝起來確認 app 開得起來、HEIC 匯入得了。
+  3. user 回覆下面「agent 決定」的項目；有異議就照 user 的改。
+- 現況：main 含 #56（renders＋修審查）。沒有開著的 worktree、PR。最後一次本機全測見 PLAN.md 單元 2 那行和計畫「不一樣的地方 ### 2」。
+- 已定案（user，不要再問）：規格全部；小標記用 A「GEN」右上角字牌。
+- agent 決定、user 沒逐項確認：計畫「不一樣的地方 ### 2」全部，特別是修審查改的兩件：**讀不了的 PNG 不再當一般照片**（自己掃區塊找 `prompt`，CRC 錯、截斷、後面接超大 `workflow` 也算生成圖或拒絕）、**上限 prompt 區塊 16 MiB、組出的 prompt 64 KiB**；計畫「和規格不一樣、agent 決定的地方」；單元 1 修審查的決定（`ispe` 壞檔不修、nclx-only 兩平台顏色不同、AVIF 不支援、有 alpha 的 HEIC 保留透明）。
 - 注意：
-  - **user 要知道**（還沒親自回覆）：單元 1 合進 main 後，在 Windows 上從原始碼編 app 要先裝夠新的 vcpkg 和 `libheif[core,libde265]`（README 有寫）；Releases 的安裝檔不受影響；安裝後 Windows app 開得起來要下一次發版後 user 確認。等 user：用自己 ComfyUI 生成的 2～3 張真圖匯入試。
-  - **每一條 Bash 都要先 `export CARGO_TARGET_DIR=/Users/zuexx/Documents/labs/ai-projects/contact-sheet/src-tauri/target`**（環境變數不會留到下一條指令；這次忘了一次，e2e 的 `makeOriginals` 在 worktree 冷編譯）。改了 Rust 要重編 bridge：`cargo build --manifest-path src-tauri/Cargo.toml --features bridge`。只跑一個 e2e：`pnpm exec vite build --logLevel warn` 後 `node e2e/run-browser.ts --no-build <名字>`。暫時的探測程式放 `src-tauri/examples/` 用完刪。
-  - 網站真的建置要在暫存 `site/` 複本做（`rsync -a --exclude node_modules --exclude dist --exclude .astro <worktree>/site/ <暫存>/site/`，symlink `node_modules`），不要在 repo 的 `site/src/data/photos/` 放測試資料。
+  - **user 要知道**：在 Windows 上從原始碼編 app 要先裝夠新的 vcpkg 和 `libheif[core,libde265]`（README 有寫）；Releases 的安裝檔不受影響。
+  - 跑 cargo 前 `export CARGO_TARGET_DIR=/Users/zuexx/Documents/labs/ai-projects/contact-sheet/src-tauri/target`。`e2e/run.ts` 是 Home 產生的檔，不要改。不要推 `content`。`cargo fmt --check` 本來就不過。repo 是 public。`site/` 用 npm。iPhone 真檔 `/Users/zuexx/Downloads/IMG_7187.heic` 不能提交、不能貼內容。
+
+## 2026-12-16 ComfyUI 單元 2 `renders` 修審查時的紀錄（PR #56）
+- 結果：審查 1–3 修了（prompt 區塊 16 MiB、組出的 prompt 64 KiB、自己掃 PNG 區塊），每條先寫會紅的測試；4 不修（等 user 真圖）。審查的 probe 重跑：壓縮炸彈 13 ms／22 MB 拒絕、翻倍 4 ms 拒絕、壞 CRC／超大 workflow 照樣是生成圖、截斷的拒絕。細節見計畫「不一樣的地方 ### 2」。下面是這個 session 開始時拿到的交接。
+- 目標：修 HEIC＋ComfyUI 單元 2 `renders` 的審查發現，PR #56 合進 main。報告 `contact-sheet/.decisions/audit-renders.md`（gitignored）。照 Home pstack「新的實作 session 收到報告後」逐條判斷：成立的先寫會紅的測試再修；不修的寫明理由進計畫「不一樣的地方 ### 2」。
+- 現況：worktree `contact-sheet/.claude/worktrees/renders`（分支 `feat/renders`，已 push，PR #56 開著、CI 全過），實作 `9551962`＋交接 `d4144ef`。審查沒改程式，worktree 沒有沒提交的改動（暫時的 probe 已刪）。`src-tauri/target/debug/bridge` 是指到 `contact-sheet/src-tauri/target/debug/bridge` 的 symlink（那個 bridge 是用這個分支編的；改了 Rust 要重編；清 worktree 前刪 symlink）。上次本機：vitest 511、cargo lib 239（1 ignored 是 `--release`）、bridge 16；build、lint、clippy、deny 過；`pnpm e2e:browser` 25 個流程過；`site/` `npm run check`（node:test 34）過。main 工作目錄的這份 `contact-sheet/HANDOFF.md` 是新版、沒提交：複製進 worktree 一起提交，main 再 `git checkout HANDOFF.md`。
+- 四條發現（細節、重現在報告；probe 和產生測試圖的 Python 在 `contact-sheet/.decisions/audit-renders-probe/`）：
+  1. （高）zTXt／iTXt 的 prompt 用 `get_text()` 解壓沒有上限（png 0.18.1 用 `fdeflate::decompress_to_vec`）：1 MB 的 PNG 在 `identify` 就吃 1.47 GB、7 秒。方向：`decompress_text_with_limit(上限)` 再 `get_text()`，超過回錯誤。
+  2. （高）`Walk` 只數節點不數字串長度：10 層 `ConditioningCombine` 兩邊接同一個節點＋1 MiB 文字 → Ok，prompt 1,073,743,870 bytes（17 秒、1.7 GB）。`StringConcatenate` 三個輸入接同一個是 3 倍。方向：限制組出的字串總長度，或同一個節點第二次出現就拒絕。上限要定（正常 prompt 頂多幾 KB）。
+  3. （中，改了計畫的決定，要列給 user）`from_png` 讀不了 → 當一般照片，但 image crate 比 `png::Decoder` 寬鬆，結果生成圖進 Frames：prompt 區塊 CRC 錯（IDAT 前或後）、IDAT 後截斷、**prompt 完好但後面 70 MB 的 `workflow` 讓 `read_info()` 超過 64 MB 上限整個丟掉**。方向：png 讀到錯誤時再用不檢查 CRC 的簡單掃描找 `prompt` 區塊，有就照常解析，解析失敗就拒絕。
+  4. （低，不修）`CLIPTextEncodeSDXL` 等核心文字編碼節點不認得 → 依規格拒絕。等 user 的真圖再加。
+- 下一步：讀報告 → 逐條判斷 → 1、2 先寫會紅的 Rust 測試（`render_tests.rs`，用小一點的倍數，斷言回錯誤）→ 3 決定後寫測試（`crc-before`、`huge-workflow` 兩種）→ 修 → 用 probe 重跑確認（用法在報告「重現」；只跑 `small.py` 產生的 1 GB 版，`make.py` 的 4 GB 版不要跑）→ `pnpm build && pnpm test && pnpm test:rust && pnpm lint && pnpm lint:rust && pnpm deny`、`pnpm e2e:browser`、`site/` `npm run check` 全過 → 計畫 `contact-sheet/docs/plans/2026-12-16-heic-comfyui.md`「不一樣的地方 ### 2」補修審查、PLAN.md 加單元 2 一行（附審查結果）→ commit（`git commit -F <檔>`，`run_in_background`）→ push → CI 全過 → `gh pr merge 56 --merge --repo Zuexx/contact-sheet`（單獨一行）→ 清 worktree（先刪 bridge symlink）→ 收尾把「給 user 的」列給 user。
+- 已定案（user，不要再問）：規格全部；小標記用 A「GEN」右上角字牌（user 2026-12-16 看小樣選的）。
+- agent 決定、user 沒逐項確認（收尾時列給 user）：計畫「不一樣的地方 ### 2」全部（`from_png` 讀不了就當一般 PNG——發現 3 會改它、上限 64／10,000、輸出序號非 0 算不認得、狀態列只算 frames、網站相機欄顯示 ComfyUI、app 資訊欄 `ComfyUI · 寬×高`）；修審查時定的上限數字；計畫「和規格不一樣、agent 決定的地方」；單元 1 修審查的決定（`ispe` 壞檔不修、nclx-only 兩平台顏色不同、AVIF 不支援、有 alpha 的 HEIC 保留透明）。
+- 注意：
+  - **user 要知道**（還沒親自回覆）：單元 1 合進 main 後，在 Windows 上從原始碼編 app 要先裝夠新的 vcpkg 和 `libheif[core,libde265]`（README 有寫）；Releases 的安裝檔不受影響；安裝後 Windows app 開得起來要下一次發版後 user 確認。等 user：用自己 ComfyUI 生成的 2～3 張真圖匯入試（順便看發現 4 的節點）。
+  - **每一條 Bash 都要先 `export CARGO_TARGET_DIR=/Users/zuexx/Documents/labs/ai-projects/contact-sheet/src-tauri/target`**。改了 Rust 要重編 bridge：`cargo build --manifest-path src-tauri/Cargo.toml --features bridge`。只跑一個 e2e：`pnpm exec vite build --logLevel warn` 後 `node e2e/run-browser.ts --no-build <名字>`。暫時的探測程式放 `src-tauri/examples/` 用完刪；probe release 編譯第一次約 8 分鐘，用 `run_in_background`。
+  - 網站真的建置要在暫存 `site/` 複本做，不要在 repo 的 `site/src/data/photos/` 放測試資料。
   - `e2e/run.ts` 是 Home 產生的檔，不要改。不要推 `content`。`cargo fmt --check` 本來就不過。repo 是 public。`site/` 用 npm。iPhone 真檔 `/Users/zuexx/Downloads/IMG_7187.heic` 不能提交、不能貼內容。
+
+## 2026-12-16 ComfyUI 單元 2 `renders` 審查時的紀錄（4 條發現，見 `.decisions/audit-renders.md`）
+- 結果：Python 拼 PNG（壞 CRC、截斷、壓縮炸彈、放大的節點圖），暫時 probe 跑分支真的 `identify`／`process`、`/usr/bin/time -l` 量記憶體；網站和 app 讀程式。JSON 太深、`finish()` 不解壓 IDAT（72 MB PNG `identify` 10 ms）、一般 PNG 不被誤認、網站跳脫和 frames 分流、`photo-audit` 形狀都沒問題（捨棄的懷疑寫在報告）。下面是這個 session 開始時拿到的交接的重點：目標是獨立審查 PR #56 `9551962`，只報不改；審查重點是 prompt 解析和惡意 JSON／zTXt、`from_png` 讀不了的 PNG、生成圖不漏進 Frames、`identify`／`process` 一致、網站跳脫。
 
 ## 2026-12-16 ComfyUI 單元 2 `renders` 實作時的紀錄（PR #56，CI 全過，等審查）
 - 結果：做完，user 從三種小樣選了 A「GEN」字牌；本機和 CI 全過，細節見計畫「實作完和上面寫的不一樣的地方 ### 2」和 PLAN.md。下面是這個 session 開始時拿到的交接。

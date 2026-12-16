@@ -2,8 +2,8 @@ use std::io::Cursor;
 
 use serde_json::{Value, json};
 
-use super::render::{Render, RenderError, RenderTool, from_png, positive_prompt};
-use super::test_images::{TextKind, png_rgba, png_with_text};
+use super::render::{MAX_PROMPT_BLOCK, MAX_PROMPT_LEN, Render, RenderError, RenderTool, from_png, positive_prompt};
+use super::test_images::{TextKind, png_chunk, png_cut_inside_last_block, png_rgba, png_spliced, png_with_text, text_chunk};
 
 fn prompt(graph: &Value) -> Result<String, RenderError> {
     positive_prompt(&graph.to_string())
@@ -243,7 +243,101 @@ fn a_prompt_block_without_a_prompt_is_an_error() {
 fn error_messages_name_the_cause() {
     let text = unknown("easy positive").to_string();
     assert!(text.contains("easy positive"), "{text}");
-    for err in [RenderError::NotJson, RenderError::NoSampler, RenderError::Empty, RenderError::Broken] {
+    for err in [RenderError::NotJson, RenderError::NoSampler, RenderError::Empty, RenderError::Broken, RenderError::TooLarge, RenderError::TooLong] {
         assert!(!err.to_string().is_empty());
     }
+}
+
+fn combine_fan_out(levels: usize, leaf: &str) -> Value {
+    let mut graph = json!({
+        "leaf": { "class_type": "CLIPTextEncode", "inputs": { "text": leaf } },
+        "s": { "class_type": "KSampler", "inputs": { "positive": ["0", 0] } }
+    });
+    for i in 0..levels {
+        let below = if i + 1 == levels { "leaf".to_string() } else { (i + 1).to_string() };
+        graph[i.to_string()] = json!({ "class_type": "ConditioningCombine", "inputs": { "conditioning_1": [below, 0], "conditioning_2": [below, 0] } });
+    }
+    graph
+}
+
+fn concatenate_fan_out(levels: usize, leaf: &str) -> Value {
+    let mut graph = json!({
+        "leaf": { "class_type": "PrimitiveString", "inputs": { "value": leaf } },
+        "c": { "class_type": "CLIPTextEncode", "inputs": { "text": ["0", 0] } },
+        "s": { "class_type": "KSampler", "inputs": { "positive": ["c", 0] } }
+    });
+    for i in 0..levels {
+        let below = if i + 1 == levels { "leaf".to_string() } else { (i + 1).to_string() };
+        graph[i.to_string()] = json!({ "class_type": "StringConcatenate", "inputs": {
+            "string_a": [below.clone(), 0], "string_b": [below.clone(), 0], "delimiter": [below, 0]
+        } });
+    }
+    graph
+}
+
+#[test]
+fn a_fan_out_cannot_blow_up_the_prompt() {
+    let leaf = "y".repeat(MAX_PROMPT_LEN / 8);
+    assert!(prompt(&combine_fan_out(2, &leaf)).is_ok());
+    assert_eq!(prompt(&combine_fan_out(4, &leaf)), Err(RenderError::TooLong));
+
+    let leaf = "z".repeat(MAX_PROMPT_LEN / 16);
+    assert!(prompt(&concatenate_fan_out(2, &leaf)).is_ok());
+    assert_eq!(prompt(&concatenate_fan_out(3, &leaf)), Err(RenderError::TooLong));
+}
+
+#[test]
+fn one_huge_text_is_too_long() {
+    assert_eq!(prompt(&sd(json!("w".repeat(MAX_PROMPT_LEN + 1)))), Err(RenderError::TooLong));
+    assert!(prompt(&sd(json!("w".repeat(MAX_PROMPT_LEN)))).is_ok());
+}
+
+#[test]
+fn a_compressed_prompt_bomb_is_refused() {
+    let packed = fdeflate::compress_to_vec(&vec![b' '; MAX_PROMPT_BLOCK + 1]);
+    let ztxt = png_chunk(b"zTXt", &[&b"prompt\0\0"[..], &packed].concat(), true);
+    let itxt = png_chunk(b"iTXt", &[&b"prompt\0\x01\0\0\0"[..], &packed].concat(), true);
+    for block in [ztxt, itxt] {
+        assert_eq!(from_png(Cursor::new(png_spliced(&[block], &[]))), Err(RenderError::TooLarge));
+    }
+}
+
+#[test]
+fn an_oversized_plain_prompt_block_is_refused() {
+    let block = text_chunk("prompt", &" ".repeat(MAX_PROMPT_BLOCK + 1), true);
+    assert_eq!(from_png(Cursor::new(png_spliced(&[block], &[]))), Err(RenderError::TooLarge));
+}
+
+#[test]
+fn a_prompt_block_with_a_bad_crc_still_counts() {
+    let graph = sd(json!("a lighthouse in fog")).to_string();
+    let before = png_spliced(&[text_chunk("prompt", &graph, false)], &[]);
+    let after = png_spliced(&[], &[text_chunk("prompt", &graph, false)]);
+    for png in [before, after] {
+        assert_eq!(from_png(Cursor::new(png)), Ok(Some(comfy())));
+    }
+}
+
+#[test]
+fn a_prompt_before_a_huge_block_still_counts() {
+    let graph = sd(json!("a lighthouse in fog")).to_string();
+    let workflow = text_chunk("workflow", &"x".repeat(65 << 20), true);
+    let png = png_spliced(&[text_chunk("prompt", &graph, true), workflow], &[]);
+    assert_eq!(from_png(Cursor::new(png)), Ok(Some(comfy())));
+}
+
+#[test]
+fn a_cut_off_prompt_block_is_refused() {
+    let graph = sd(json!("a lighthouse in fog")).to_string();
+    let png = png_cut_inside_last_block(&text_chunk("prompt", &graph, true), 30);
+    assert_eq!(from_png(Cursor::new(png)), Err(RenderError::NotJson));
+}
+
+#[test]
+fn other_broken_blocks_do_not_hide_the_prompt() {
+    let graph = sd(json!("a lighthouse in fog")).to_string();
+    let png = png_spliced(&[], &[text_chunk("Comment", "x", false), text_chunk("prompt", &graph, true)]);
+    assert_eq!(from_png(Cursor::new(png)), Ok(Some(comfy())));
+    let plain = png_spliced(&[text_chunk("Comment", "x", false)], &[]);
+    assert_eq!(from_png(Cursor::new(plain)), Ok(None));
 }
