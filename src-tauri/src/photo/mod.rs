@@ -1,9 +1,12 @@
+pub mod heic;
 pub mod import;
 pub mod original;
 pub mod process;
 pub mod record;
 pub mod store;
 
+#[cfg(test)]
+mod heic_tests;
 #[cfg(test)]
 mod import_tests;
 #[cfg(test)]

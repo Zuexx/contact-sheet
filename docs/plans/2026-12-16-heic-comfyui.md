@@ -185,3 +185,22 @@ export const renderLine = (p: Photo) => `ComfyUI · ${p.width}×${p.height}`;
 
 ## 實作完和上面寫的不一樣的地方
 （每個單元做完在這裡補，格式照 `docs/plans/2026-12-09-app-v1.md`。）
+
+### 1. `heic`（2026-12-16，分支 `feat/heic`）
+- **vcpkg 固定在 master `8d993c1`（2026-12-16，libheif 1.23.7），不是正式版**：最新正式版 2026.10.16 的 libheif（1.23.5）把 libde265 當必要依賴，沒有 `libde265` 這個功能，`libheif[core,libde265]` 直接報「libheif has no feature named libde265」（CI 第一次就這樣失敗）。12-10 之後 master 才把它改成可選功能。README 寫明 vcpkg 要夠新、舊的先 `git pull`。
+- **CI 時間**：vcpkg 第一次裝 libheif＋libde265 約 4–5 分鐘（239 秒、314 秒）。原本用 `actions/cache` 只在整個 job 成功時才存，前幾次 job 失敗所以沒存到；改成 `cache/restore`＋裝完馬上 `cache/save`。有快取時 vcpkg 從 binary cache 還原 4 個套件，整步 10 秒。
+- **DLL 找不找得到**：`cargo test`／`cargo run`（`pnpm tauri dev`）找得到（`vcpkg` crate 把 DLL 複製到 `OUT_DIR`，cargo 加進 PATH）。直接執行編好的 exe 找不到，會以 0xC0000135 結束：`e2e:browser` 的 bridge 和 `e2e-app` 的 app 都是這樣。composite action 把 vcpkg 的 `installed/x64-windows/bin` 加進 `GITHUB_PATH`；README 叫 Windows 開發者自己加 PATH。`e2e/run.ts` 是 Home 產生的檔，沒有改。
+- **打包**：vcpkg 輸出的 DLL 是 `heif.dll`、`libde265.dll`（`bin` 裡只有這兩個，沒有 x265）。`scripts/libheif-bundle.ps1` 把它們複製到 `src-tauri/libheif-dlls/`（gitignored），`THIRD-PARTY-NOTICES.txt` 由開頭說明 `src-tauri/windows/third-party-notices.txt`＋vcpkg 裝好的版本號＋兩個 port 的 `share/<port>/copyright`（授權全文，跟著實際版本）組成。`src-tauri/tauri.libheif.conf.json` 用 resources 的對照寫法把三個檔放在 exe 旁邊。實測（在分支上暫時讓 push 觸發 `release.yml`，`tagName` 只在 tag 時給，沒有建 Releases）：7-Zip 列出 NSIS 安裝檔有 `contact-sheet.exe`、`heif.dll`、`libde265.dll`、`THIRD-PARTY-NOTICES.txt`，沒有 x265。這個檢查留在 `release.yml`，每次打包都跑；`workflow_dispatch` 要合進 main 才按得到。
+- **安裝後的 app 實際開起來**沒有在 CI 測：`e2e-app` 用 PATH 找 DLL（過了），安裝目錄是 DLL 放 exe 旁邊（Windows 預設搜尋順序第一個）。user 第一次在 Windows 裝新版時確認。
+- **兩平台都只交出 RGB（`HeifImage.image: RgbImage`）**：ImageIO 畫進 RGBX、會丟掉 alpha；libheif 本來可以給 RGBA。為了兩邊一致，型別直接定成 `RgbImage`。iPhone 的 HEIC 沒有 alpha。
+- **Mac 遇到不是 RGB 的色彩空間**（例如灰階 HEIC）時畫進 sRGB、不帶 ICC。
+- **只有 nclx、沒有 ICC 的 HEIC**（非 Apple 的手機可能這樣）：ImageIO 會給一份從 nclx 合成的 ICC，libheif 的 `color_profile_raw()` 是 `None`，Windows 就當成 sRGB。原色不是 sRGB 時兩邊顏色會不一樣。iPhone 和 sips 都是 `prof`，不受影響；遇到再做（libheif 讀 nclx 轉 ICC）。
+- **`identify` 對 HEIC**：讀整個檔，先 `heic::dimensions` 確認解得開（只有 ftyp 的假檔、截斷的檔在列表時就是 ✗「無法讀取這張照片」），EXIF 用 `kamadak-exif`。規格寫的「EXIF 讀不到時退回平台解碼器給的屬性」沒做：測過的 sips 和 iPhone 真檔 kamadak 都讀得到；讀不到時和其他格式一樣用檔案修改時間、廠牌機型空白。
+- **認 HEIC 看前 256 bytes 的 ftyp**（`is_heif` 只看 ftyp 盒子裡的品牌，盒子外面的不算）。
+- **鏡頭名稱**：只有「結尾兩個字是 `<數字>mm f/<數字>`」才縮短；只有 `f/2.2` 或結尾對不上的原樣留著。
+- **10-bit HEIC**（`heif-enc -b 10`，nclx）：libheif 要 8-bit RGB 時直接降成 8 bits；ImageIO 的 CGImage 是 10 bpc，畫進 8-bit context 也沒問題。都沒有失敗。只在本機試，沒有放進測試（產生要 x265，fixture 也只有 Mac 能做）。
+- **rayon 同時處理**：本機同一張 iPhone 真檔 16 張平行 `process` 全部成功（11.6 秒），沒加 `autoreleasepool`（objc2 的 CF 物件都是 `CFRetained`，沒有 autorelease）。
+- **iPhone 真檔**（本機 `IMG_7187.heic`，沒提交）：5712×3213、Apple、iPhone 15 Pro Max、鏡頭 `6.765mm f/1.78`、四種尺寸，dev 版一張 2.3 秒。
+- **測試期望值**：轉色後的色塊中心值（`RED [251,0,0]`、`GREEN [0,204,0]`、`BLUE [17,61,229]`）和 CoreGraphics 自己轉 sRGB 的結果在 4 以內，黃色 `[248,209,1]` 用 lcms2 的結果。Mac 和 Windows 跑同一組期望值都過。
+- 檔案：`photo/heic.rs`（`is_heif`、`HeifImage`）＋`photo/heic/imageio.rs`／`libheif.rs`／`unsupported.rs`（`#[path]` 依平台選一個）；測試 `photo/heic_tests.rs`、`import_tests.rs` 加三條。
+- **改壞檢查**：HEIC 也套 EXIF 方向 → `portrait_is_turned_upright_once` 紅（`irot-only` 的 EXIF 是 1，抓不到雙轉，靠 portrait 抓）。

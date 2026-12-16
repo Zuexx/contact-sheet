@@ -9,6 +9,24 @@ zuexx 的照片與文字：根目錄是本機桌面工具（Tauri），`site/` �
 - [Rust](https://rustup.rs/)（stable）
 - macOS：Xcode 命令列工具；Windows：Microsoft C++ Build Tools 與 WebView2（Windows 11 已內建）
 
+## Windows 上從原始碼編譯
+讀 iPhone 的 HEIC 照片在 Mac 用系統的 ImageIO，在 Windows 用 [libheif](https://github.com/strukturag/libheif)＋[libde265](https://github.com/strukturag/libde265)（LGPL，以 DLL 動態連結）。在 Windows 上編 app 之前要先用 [vcpkg](https://github.com/microsoft/vcpkg) 裝好，不然編不過。從 Releases 下載安裝檔的人不用做這些，DLL 已經在安裝檔裡。
+
+```powershell
+git clone https://github.com/microsoft/vcpkg C:\vcpkg
+C:\vcpkg\bootstrap-vcpkg.bat -disableMetrics
+C:\vcpkg\vcpkg install "libheif[core,libde265]:x64-windows"
+setx VCPKG_ROOT C:\vcpkg
+setx VCPKGRS_DYNAMIC 1
+```
+
+- vcpkg 要夠新：正式版 2026.10.16 和更舊的版本還沒有 `libde265` 這個選項，會報「libheif has no feature named libde265」。已經裝過 vcpkg 的話，先 `git -C C:\vcpkg pull` 再跑一次 `bootstrap-vcpkg.bat`。CI 用的是 2026-12-16 的 master（libheif 1.23.7）。
+- 一定要寫 `[core,libde265]`：`core` 關掉預設功能，預設的 `hevc` 會裝 x265 編碼器（GPL）。app 只需要解碼。
+- `VCPKGRS_DYNAMIC=1` 讓 `libheif-sys` 連 DLL（`x64-windows`），不設會去找靜態版。設完重開終端機。
+- `pnpm tauri dev`、`pnpm test:rust` 由 cargo 找到 DLL；直接執行編好的 exe（例如 `pnpm e2e`）時，把 `C:\vcpkg\installed\x64-windows\bin` 加進 PATH。
+- CI 用的 vcpkg 版本固定在 `.github/actions/libheif/action.yml`。打包時 `scripts/libheif-bundle.ps1` 把 `heif.dll`、`libde265.dll` 和授權說明 `THIRD-PARTY-NOTICES.txt` 放在 exe 旁邊（`src-tauri/tauri.libheif.conf.json`）。缺 DLL 時 app 整個打不開，所以 `release.yml` 會檢查安裝檔的內容。
+- 授權：libheif、libde265 是 LGPL-3.0，沒有修改、以 DLL 附上，使用者可以換成自己編的同名 DLL。說明和授權全文在安裝目錄的 `THIRD-PARTY-NOTICES.txt`（開頭在 `src-tauri/windows/third-party-notices.txt`）。
+
 ## 啟動
 
 ```bash

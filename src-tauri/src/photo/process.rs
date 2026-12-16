@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 use std::fmt;
-use std::io::{BufRead, Cursor, Seek, SeekFrom};
+use std::io::{BufRead, Cursor, Read, Seek, SeekFrom};
 use std::time::SystemTime;
 
 use base64::Engine;
@@ -10,6 +10,7 @@ use image::metadata::Orientation;
 use image::{DynamicImage, GenericImageView, ImageDecoder, ImageFormat, ImageReader, Limits};
 use lcms2::{ColorSpaceSignature, Intent, PixelFormat, Profile, Transform};
 
+use super::heic;
 use super::record::{Origin, PhotoRecord};
 use super::store::PhotoId;
 
@@ -23,6 +24,8 @@ const MAX_PIXELS: u64 = 0x3FFF * 0x3FFF;
 const MAX_BYTES_PER_PIXEL: u64 = 8;
 const VISIBLE_ALPHA: u8 = 128;
 const LIBVIPS_EXIF_PREFIX: &[u8] = b"Exif\0\0";
+const HEAD: u64 = 256;
+const APPLE: &str = "Apple";
 
 pub struct Processed {
     pub record: PhotoRecord,
@@ -56,7 +59,7 @@ pub fn process(bytes: &[u8], file_name: &str, fallback_time: SystemTime, id: &Ph
     let decoded = decode(bytes)?;
     let exif = read_exif(bytes, decoded.exif.as_deref());
     let srgb = to_srgb(decoded.image, decoded.icc.as_deref());
-    let oriented = orient(srgb, exif.as_ref());
+    let oriented = if decoded.upright { srgb } else { orient(srgb, exif.as_ref()) };
     let (width, height) = oriented.dimensions();
 
     let mut sizes = Vec::new();
@@ -104,6 +107,14 @@ pub fn process(bytes: &[u8], file_name: &str, fallback_time: SystemTime, id: &Ph
 
 pub fn identify<R: BufRead + Seek>(mut source: R, file_name: &str, fallback_time: SystemTime) -> Result<Origin, ProcessError> {
     let io_err = |e: std::io::Error| ProcessError::Decode(e.to_string());
+    if is_heif(&mut source).map_err(io_err)? {
+        let mut bytes = Vec::new();
+        source.read_to_end(&mut bytes).map_err(io_err)?;
+        heic::dimensions(&bytes)?;
+        let exif = exif::Reader::new().read_from_container(&mut Cursor::new(&bytes)).ok();
+        let shot = Shot::read(exif.as_ref());
+        return Ok(Origin::new(&taken(exif.as_ref(), fallback_time), file_name, &shot.make, &shot.model));
+    }
     let reader = ImageReader::new(&mut source).with_guessed_format().map_err(io_err)?;
     if !reader.format().is_some_and(is_supported) {
         return Err(ProcessError::Unsupported);
@@ -139,10 +150,44 @@ pub fn embedded_thumbnail<R: BufRead + Seek>(mut source: R) -> Option<Vec<u8>> {
     Some(out)
 }
 
-pub fn pixels<R: BufRead + Seek>(source: R) -> Result<u64, ProcessError> {
+pub fn pixels<R: BufRead + Seek>(mut source: R) -> Result<u64, ProcessError> {
+    let io_err = |e: std::io::Error| ProcessError::Decode(e.to_string());
+    if is_heif(&mut source).map_err(io_err)? {
+        let mut bytes = Vec::new();
+        source.read_to_end(&mut bytes).map_err(io_err)?;
+        let (width, height) = heic::dimensions(&bytes)?;
+        return Ok(u64::from(width) * u64::from(height));
+    }
     let reader = ImageReader::new(source).with_guessed_format().map_err(|e| ProcessError::Decode(e.to_string()))?;
     let (width, height) = reader.into_dimensions().map_err(|e| ProcessError::Decode(e.to_string()))?;
     Ok(u64::from(width) * u64::from(height))
+}
+
+fn is_heif<R: Read + Seek>(source: &mut R) -> std::io::Result<bool> {
+    let mut head = Vec::new();
+    source.by_ref().take(HEAD).read_to_end(&mut head)?;
+    source.seek(SeekFrom::Start(0))?;
+    Ok(heic::is_heif(&head))
+}
+
+pub fn lens_name(make: &str, lens: Option<String>) -> Option<String> {
+    let lens = lens?;
+    if make.trim() != APPLE {
+        return Some(lens);
+    }
+    Some(iphone_lens(&lens).map_or(lens.clone(), str::to_string))
+}
+
+fn iphone_lens(lens: &str) -> Option<&str> {
+    let words: Vec<&str> = lens.split(' ').collect();
+    let [.., focal, aperture] = words.as_slice() else {
+        return None;
+    };
+    let number = |s: &str| !s.is_empty() && s.parse::<f64>().is_ok_and(|v| v > 0.0) && s.chars().all(|c| c.is_ascii_digit() || c == '.');
+    if !focal.strip_suffix("mm").is_some_and(number) || !aperture.strip_prefix("f/").is_some_and(number) {
+        return None;
+    }
+    Some(&lens[lens.len() - focal.len() - 1 - aperture.len()..])
 }
 
 fn is_supported(format: ImageFormat) -> bool {
@@ -192,9 +237,18 @@ struct Decoded {
     image: DynamicImage,
     icc: Option<Vec<u8>>,
     exif: Option<Vec<u8>>,
+    upright: bool,
 }
 
 fn decode(bytes: &[u8]) -> Result<Decoded, ProcessError> {
+    if heic::is_heif(&bytes[..bytes.len().min(HEAD as usize)]) {
+        let (width, height) = heic::dimensions(bytes)?;
+        if u64::from(width) * u64::from(height) > MAX_PIXELS {
+            return Err(ProcessError::TooLarge { width, height });
+        }
+        let heic::HeifImage { image, icc } = heic::decode(bytes)?;
+        return Ok(Decoded { image: DynamicImage::ImageRgb8(image), icc, exif: None, upright: true });
+    }
     let err = |e: image::ImageError| ProcessError::Decode(e.to_string());
     let mut reader = ImageReader::new(Cursor::new(bytes)).with_guessed_format().map_err(|e| ProcessError::Decode(e.to_string()))?;
     let mut limits = Limits::default();
@@ -213,7 +267,7 @@ fn decode(bytes: &[u8]) -> Result<Decoded, ProcessError> {
     } else {
         DynamicImage::ImageRgb8(image.into_rgb8())
     };
-    Ok(Decoded { image, icc, exif })
+    Ok(Decoded { image, icc, exif, upright: false })
 }
 
 fn read_exif(bytes: &[u8], from_decoder: Option<&[u8]>) -> Option<Exif> {
@@ -365,10 +419,11 @@ impl Shot {
             return Self::default();
         };
         let positive = |v: f64| (v > 0.0).then_some(v);
+        let make = ascii(e, Tag::Make).unwrap_or_default();
         Self {
-            make: ascii(e, Tag::Make).unwrap_or_default(),
+            lens: lens_name(&make, ascii(e, Tag::LensModel)),
+            make,
             model: ascii(e, Tag::Model).unwrap_or_default(),
-            lens: ascii(e, Tag::LensModel),
             focal: number(e, Tag::FocalLength).and_then(positive),
             focal35: uint(e, Tag::FocalLengthIn35mmFilm).filter(|&v| v > 0),
             aperture: number(e, Tag::FNumber).and_then(positive),

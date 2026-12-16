@@ -1,0 +1,18 @@
+Contact Sheet — third-party libraries in the Windows installer
+
+Contact Sheet reads iPhone HEIC photos on Windows with two libraries that are
+installed next to contact-sheet.exe as separate DLLs:
+
+  heif.dll       libheif   https://github.com/strukturag/libheif   LGPL-3.0-or-later
+  libde265.dll   libde265  https://github.com/strukturag/libde265  LGPL-3.0
+
+They are built unmodified with vcpkg (https://github.com/microsoft/vcpkg,
+port "libheif[core,libde265]"; no encoders, no x265). The source code for the
+exact versions below is available at the URLs above.
+
+You may replace heif.dll and libde265.dll with your own builds of the same
+libraries (same file names, x64, compatible API); Contact Sheet loads them at
+start-up.
+
+The full license texts follow.
+

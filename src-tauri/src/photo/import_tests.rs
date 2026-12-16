@@ -9,7 +9,7 @@ use image::{RgbImage, RgbaImage};
 use tempfile::TempDir;
 
 use super::import::{Budget, Camera, Candidate, ImportEvent, ImportJob, ImportSummary, Importing, run, run_with_budget, scan, thumbnail};
-use super::process::identify;
+use super::process::{ProcessError, identify};
 use super::store::{PhotoId, RepoPaths, Write};
 use super::test_images::{ascii, gps_fields, jpeg, jpeg_with_thumbnail, png_rgba, short, solid, tiff_rgb16};
 
@@ -299,6 +299,7 @@ fn originals_are_never_changed() {
         r.put("scan.png", &png_rgba(&RgbaImage::from_pixel(8, 8, image::Rgba([1, 2, 3, 128])), None)),
         r.put("film.tif", &tiff_rgb16(8, 8, [100, 200, 300])),
         r.put("web.webp", &webp::Encoder::from_rgb(RgbImage::new(8, 8).as_raw(), 8, 8).encode(80.0)),
+        r.put("IMG_0001.HEIC", &heic_fixture("portrait.heic")),
     ];
     let before: Vec<(Vec<u8>, SystemTime)> = originals
         .iter()
@@ -308,7 +309,7 @@ fn originals_are_never_changed() {
     scan(&r.paths, vec![r.originals()]);
     let jobs = originals.iter().map(|p| job(p, Write::New)).collect();
     let (summary, _) = import(&r, jobs);
-    assert_eq!(summary.done, 4, "{summary:?}");
+    assert_eq!(summary.done, 5, "{summary:?}");
     let replace = originals.iter().map(|p| job(p, Write::Replace)).collect();
     import(&r, replace);
 
@@ -316,7 +317,7 @@ fn originals_are_never_changed() {
         assert_eq!(fs::read(path).expect("read"), bytes, "{}", path.display());
         assert_eq!(fs::metadata(path).and_then(|m| m.modified()).expect("mtime"), modified, "{}", path.display());
     }
-    assert_eq!(fs::read_dir(r.originals()).expect("originals").count(), 4);
+    assert_eq!(fs::read_dir(r.originals()).expect("originals").count(), 5);
 }
 
 #[test]
@@ -370,7 +371,6 @@ fn colored_shot(time: &str, rgb: [u8; 3]) -> Vec<u8> {
     jpeg(&solid(16, 8, rgb), &[ascii(Tag::DateTimeOriginal, time)], None)
 }
 
-#[cfg(unix)]
 fn unsupported_reason(c: &Candidate) -> &str {
     match c {
         Candidate::Unsupported { reason, .. } => reason,
@@ -519,4 +519,38 @@ fn event_source(e: &ImportEvent) -> String {
     match e {
         ImportEvent::Started { source } | ImportEvent::Done { source, .. } | ImportEvent::Failed { source, .. } => source.clone(),
     }
+}
+
+fn heic_fixture(name: &str) -> Vec<u8> {
+    fs::read(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/heic").join(name)).expect("read fixture")
+}
+
+#[test]
+fn heic_is_a_new_photo_and_live_photo_movies_are_unsupported() {
+    let r = repo();
+    let heic = r.put("IMG_0001.HEIC", &heic_fixture("portrait.heic"));
+    let movie = r.put("IMG_0001.MOV", b"\0\0\0\x14ftypqt  \0\0\0\0qt  ");
+    let fake = r.put("IMG_0002.heic", b"\0\0\0\x18ftypheic\0\0\0\0mif1heic");
+    let found = scan(&r.paths, vec![heic.clone(), movie.clone(), fake.clone()]);
+    assert_eq!(found[0], Candidate::New { source: source(&heic) });
+    assert_eq!(unsupported_reason(&found[1]), ProcessError::Unsupported.to_string());
+    let decode_prefix = ProcessError::Decode(String::new()).to_string();
+    assert!(unsupported_reason(&found[2]).starts_with(&decode_prefix), "{}", unsupported_reason(&found[2]));
+}
+
+#[test]
+fn run_imports_a_heic_upright() {
+    let r = repo();
+    let heic = r.put("IMG_0001.HEIC", &heic_fixture("portrait.heic"));
+    let (summary, events) = import(&r, vec![job(&heic, Write::New)]);
+    assert_eq!(summary.done, 1, "{events:?}");
+    let id = only_id(&r);
+    assert!(r.has_photo(&id));
+    let json: serde_json::Value =
+        serde_json::from_slice(&fs::read(r.paths.data_dir().join(format!("{id}.json"))).expect("json")).expect("parse");
+    assert_eq!((json["width"].as_u64(), json["height"].as_u64()), (Some(200), Some(300)));
+    assert_eq!(json["make"], "Apple");
+    assert_eq!(json["lens"], "6.765mm f/1.78");
+    assert_eq!(scan(&r.paths, vec![heic.clone()]).len(), 1);
+    assert!(matches!(&scan(&r.paths, vec![heic])[0], Candidate::Duplicate { id: dup, .. } if *dup == id));
 }

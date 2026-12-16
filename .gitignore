@@ -37,3 +37,6 @@ site/src/data/photos/.tmp-*.json
 
 # app 寫文章時的暫存檔
 site/src/content/posts/.tmp-*
+
+# Windows 打包時放 libheif 的 DLL（scripts/libheif-bundle.ps1 產生）
+src-tauri/libheif-dlls/

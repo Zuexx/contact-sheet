@@ -54,5 +54,6 @@ fn main() {
         };
         std::fs::write(out.join(shot.file), bytes).expect("write jpeg");
     }
-    std::fs::write(out.join("IMG_2231.HEIC"), b"\0\0\0\x18ftypheic\0\0\0\0mif1heic").expect("write heic");
+    std::fs::write(out.join("IMG_2231.HEIC"), include_bytes!("../tests/fixtures/heic/portrait.heic")).expect("write heic");
+    std::fs::write(out.join("IMG_2231.MOV"), b"\0\0\0\x14ftypqt  \0\0\0\0qt  ").expect("write movie");
 }
