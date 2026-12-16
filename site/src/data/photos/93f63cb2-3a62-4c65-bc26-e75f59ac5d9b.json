@@ -1,0 +1,30 @@
+{
+  "id": "93f63cb2-3a62-4c65-bc26-e75f59ac5d9b",
+  "file": "girl_ink_4k_vosr2_00001.png",
+  "taken": "2026-12-16T22:26:13",
+  "width": 3840,
+  "height": 2160,
+  "sizes": [
+    640,
+    960,
+    1280,
+    2048
+  ],
+  "placeholder": "data:image/webp;base64,UklGRmQAAABXRUJQVlA4IFgAAAAQBACdASoYAA4APu1iqk2ppaQiMAgBMB2JZQCsABdZcuKAZpd5z5+gAACdjKh4uyug+qhn37Hbrikk0phTX77diq5kWDpm2jBsiiWtkmmSiztooxRrQAAA",
+  "color": "rgb(119 134 123)",
+  "make": "ComfyUI",
+  "model": "",
+  "lens": null,
+  "focal": null,
+  "focal35": null,
+  "aperture": null,
+  "shutter": null,
+  "iso": null,
+  "ev": null,
+  "title": "Ronin, Lo-fi",
+  "caption": "",
+  "render": {
+    "tool": "ComfyUI",
+    "prompt": "Gritty Japanese manga illustration, lo-fi music video key art. A young woman walking to the right in strict side profile, full body, mid-stride, calm focused expression, eyes looking ahead. Original modern ronin streetwear design: an oversized rust-red haori jacket with wide sleeves billowing behind her in the wind, over a black hoodie; very wide charcoal-grey cargo hakama trousers with big side pockets and folds, cinched at the ankles; chunky off-white sneakers with teal accents; big over-ear headphones resting around her neck with a dangling cable; a long black low ponytail with loose strands blowing back; a closed oil-paper umbrella tied across her back with a cream cord; a short tanto dagger tucked in a cream sash at her waist.\r\n\r\nStyle: heavy, rough black ink outlines of varying weight, dense scratchy hatching and cross-hatching in every shadow and fold, dry-brush and scratched pen texture, gritty seinen manga look, limited muted earthy palette (rust red, charcoal, dusty indigo, bone white, ochre), strong visible paper grain and print texture, flat colors with ink shading, not glossy, not 3D. Background: a plain muted dusty teal-grey gradient with a soft vignette, floating dust specks and several thin white wind streak lines across the frame, small black ink splatters kicked up at her trailing foot. Wide 16:9 composition with the figure in the center third and plenty of empty space. No text, no logo."
+  }
+}
