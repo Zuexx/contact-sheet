@@ -1,0 +1,144 @@
+---
+import Base from '../layouts/Base.astro';
+import { camera, hud, src, srcset, fmtDate, type Photo } from '../lib/photos';
+import { isRender, pageOf, renderLine } from '../lib/render';
+import { getPosts, postPhotos } from '../lib/posts';
+import { placementFor } from '../lib/placement';
+
+interface Props { photo: Photo; newer?: Photo; older?: Photo; index: number }
+const { photo: p, newer, older, index } = Astro.props;
+const cam = camera(p);
+const render = isRender(p) ? p.render : undefined;
+const home = render ? { href: '/renders/', label: 'Renders' } : { href: `/cameras/${cam.slug}/`, label: cam.name };
+const placement = placementFor(p);
+const words = Boolean(p.title || p.caption);
+const usedIn = (await getPosts()).filter((post) => postPhotos(post).some((x) => x.id === p.id));
+---
+
+<Base title={p.title || `${render ? render.tool : cam.name} · ${fmtDate(p.taken)}`} description={p.caption || undefined} image={src(p, 1280)} wide>
+  <figure class:list={["single", placement, { portrait: p.height > p.width }]} style={`--ratio: ${p.width / p.height}`}>
+    <div class="finder">
+      <img
+        src={src(p, 2048)}
+        srcset={srcset(p)}
+        sizes="(min-width: 1400px) 1300px, 94vw"
+        width={p.width}
+        height={p.height}
+        alt={p.title || p.caption || ''}
+        style={`background:${p.color} url(${p.placeholder}) center/cover`}
+      />
+    </div>
+    {placement === 'overlay' && words && (
+      <div class="words">
+        {p.title && <h1>{p.title}</h1>}
+        {p.caption && <p class="caption">{p.caption}</p>}
+      </div>
+    )}
+    <figcaption>
+      {render ? (
+        <p class="hud"><b>{renderLine(p)}</b></p>
+      ) : (
+        <p class="hud">
+          <b>{cam.brand} {cam.name}</b>
+          {hud(p).map((x) => <span>{x}</span>)}
+        </p>
+      )}
+      <p class="hud">
+        <span>{p.taken.replace('T', ' ').replaceAll('-', '.')}</span>
+        <span>No.{String(index).padStart(4, '0')}</span>
+      </p>
+      {p.lens && <p class="hud"><span>{p.lens}</span></p>}
+      {placement !== 'overlay' && words && (
+        <div class="words">
+          {p.title && <h1>{p.title}</h1>}
+          {p.caption && <p class="caption">{p.caption}</p>}
+        </div>
+      )}
+      {render && <pre class="prompt">{render.prompt}</pre>}
+      {usedIn.length > 0 && (
+        <p class="mono used">出現在：{usedIn.map((post, i) => <>{i > 0 && ' / '}<a href={`/posts/${post.id}/`}>{post.data.title}</a></>)}</p>
+      )}
+    </figcaption>
+  </figure>
+
+  <nav class="pager mono">
+    {older ? <a href={pageOf(older)} data-key="ArrowLeft">← older</a> : <span></span>}
+    <a href={home.href}>{home.label}</a>
+    {newer ? <a href={pageOf(newer)} data-key="ArrowRight">newer →</a> : <span></span>}
+  </nav>
+</Base>
+
+<script>
+  function goToPagerLinkForArrowKey(e: KeyboardEvent) {
+    if (e.metaKey || e.ctrlKey || e.altKey || (e.target as HTMLElement).closest('input, textarea')) return;
+    const a = document.querySelector<HTMLAnchorElement>(`[data-key="${e.key}"]`);
+    if (a) location.href = a.href;
+  }
+  document.addEventListener('keydown', goToPagerLinkForArrowKey);
+</script>
+
+<style>
+  .single { margin: 0 auto; width: min(100%, calc((100dvh - 15rem) * var(--ratio))); }
+  .single img { width: 100%; }
+  figcaption { margin-top: 1.2rem; max-width: 42rem; }
+  figcaption .hud { margin: 0; display: flex; }
+  .words h1 { margin: 1rem 0 0; font-size: 1.2rem; font-weight: 700; }
+  .caption { margin: 0.5rem 0 0; color: var(--fg-dim); }
+  .used { margin-top: 1rem; text-transform: none; }
+  .prompt {
+    margin: 1rem 0 0;
+    font: 0.8rem/1.6 var(--mono);
+    color: var(--fg-dim);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    text-align: left;
+  }
+
+  .below-right figcaption { margin-left: auto; text-align: right; }
+  .below-right figcaption .hud { justify-content: flex-end; }
+
+  .single > .words { margin-top: 1.2rem; max-width: 42rem; }
+  .single > .words h1 { margin-top: 0; }
+
+  @media (min-width: 900px) {
+    .single.portrait {
+      display: grid;
+      gap: 2.5rem;
+      align-items: end;
+      justify-content: center;
+      width: 100%;
+    }
+    .single.portrait figcaption { margin-top: 0; }
+    .aside-right, .portrait.overlay {
+      grid-template-columns: min(calc(100% - 20.5rem), calc((100dvh - 12rem) * var(--ratio))) 18rem;
+    }
+    .aside-left {
+      grid-template-columns: 18rem min(calc(100% - 20.5rem), calc((100dvh - 12rem) * var(--ratio)));
+    }
+    .aside-left figcaption { order: -1; text-align: right; }
+    .aside-left figcaption .hud { justify-content: flex-end; }
+
+    .single.overlay { display: grid; }
+    .overlay .finder, .single.overlay > .words { grid-row: 1; grid-column: 1; }
+    .portrait.overlay figcaption { grid-row: 1; grid-column: 2; }
+    .single.overlay > .words {
+      align-self: end;
+      z-index: 1;
+      max-width: none;
+      margin: 0;
+      padding: 6rem 1.6rem 1.4rem;
+      background: linear-gradient(to top, rgb(0 0 0 / 0.72), rgb(0 0 0 / 0.35) 55%, transparent);
+      color: #f2efe8;
+    }
+    .single.overlay > .words h1 { max-width: 32rem; text-shadow: 0 1px 8px rgb(0 0 0 / 0.5); }
+    .single.overlay > .words .caption { max-width: 32rem; color: rgb(242 239 232 / 0.78); }
+  }
+  .pager {
+    max-width: var(--page);
+    margin: 3rem auto 0;
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+  }
+  .pager a { text-decoration: none; }
+</style>

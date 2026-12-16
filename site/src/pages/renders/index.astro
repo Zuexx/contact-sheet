@@ -1,0 +1,24 @@
+---
+import Base from '../../layouts/Base.astro';
+import Cell from '../../components/Cell.astro';
+import { renders, fmtDate } from '../../lib/photos';
+import { pageOf } from '../../lib/render';
+---
+
+<Base title="Renders">
+  <header class="page-head">
+    <h1>Renders</h1>
+    <p class="mono">{renders.length} renders · ComfyUI · 新到舊</p>
+  </header>
+  <section class="sheet dense">
+    {renders.map((p, i) => (
+      <Cell
+        href={pageOf(p)}
+        photo={p}
+        frame={String(renders.length - i).padStart(4, '0')}
+        meta={`${fmtDate(p.taken)} · ${p.width}×${p.height}`}
+        eager={i < 12}
+      />
+    ))}
+  </section>
+</Base>

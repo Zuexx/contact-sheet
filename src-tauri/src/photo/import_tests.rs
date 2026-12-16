@@ -11,7 +11,7 @@ use tempfile::TempDir;
 use super::import::{Budget, Camera, Candidate, ImportEvent, ImportJob, ImportSummary, Importing, run, run_with_budget, scan, thumbnail};
 use super::process::{ProcessError, identify};
 use super::store::{PhotoId, RepoPaths, Write};
-use super::test_images::{ascii, gps_fields, jpeg, jpeg_with_thumbnail, png_rgba, short, solid, tiff_rgb16};
+use super::test_images::{ascii, comfy_png, comfy_png_with_node, gps_fields, jpeg, jpeg_with_thumbnail, png_rgba, short, solid, tiff_rgb16};
 
 struct Repo {
     dir: TempDir,
@@ -300,6 +300,7 @@ fn originals_are_never_changed() {
         r.put("film.tif", &tiff_rgb16(8, 8, [100, 200, 300])),
         r.put("web.webp", &webp::Encoder::from_rgb(RgbImage::new(8, 8).as_raw(), 8, 8).encode(80.0)),
         r.put("IMG_0001.HEIC", &heic_fixture("portrait.heic")),
+        r.put("ComfyUI_00001_.png", &comfy_png("tower")),
     ];
     let before: Vec<(Vec<u8>, SystemTime)> = originals
         .iter()
@@ -309,7 +310,7 @@ fn originals_are_never_changed() {
     scan(&r.paths, vec![r.originals()]);
     let jobs = originals.iter().map(|p| job(p, Write::New)).collect();
     let (summary, _) = import(&r, jobs);
-    assert_eq!(summary.done, 5, "{summary:?}");
+    assert_eq!(summary.done, 6, "{summary:?}");
     let replace = originals.iter().map(|p| job(p, Write::Replace)).collect();
     import(&r, replace);
 
@@ -317,7 +318,7 @@ fn originals_are_never_changed() {
         assert_eq!(fs::read(path).expect("read"), bytes, "{}", path.display());
         assert_eq!(fs::metadata(path).and_then(|m| m.modified()).expect("mtime"), modified, "{}", path.display());
     }
-    assert_eq!(fs::read_dir(r.originals()).expect("originals").count(), 5);
+    assert_eq!(fs::read_dir(r.originals()).expect("originals").count(), 6);
 }
 
 #[test]
@@ -553,4 +554,35 @@ fn run_imports_a_heic_upright() {
     assert_eq!(json["lens"], "6.765mm f/1.78");
     assert_eq!(scan(&r.paths, vec![heic.clone()]).len(), 1);
     assert!(matches!(&scan(&r.paths, vec![heic])[0], Candidate::Duplicate { id: dup, .. } if *dup == id));
+}
+
+#[test]
+fn renders_are_new_photos_and_unreadable_prompts_are_unsupported() {
+    let r = repo();
+    let render = r.put("ComfyUI_00001_.png", &comfy_png("a lighthouse"));
+    let unreadable = r.put("ComfyUI_00002_.png", &comfy_png_with_node("easy positive"));
+    let found = scan(&r.paths, vec![render.clone(), unreadable.clone()]);
+    assert_eq!(found[0], Candidate::New { source: source(&render) });
+    assert!(unsupported_reason(&found[1]).contains("easy positive"), "{found:?}");
+
+    let (summary, _) = import(&r, vec![job(&render, Write::New)]);
+    assert_eq!(summary.done, 1, "{summary:?}");
+    assert!(summary.unknown_cameras.is_empty(), "{summary:?}");
+    let saved: serde_json::Value =
+        serde_json::from_str(&fs::read_to_string(r.paths.data_dir().join(format!("{}.json", only_id(&r)))).expect("json")).expect("parse");
+    assert_eq!(saved["render"]["prompt"], "a lighthouse");
+    assert_eq!(saved["make"], "ComfyUI");
+
+    let again = scan(&r.paths, vec![render.clone()]);
+    assert!(matches!(&again[0], Candidate::Duplicate { .. }), "{again:?}");
+}
+
+#[test]
+fn an_unreadable_prompt_fails_at_run_too() {
+    let r = repo();
+    let unreadable = r.put("ComfyUI_00002_.png", &comfy_png_with_node("easy positive"));
+    let (summary, events) = import(&r, vec![job(&unreadable, Write::New)]);
+    assert_eq!(summary.failed, 1, "{summary:?}");
+    assert!(events.iter().any(|e| matches!(e, ImportEvent::Failed { reason, .. } if reason.contains("easy positive"))), "{events:?}");
+    assert_eq!(r.photo_count(), 0);
 }

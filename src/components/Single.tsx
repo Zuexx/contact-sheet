@@ -4,6 +4,7 @@ import { useWindowWidth } from "../hooks/useWindowWidth";
 import { EditPanel } from "./EditPanel";
 import type { PostUses } from "../postUse";
 import { PhotoImage } from "./PhotoImage";
+import { RenderMark } from "./RenderMark";
 
 const STRIP_REACH = 20;
 
@@ -40,6 +41,7 @@ export function Single({ photos, photo, unpublished, onSelect, onSaved, onRemove
           return (
             <div key={p.id} className={cls} data-id={p.id} style={{ aspectRatio: `${p.width} / ${p.height}`, background: p.color }} onClick={() => onSelect(p.id)}>
               <PhotoImage photo={p} size={640} />
+              <RenderMark photo={p} />
             </div>
           );
         })}

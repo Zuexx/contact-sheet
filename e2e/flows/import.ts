@@ -6,7 +6,7 @@ import { expect } from "../expect.ts";
 import { idOfFile, makeOriginals, makeRepo, readRecord, wasImported } from "../repo.ts";
 
 const fingerprint = (dir: string) =>
-  readdirSync(dir).sort().map((f) => {
+  readdirSync(dir, { recursive: true, encoding: "utf8" }).sort().filter((f) => statSync(join(dir, f)).isFile()).map((f) => {
     const p = join(dir, f);
     return `${f} ${createHash("sha256").update(readFileSync(p)).digest("hex")} ${statSync(p).mtimeMs}`;
   });

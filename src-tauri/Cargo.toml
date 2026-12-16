@@ -60,6 +60,7 @@ serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["float_roundtrip"] }
 getrandom = { version = "0.3", optional = true }
 percent-encoding = { version = "2", optional = true }
+png = "0.18"
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "tiff", "webp"] }
 kamadak-exif = "0.6"
 fast_image_resize = { version = "6", features = ["image"] }

@@ -1,11 +1,11 @@
 ---
 import Base from '../../layouts/Base.astro';
 import Cell from '../../components/Cell.astro';
-import { photos, camera, fmtDate, type Photo } from '../../lib/photos';
+import { frames, camera, fmtDate, type Photo } from '../../lib/photos';
 
 export function getStaticPaths() {
   const groups = new Map<string, Photo[]>();
-  for (const p of photos) {
+  for (const p of frames) {
     const slug = camera(p).slug;
     groups.set(slug, [...(groups.get(slug) ?? []), p]);
   }

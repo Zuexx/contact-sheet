@@ -207,3 +207,17 @@ export const renderLine = (p: Photo) => `ComfyUI · ${p.width}×${p.height}`;
 - **審查（`.decisions/audit-heic.md`，6 條）的處理**：1 主圖、2 AVIF、3 alpha、4 快取 key 修了（上面各條），1–3 先寫會紅的測試（`the_primary_image_is_used_even_when_it_is_not_the_first`、`other_iso_files_are_not_heif` 加真檔品牌組合、`avif_is_unsupported`、`transparent_heic_keeps_its_alpha_like_png`），fixture `two-primary-second.heic`、`corners.avif`、`rgba.heic`、`rgba.png` 是審查用 `heif-enc` 產生的色塊圖（`make-heic` 只用 sips，沒有擴充：產生要 Homebrew 的 `heif-enc` 加改 bytes，檔案很小直接提交）。6 nclx 只改這份文件（上面那條）。
 - **5 `ispe` 寫錯的壞檔不修**：Mac 的 CGImage 本身就照 `ispe` 報尺寸，Mac 這邊看不出真正的編碼尺寸；只在 Windows 擋會變成 Windows ✗、Mac ✓，一樣不一致。只有壞檔或惡意檔會這樣，不 panic、不卡死（16383² 在 `MAX_PIXELS` 以內，debug 13.7 秒），超過額度的照樣在解碼前擋。
 - **改壞檢查**：HEIC 也套 EXIF 方向 → `portrait_is_turned_upright_once` 紅（`irot-only` 的 EXIF 是 1，抓不到雙轉，靠 portrait 抓）。
+
+### 2. `renders`（2026-12-16，分支 `feat/renders`）
+- **小標記 user 選 A：右上角琥珀色小字牌「GEN」**（小樣 `design/render-marker.html`，三種：A 字牌、B 折角、C 底線）。格狀、單張縮圖列、文章模式照片條都有；有「待發布」紅點時字牌往左讓一格，紅點留在最右。「GEN」不翻譯，滑過去的提示是 `tr("{tool} 生成的圖")`。
+- **`from_png` 不是 PNG 或讀不了 PNG 檔頭時回 `Ok(None)`**，交給原本的解碼流程（壞檔照樣是「無法讀取」）。文字區塊用 `png` 的 `Reader::finish()` 讀到 IEND，它不解壓 IDAT，所以 `identify` 不用解碼整張圖。IDAT 後面壞掉時，壞掉之後的區塊讀不到，照一般 PNG 處理。zTXt／iTXt 解壓失敗算 `NotJson`。
+- **生成的圖完全不讀 EXIF**（PNG 的 eXIf 也不看）：`make` 固定 `ComfyUI`、其他參數 null、時間一律用檔案修改時間，`identify` 和 `process` 同一個 `Shot::of`。
+- **找 prompt 的上限**：往回找的深度 64 層、總共走 10,000 個節點，超過就是 `Broken`（實測：60 層 `ConditioningCombine` 兩邊接同一個節點、10 萬個 `FluxGuidance` 串成一條，都馬上回 `Broken`，不會卡住或 stack overflow）。JSON 本身的巢狀深度由 serde_json 的 128 層上限擋。
+- **連線的輸出序號不是 0 就算不認得**：`ControlNetApplyAdvanced` 的第 1 個輸出是 negative，接到 positive 時回「不認得的節點 `ControlNetApplyAdvanced`」，不會把 negative 當 prompt。連線的節點 id 只接受字串（ComfyUI API 格式都是字串）。
+- **合併節點空的那段不留空行**；`StringConcatenate` 沒有 `delimiter` 時直接接起來。
+- **網站純函式放 `site/src/lib/render.ts`**（不是 `photos.ts`：`photos.ts` 用 `import.meta.glob`，`node:test` 跑不了）。`photos.ts` 匯出 `frames`、`renders`。多一個 `cameraName`：文章頁的相機欄、文末印樣、Markdown 裡的照片說明，生成的圖顯示 `ComfyUI`（原本會是 `Unknown`）。
+- **網站右上角的「N FR · M BODY」只算 frames**，生成的圖不算進張數也不算機身。
+- **單張頁抽成 `site/src/components/SingleFrame.astro`**，`/photos/[id]` 和 `/renders/[id]` 都只是外殼。生成圖的單張頁中間連結是「Renders」（回 `/renders/`），照片還是機身。`/renders/` 格子下片邊印「日期 · 寬×高」。
+- **app 資訊欄是「ComfyUI · 寬×高」**（和網站一樣），下面「Prompt（唯讀）」是 `<pre>`，可以選取、不能改，太長時捲動（最高 30% 視窗）。
+- **e2e**：`make-fixtures` 把兩張生成圖放在 `renders/` 子資料夾（選資料夾只看第一層，`import` 流程的張數不變）；`import` 流程比對原圖時改成連子資料夾一起比。新流程 `render`。
+- **網站實測**（暫存 `site/` 複本，放一張生成圖的 JSON＋WebP 和一篇非草稿文章當封面、`photos:`、內文）：`npm run build`（含 `verify-photos`）過；`dist/renders/<id>/` 有 prompt（`<in>` 有跳脫）和 `ComfyUI · 寬×高`；沒有 `dist/photos/<id>/`；`/photos/`、`/cameras/` 找不到這個 id；文章裡的連結是 `/renders/<id>/`；導覽有 Renders；狀態列 9 FR（10 張裡 1 張是生成圖）。

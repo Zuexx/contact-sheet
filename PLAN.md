@@ -74,6 +74,7 @@ zuexx 的照片與文字。一個 repo 兩個部分：
 - 2026-12-16 HEIC＋ComfyUI 實作計畫（分支 `docs/heic-comfyui-plan`）：`docs/plans/2026-12-16-heic-comfyui.md`。先實測：`sips` 轉出的 HEIC 保留 Apple EXIF 和 GPS、`kamadak-exif` 讀得懂 HEIC、方向要看 HEIF 的 `irot` 不看 EXIF（改掉 EXIF 方向 ImageIO 照樣轉）、ImageIO 和 libheif 逐像素平均差 0.12–0.24、vcpkg 的 libheif 預設帶 GPL 的 x265 要用 `libheif[core,libde265]`、ComfyUI 的 `prompt` 是 tEXt。兩個單元都標審查；Windows 建置是單元 1 第一步
 
 - 2026-12-16 HEIC 單元 1 `heic` 實作完（分支 `feat/heic`，等審查）：Mac 用 ImageIO、Windows 用 libheif＋libde265（vcpkg 編成 DLL，`.github/actions/libheif`），解碼器自己轉正（看 `irot`），原始值＋ICC 走原本的 lcms2 轉 sRGB；iPhone 鏡頭縮成 `6.765mm f/1.78`；Live Photo `.MOV` 不支援。測試 HEIC 由 `cargo run --example make-heic`（sips）產生、提交進 repo，Mac 和 Windows 用同一組期望值都過。Windows 安裝檔帶 `heif.dll`、`libde265.dll`、`THIRD-PARTY-NOTICES.txt`（`release.yml` 用 7-Zip 檢查）。**從此在 Windows 上從原始碼編 app 要先裝 vcpkg 和 `libheif[core,libde265]`**（README「Windows 上從原始碼編譯」）。審查 6 條：主圖看 `pitm`、AVIF 不當 HEIC、有 alpha 的 HEIC 保留透明、vcpkg 快取 key 帶映像版本，4 條修了並補測試；`ispe` 壞檔不修、nclx 色差寫明兩邊不一樣（計畫「不一樣的地方 ### 1」）
+- 2026-12-16 ComfyUI 單元 2 `renders` 實作完（分支 `feat/renders`，等審查）：`photo/render.rs` 從 PNG 的 `prompt` 文字區塊（tEXt／zTXt／iTXt，IDAT 前後都讀）沿連線找正向 prompt（SD、Flux、字串節點、合併、ControlNet 轉手），找不到就拒絕匯入並寫出節點名稱；JSON 多 `render: { tool, prompt }`，`make` 是 `ComfyUI`。網站 `/renders/`、`/renders/<id>/`（prompt 等寬字），Frames、Bodies、狀態列不含生成圖，文章裡的生成圖連到 `/renders/`；`photo-audit` 擋 `render` 多出的欄位。app 格狀／縮圖列／照片條右上角「GEN」（user 從三種小樣選的），資訊欄 `ComfyUI · 寬×高`、唯讀 prompt。e2e `render`
 
 ## 待辦
 - app 文章編輯器也能改關於頁 `site/src/pages/about.md`（user 2026-12-10：先不做，不在發布的三個資料夾內、不能放照片）

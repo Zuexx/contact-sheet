@@ -4,6 +4,8 @@ import { CELL_GAP, columnsFor, layoutRows, rowOf, visibleRows, type Photo } from
 import { useElementSize } from "../hooks/useElementSize";
 import { useKeepVisible } from "../hooks/useKeepVisible";
 import { PhotoImage } from "./PhotoImage";
+import { RenderMark } from "./RenderMark";
+import { cellCamera } from "../renderInfo";
 
 const PADDING = 18;
 const LABEL_HEIGHT = 24;
@@ -48,8 +50,8 @@ export function Grid({ photos, unpublished, current, onSelect, onOpen }: Props) 
                 const cls = ["cell", id === current ? "current" : "", unpublished.has(id) ? "unpublished" : ""].filter(Boolean).join(" ");
                 return (
                   <div key={id} className={cls} data-id={id} onClick={() => onSelect(id)} onDoubleClick={() => onOpen(id)}>
-                    <div className="frame" style={{ height: cellWidth * 2 / 3 }}><PhotoImage photo={p} size={640} /></div>
-                    <div className="cell-label">{p.model} · {p.title || "—"}</div>
+                    <div className="frame" style={{ height: cellWidth * 2 / 3 }}><PhotoImage photo={p} size={640} /><RenderMark photo={p} /></div>
+                    <div className="cell-label">{cellCamera(p)} · {p.title || "—"}</div>
                   </div>
                 );
               })}

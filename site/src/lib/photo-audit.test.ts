@@ -76,6 +76,27 @@ describe("auditPhotos", () => {
     assert.deepEqual(problems, [`${ID}.json: placeholder is not a clean WebP`]);
   });
 
+  it("passes a render with only its tool and prompt", () => {
+    const records = { [`${ID}.json`]: record(ID, { make: "ComfyUI", model: "", render: { tool: "ComfyUI", prompt: "a tower\nin fog" } }) };
+    assert.deepEqual(auditPhotos(library({ records })), []);
+  });
+
+  it("flags a render carrying anything but its tool and prompt", () => {
+    const cases: [unknown, string][] = [
+      [{ tool: "ComfyUI", prompt: "x", workflow: {} }, "render has unknown field workflow"],
+      [{ tool: "ComfyUI", prompt: "" }, "render prompt is empty"],
+      [{ tool: "ComfyUI", prompt: "   " }, "render prompt is empty"],
+      [{ tool: "ComfyUI" }, "render prompt is empty"],
+      [{ tool: "Midjourney", prompt: "x" }, "render tool is Midjourney"],
+      ["a tower", "render is not an object"],
+      [null, "render is not an object"],
+    ];
+    for (const [render, problem] of cases) {
+      const records = { [`${ID}.json`]: record(ID, { render }) };
+      assert.deepEqual(auditPhotos(library({ records })), [`${ID}.json: ${problem}`], JSON.stringify(render));
+    }
+  });
+
   it("flags fields the site does not know, such as GPS", () => {
     const problems = auditPhotos(library({ records: { [`${ID}.json`]: record(ID, { gps: [35.6, 139.7] }) } }));
     assert.deepEqual(problems, [`${ID}.json: unknown field gps`]);

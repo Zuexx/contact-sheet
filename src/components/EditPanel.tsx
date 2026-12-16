@@ -1,7 +1,8 @@
 import { useCallback, useState } from "react";
 import { tr } from "../i18n";
 import { commands } from "../ipc/bindings";
-import { exposure, photoSyntax, takenLabel, type Photo } from "../library";
+import { photoSyntax, takenLabel, type Photo } from "../library";
+import { cameraLine, isRender } from "../renderInfo";
 import { removalError } from "../removal";
 import type { RemoveFailure } from "../ipc/bindings";
 import { useAutosave, type Text } from "../hooks/useAutosave";
@@ -49,7 +50,7 @@ export function EditPanel({ photo, preview, onSaved, onRemoved, uses }: Props) {
     copy(syntax).then(() => { setCopyError(null); flashCopied(); }, (e: unknown) => setCopyError(String(e)));
   };
 
-  const camera = [photo.model, exposure(photo)].filter((s) => s !== "").join(" · ");
+  const camera = cameraLine(photo);
   return (
     <aside className="edit">
       {preview && <div className="preview" style={{ aspectRatio: `${photo.width} / ${photo.height}`, background: photo.color }}><PhotoImage photo={photo} size={640} /></div>}
@@ -58,6 +59,12 @@ export function EditPanel({ photo, preview, onSaved, onRemoved, uses }: Props) {
         <div>{takenLabel(photo)}</div>
         <div className="lcd-id">{photo.id}</div>
       </div>
+      {isRender(photo) && (
+        <>
+          <span className="prompt-label">{tr("Prompt（唯讀）")}</span>
+          <pre className="prompt" tabIndex={0}>{photo.render.prompt}</pre>
+        </>
+      )}
       <label htmlFor="edit-title">{tr("標題")}</label>
       <input id="edit-title" className="title" value={text.title} onChange={(e) => change({ ...text, title: e.target.value })} onBlur={autosave.flush} />
       <label htmlFor="edit-caption">{tr("說明")}</label>

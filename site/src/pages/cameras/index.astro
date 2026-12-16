@@ -1,10 +1,10 @@
 ---
 import Base from '../../layouts/Base.astro';
 import Cell from '../../components/Cell.astro';
-import { photos, camera } from '../../lib/photos';
+import { frames, camera } from '../../lib/photos';
 
-const bodies = new Map<string, { name: string; brand: string; count: number; cover: (typeof photos)[number] }>();
-for (const p of photos) {
+const bodies = new Map<string, { name: string; brand: string; count: number; cover: (typeof frames)[number] }>();
+for (const p of frames) {
   const c = camera(p);
   const b = bodies.get(c.slug);
   if (b) b.count++;
