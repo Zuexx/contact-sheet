@@ -4,6 +4,7 @@ import { takenLabel, visibleRange, type Photo } from "../library";
 import type { Fields } from "../postFile";
 import { useElementSize } from "../hooks/useElementSize";
 import { PhotoImage } from "./PhotoImage";
+import { RenderMark } from "./RenderMark";
 
 const CELL_WIDTH = 150;
 const CELL_GAP = 8;
@@ -77,6 +78,7 @@ export function PostStrip({ photos, used, inBody, fields, picking, onInsert, onP
                 >
                   <PhotoImage photo={p} size={640} />
                   {inBody.has(p.id) && <span className="strip-badge">{tr("內文")}</span>}
+                  <RenderMark photo={p} />
                 </button>
                 <div className="strip-actions">
                   <button

@@ -118,6 +118,7 @@ export type PhotoRecord_Deserialize = {
 	ev?: number | null,
 	title: string,
 	caption: string,
+	render?: Render | null,
 };
 
 export type PhotoRecord_Serialize = {
@@ -140,6 +141,7 @@ export type PhotoRecord_Serialize = {
 	ev: number | null,
 	title: string,
 	caption: string,
+	render?: Render,
 };
 
 export type PostError = { kind: "Conflict"; text: string; version: string } | { kind: "Unreadable" } | { kind: "Exists" } | { kind: "Locked" } | { kind: "Invalid" } | { kind: "NotFound" } | { kind: "Failed"; message: string };
@@ -193,6 +195,13 @@ export type PublishState = {
 export type Remote = { kind: "NotPushed" } | { kind: "Pushed"; sha: string } | { kind: "Merged"; sha: string };
 
 export type RemoveFailure = { kind: "Blocked"; posts: string[] } | { kind: "Failed"; message: string };
+
+export type Render = {
+	tool: RenderTool,
+	prompt: string,
+};
+
+export type RenderTool = "ComfyUI";
 
 export type Settings = Settings_Serialize | Settings_Deserialize;
 

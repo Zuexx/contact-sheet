@@ -1,0 +1,15 @@
+---
+import SingleFrame from '../../components/SingleFrame.astro';
+import { renders, type Photo } from '../../lib/photos';
+
+export async function getStaticPaths() {
+  return renders.map((photo, i) => ({
+    params: { id: photo.id },
+    props: { photo, newer: renders[i - 1], older: renders[i + 1], index: renders.length - i },
+  }));
+}
+
+interface Props { photo: Photo; newer?: Photo; older?: Photo; index: number }
+---
+
+<SingleFrame {...Astro.props} />

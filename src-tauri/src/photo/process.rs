@@ -12,6 +12,7 @@ use lcms2::{ColorSpaceSignature, Intent, PixelFormat, Profile, Transform};
 
 use super::heic;
 use super::record::{Origin, PhotoRecord};
+use super::render::{self, Render, RenderError};
 use super::store::PhotoId;
 
 const SIZES: [u32; 4] = [640, 960, 1280, 2048];
@@ -26,6 +27,7 @@ const VISIBLE_ALPHA: u8 = 128;
 const LIBVIPS_EXIF_PREFIX: &[u8] = b"Exif\0\0";
 const HEAD: u64 = 256;
 const APPLE: &str = "Apple";
+const COMFYUI: &str = "ComfyUI";
 
 pub struct Processed {
     pub record: PhotoRecord,
@@ -38,6 +40,7 @@ pub enum ProcessError {
     Decode(String),
     TooLarge { width: u32, height: u32 },
     Resize(String),
+    NoPrompt(RenderError),
 }
 
 impl fmt::Display for ProcessError {
@@ -50,14 +53,16 @@ impl fmt::Display for ProcessError {
                 "This photo is too large ({width}×{height}); the limit is 268 million pixels"
             ),
             Self::Resize(e) => trf!("無法縮放照片：{e}", "Can't resize the photo: {e}"),
+            Self::NoPrompt(e) => trf!("讀不到 prompt：{e}", "Can't read the prompt: {e}"),
         };
         f.write_str(&text)
     }
 }
 
 pub fn process(bytes: &[u8], file_name: &str, fallback_time: SystemTime, id: &PhotoId) -> Result<Processed, ProcessError> {
+    let render = render::from_png(Cursor::new(bytes)).map_err(ProcessError::NoPrompt)?;
     let decoded = decode(bytes)?;
-    let exif = read_exif(bytes, decoded.exif.as_deref());
+    let exif = if render.is_some() { None } else { read_exif(bytes, decoded.exif.as_deref()) };
     let srgb = to_srgb(decoded.image, decoded.icc.as_deref());
     let oriented = if decoded.upright { srgb } else { orient(srgb, exif.as_ref()) };
     let (width, height) = oriented.dimensions();
@@ -80,7 +85,7 @@ pub fn process(bytes: &[u8], file_name: &str, fallback_time: SystemTime, id: &Ph
         format!("data:image/webp;base64,{}", base64::engine::general_purpose::STANDARD.encode(encode(&tiny, PLACEHOLDER_QUALITY)));
 
     let taken = taken(exif.as_ref(), fallback_time);
-    let shot = Shot::read(exif.as_ref());
+    let shot = Shot::of(render.as_ref(), exif.as_ref());
     let record = PhotoRecord {
         id: id.as_str().to_string(),
         file: file_name.to_string(),
@@ -101,6 +106,7 @@ pub fn process(bytes: &[u8], file_name: &str, fallback_time: SystemTime, id: &Ph
         ev: shot.ev,
         title: String::new(),
         caption: String::new(),
+        render,
     };
     Ok(Processed { record, images })
 }
@@ -116,10 +122,19 @@ pub fn identify<R: BufRead + Seek>(mut source: R, file_name: &str, fallback_time
         return Ok(Origin::new(&taken(exif.as_ref(), fallback_time), file_name, &shot.make, &shot.model));
     }
     let reader = ImageReader::new(&mut source).with_guessed_format().map_err(io_err)?;
-    if !reader.format().is_some_and(is_supported) {
+    let format = reader.format();
+    if !format.is_some_and(is_supported) {
         return Err(ProcessError::Unsupported);
     }
     source.seek(SeekFrom::Start(0)).map_err(io_err)?;
+    if format == Some(ImageFormat::Png) {
+        let render = render::from_png(&mut source).map_err(ProcessError::NoPrompt)?;
+        source.seek(SeekFrom::Start(0)).map_err(io_err)?;
+        if let Some(render) = render {
+            let shot = Shot::of(Some(&render), None);
+            return Ok(Origin::new(&taken(None, fallback_time), file_name, &shot.make, &shot.model));
+        }
+    }
     let exif = match exif::Reader::new().read_from_container(&mut source) {
         Ok(exif) => Some(exif),
         Err(_) => {
@@ -414,6 +429,13 @@ struct Shot {
 }
 
 impl Shot {
+    fn of(render: Option<&Render>, exif: Option<&Exif>) -> Self {
+        match render {
+            Some(_) => Self { make: COMFYUI.to_string(), ..Self::default() },
+            None => Self::read(exif),
+        }
+    }
+
     fn read(exif: Option<&Exif>) -> Self {
         let Some(e) = exif else {
             return Self::default();

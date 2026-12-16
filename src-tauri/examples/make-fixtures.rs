@@ -4,7 +4,7 @@ mod test_images;
 
 use exif::Tag;
 use image::RgbImage;
-use test_images::{ascii, gps_fields, jpeg, jpeg_with_thumbnail, rational, short, solid};
+use test_images::{TextKind, ascii, comfy_graph, gps_fields, jpeg, jpeg_with_thumbnail, png_image_with_text, rational, short, solid};
 
 struct Shot {
     file: &'static str,
@@ -23,8 +23,13 @@ const SHOTS: [Shot; 4] = [
     Shot { file: "DJI_0045.JPG", taken: "2026:11:21 18:41:20", make: "DJI", model: "FC8482", from: [154, 103, 72], to: [46, 29, 18], thumbnail: false },
 ];
 
+const RENDER_PROMPT: &str = "a lighthouse in fog, cinematic light\n\nsecond paragraph";
+
 fn gradient(from: [u8; 3], to: [u8; 3]) -> RgbImage {
-    let (w, h) = (1500u32, 1000u32);
+    gradient_sized(from, to, 1500, 1000)
+}
+
+fn gradient_sized(from: [u8; 3], to: [u8; 3], w: u32, h: u32) -> RgbImage {
     RgbImage::from_fn(w, h, |x, y| {
         let t = (x as f32 / w as f32) * 0.6 + (y as f32 / h as f32) * 0.4;
         let mix = |i: usize| (f32::from(from[i]) * (1.0 - t) + f32::from(to[i]) * t) as u8;
@@ -56,4 +61,12 @@ fn main() {
     }
     std::fs::write(out.join("IMG_2231.HEIC"), include_bytes!("../tests/fixtures/heic/portrait.heic")).expect("write heic");
     std::fs::write(out.join("IMG_2231.MOV"), b"\0\0\0\x14ftypqt  \0\0\0\0qt  ").expect("write movie");
+
+    let renders = out.join("renders");
+    std::fs::create_dir_all(&renders).expect("create renders dir");
+    let render = gradient_sized([58, 29, 92], [242, 184, 107], 768, 1152);
+    let prompt = comfy_graph("CLIPTextEncode", RENDER_PROMPT);
+    std::fs::write(renders.join("ComfyUI_00001_.png"), png_image_with_text(&render, "prompt", &prompt, TextKind::Text)).expect("write render");
+    let unknown = comfy_graph("easy positive", RENDER_PROMPT);
+    std::fs::write(renders.join("ComfyUI_00002_.png"), png_image_with_text(&render, "prompt", &unknown, TextKind::Text)).expect("write unreadable render");
 }

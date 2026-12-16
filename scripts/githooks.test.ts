@@ -4,6 +4,8 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
+const SUBPROCESS_TIMEOUT_MS = 30_000;
+
 const ROOT = resolve(__dirname, "..");
 const HOOK = resolve(ROOT, ".githooks/pre-commit");
 
@@ -53,7 +55,7 @@ function repoWithHook() {
   return { git, write };
 }
 
-describe("pre-commit", () => {
+describe("pre-commit", { timeout: SUBPROCESS_TIMEOUT_MS }, () => {
   it("不把 git 給 hook 的 repo 變數傳給 pnpm check，測試裡的 git 才不會打到這個 repo", () => {
     const out = runHookWithFakePnpm({ GIT_DIR: "/somewhere/.git", GIT_INDEX_FILE: "/somewhere/.git/index", GIT_WORK_TREE: "/somewhere" });
     expect(out).not.toMatch(/^GIT_(DIR|INDEX_FILE|WORK_TREE)=/m);

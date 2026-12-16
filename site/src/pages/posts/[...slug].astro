@@ -3,7 +3,8 @@ import { render } from 'astro:content';
 import Base from '../../layouts/Base.astro';
 import Cell from '../../components/Cell.astro';
 import { getPosts, coverOf, camerasOf, inlineIds, type Post } from '../../lib/posts';
-import { getPhoto, src, camera } from '../../lib/photos';
+import { getPhoto, src } from '../../lib/photos';
+import { cameraName, pageOf } from '../../lib/render';
 import { fmtPostDate } from '../../lib/dates';
 import { timeZone } from '../../data/site.json';
 import { postFontCss } from '../../lib/postFonts';
@@ -41,7 +42,7 @@ const sheet = post.data.photos.filter((id) => !inline.has(id)).map(getPhoto);
     {sheet.length > 0 && (
       <section class="sheet dense post-sheet" aria-label="印樣">
         {sheet.map((p, i) => (
-          <Cell href={`/photos/${p.id}/`} photo={p} frame={String(i + 1).padStart(2, '0')} meta={camera(p).name} />
+          <Cell href={pageOf(p)} photo={p} frame={String(i + 1).padStart(2, '0')} meta={cameraName(p)} />
         ))}
       </section>
     )}

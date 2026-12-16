@@ -1,25 +1,55 @@
 # Contact Sheet 交接
 
 ## 下一個 session（2026-12-16，模型：opus）
-- 目標：修 HEIC＋ComfyUI 計畫單元 1 `heic` 的審查發現，合進 main。報告 `contact-sheet/.decisions/audit-heic.md`（gitignored）。照 Home `.claude/skills/pstack/SKILL.md`「新的實作 session 收到報告後」逐條判斷：成立的先寫會紅的測試再修；不修的寫明理由進計畫 `contact-sheet/docs/plans/2026-12-16-heic-comfyui.md`「實作完和上面寫的不一樣的地方 ### 1」。
-- 現況：worktree `contact-sheet/.claude/worktrees/heic`，分支 `feat/heic`，實作 `7250fd7`＋交接 `e32700f`，從 main `0b0db1f` 長出來。審查沒改程式，worktree 沒有沒提交的改動（暫時的 `examples/audit-probe.rs` 已刪）。main 工作目錄的 `contact-sheet/HANDOFF.md` 是這份交接的未提交新版：複製進 worktree 一起提交，main 再 `git checkout HANDOFF.md`。**`origin/feat/heic` 還是 4 個 WIP commit，開 PR 前要 `git push --force-with-lease origin feat/heic`（auto mode 擋，給 user 用 `!` 跑）**。上次本機全測（實作時）：vitest 508、cargo lib 206（另 1 個 `--release`）、bridge 16；build、lint、clippy、deny 過；`pnpm e2e:browser` 24 個流程過。CI run 49712215807 全過。
-- 六條發現（細節、數字、重現在報告；測試檔和探測程式在 `contact-sheet/.decisions/audit-heic-probe/`，都是自己產生的色塊圖，可以拿來當 fixture）：
-  1. （中）Mac `imageio.rs` 固定拿第 0 張，不是 `pitm` 指的主圖；libheif 拿主圖 → 兩平台拿到不同照片、違反「連拍只取主圖」。`two-primary-second.heic`：Mac 是色塊、libheif 是灰階。修法：`CGImageSource::primary_image_index()`（已實測回 1），`Source::open` 的屬性和 `decode` 都改用它。
-  2. （中）真的 AVIF 的 ftyp 有相容品牌 `mif1`，`is_heif` 認成 HEIF：Mac 匯入成功（無 EXIF），Windows 沒有 AV1 解碼器會失敗（推論）。單元測試的 AVIF 少了 `mif1` 所以沒抓到。修法：`avif`／`avis` 出現就不算，測試用真檔品牌組合（`corners.avif`）。
-  3. （低）有 alpha 的 HEIC：Mac 透明處變黑、libheif 是底下的顏色、PNG 保留透明，三種不同（`rgba.heic`）。
-  4. （低，CI 時間）vcpkg 快取 key 沒有 runner 映像版本：映像不同時 key 命中但 `Restored 0 package(s)`、重編 348 秒，且 `cache-hit` 時不再存。修法：key 加 `${{ env.ImageVersion }}` 或用 run id＋`restore-keys`。
-  5. （低，壞檔）`ispe` 寫錯（`edge.heic`）：Mac 照 `ispe` 做出 16383² 垃圾圖（13.7 秒），libheif 照實際 300×200。不 panic；值不值得修自己判斷。
-  6. （判斷）nclx-only（P3）色差實測每色版 20–30（`p3nclx.heic`：Mac `[250,0,0]`、Windows 推論 `[230,30,30]`）。維持「遇到再做」可以，但不要寫成兩邊一致。
-  - 沒測的：`imir`、`clap`（`heif-enc` 寫不出來）。
-- 下一步：讀報告 → 逐條判斷 → 先寫會紅的 Rust 測試（`src-tauri/src/photo/heic_tests.rs`；fixture 從 `.decisions/audit-heic-probe/` 複製進 `src-tauri/tests/fixtures/heic/`，Windows CI 跑同一組期望值；`make-heic.rs` 要不要也能產生它們自己判斷）→ 修 → 用 probe 重跑確認（用法在報告「重現」）→ `pnpm build && pnpm test && pnpm test:rust && pnpm lint && pnpm lint:rust && pnpm deny`、`pnpm e2e:browser` 全過 → 要驗 Windows 就暫時在 `test.yml` 的 push 加 `feat/heic`、用完拿掉 → 計畫補「不一樣的地方」、PLAN.md 單元 1 那行補審查結果 → commit（`git commit -F <檔>`，`run_in_background`）→ merge main → force-push（見上）→ PR（`gh pr create --body-file`，附測試數字）→ CI 全過 → `gh pr merge <n> --merge --repo Zuexx/contact-sheet`（單獨一行）→ 清 worktree（先刪 `src-tauri/target/debug/bridge` symlink）→ 收尾把「給 user 的」列給 user → `/next-session --repo contact-sheet --task impl --name "renders 單元2 實作"`。
-- 已定案（user 2026-12-16，不要再問）：規格全部。HEIC：Mac ImageIO、Windows libheif＋libde265，不要付費方案（不用 WIC／微軟 HEVC 擴充功能）；iPhone 鏡頭縮成「6.765mm f/1.78」；Live Photo `.MOV`、ProRAW、HDR 增益圖不做，連拍只取主圖。先做 HEIC 再做 ComfyUI。AVIF 規格沒提（規格只說 HEIC）：發現 2 照「不支援」修，不用問；如果覺得該支援，收尾時列給 user。
-- agent 決定、user 沒逐項確認（收尾時列給 user）：計畫「和規格不一樣、agent 決定的地方」（方向看 `irot`、授權說明放安裝檔＋README、HEIC 在匯入視窗沒有小圖、讀不到 prompt 的圖列表時就是 ✗、網站生成圖測試在暫存複本跑）；單元 1「實作完和上面寫的不一樣的地方」（vcpkg 用 master、`identify` 不退回平台解碼器的屬性、兩平台只交 RGB、nclx-only 的顏色差異先不修）＋這次修審查決定的。
+- 目標：沒有排定的功能。HEIC＋ComfyUI 計畫兩個單元都合進 main（#55、#56）。等 user：
+  1. 用自己 ComfyUI 生成的 2～3 張真圖匯入試（PNG）。被拒絕時錯誤會寫出節點名稱（例如 `CLIPTextEncodeSDXL`），把那個節點加進 `src-tauri/src/photo/render.rs` 的 `TEXT_ENCODERS`／`PASS_THROUGH`，先寫會紅的 `render_tests.rs`。
+  2. 下一次發版（`pnpm release`，一定先問 user）後，在 Windows 裝起來確認 app 開得起來、HEIC 匯入得了。
+  3. user 回覆下面「agent 決定」的項目；有異議就照 user 的改。
+- 現況：main 含 #56（renders＋修審查）。沒有開著的 worktree、PR。最後一次本機全測見 PLAN.md 單元 2 那行和計畫「不一樣的地方 ### 2」。
+- 已定案（user，不要再問）：規格全部；小標記用 A「GEN」右上角字牌。
+- agent 決定、user 沒逐項確認：計畫「不一樣的地方 ### 2」全部，特別是修審查改的兩件：**讀不了的 PNG 不再當一般照片**（自己掃區塊找 `prompt`，CRC 錯、截斷、後面接超大 `workflow` 也算生成圖或拒絕）、**上限 prompt 區塊 16 MiB、組出的 prompt 64 KiB**；計畫「和規格不一樣、agent 決定的地方」；單元 1 修審查的決定（`ispe` 壞檔不修、nclx-only 兩平台顏色不同、AVIF 不支援、有 alpha 的 HEIC 保留透明）。
 - 注意：
-  - **user 要知道**（已提醒兩次）：單元 1 合進 main 後，在 Windows 上從原始碼編 app 要先裝夠新的 vcpkg（2026.10.16 正式版太舊）和 `libheif[core,libde265]`，README 有寫。從 Releases 下載的安裝檔不受影響。收尾時再提醒一次。
-  - 安裝後的 Windows app 真的開得起來還沒驗；下一次發版後 user 在 Windows 裝起來確認。
-  - iPhone 真檔 `/Users/zuexx/Downloads/IMG_7187.heic` 只能本機比對，**不能提交、不能貼內容**（私人照片、有 GPS）。libheif 對照程式 `/private/tmp/claude-501/s/894437233688/scratchpad/heicx`（暫存；`PKG_CONFIG_PATH=/usr/local/lib/pkgconfig cargo run -q -- report <檔>`）。`heif-enc`（Homebrew，有 x265、aom）可以產生測試檔。
-  - 跑 cargo 前 `export CARGO_TARGET_DIR=/Users/zuexx/Documents/labs/ai-projects/contact-sheet/src-tauri/target`；改了 Rust 要重編 bridge：`cargo build --manifest-path src-tauri/Cargo.toml --features bridge`。只跑一個 e2e：`pnpm exec vite build --logLevel warn` 後 `node e2e/run-browser.ts --no-build import`。暫時的探測程式放 `src-tauri/examples/` 用完刪。
-  - `e2e/run.ts` 是 Home 產生的檔，不要改。`// SAFETY:` 註解只能一行。不要推 `content`。`cargo fmt --check` 本來就不過。repo 是 public。
+  - **user 要知道**：在 Windows 上從原始碼編 app 要先裝夠新的 vcpkg 和 `libheif[core,libde265]`（README 有寫）；Releases 的安裝檔不受影響。
+  - 跑 cargo 前 `export CARGO_TARGET_DIR=/Users/zuexx/Documents/labs/ai-projects/contact-sheet/src-tauri/target`。`e2e/run.ts` 是 Home 產生的檔，不要改。不要推 `content`。`cargo fmt --check` 本來就不過。repo 是 public。`site/` 用 npm。iPhone 真檔 `/Users/zuexx/Downloads/IMG_7187.heic` 不能提交、不能貼內容。
+
+## 2026-12-16 ComfyUI 單元 2 `renders` 修審查時的紀錄（PR #56）
+- 結果：審查 1–3 修了（prompt 區塊 16 MiB、組出的 prompt 64 KiB、自己掃 PNG 區塊），每條先寫會紅的測試；4 不修（等 user 真圖）。審查的 probe 重跑：壓縮炸彈 13 ms／22 MB 拒絕、翻倍 4 ms 拒絕、壞 CRC／超大 workflow 照樣是生成圖、截斷的拒絕。細節見計畫「不一樣的地方 ### 2」。下面是這個 session 開始時拿到的交接。
+- 目標：修 HEIC＋ComfyUI 單元 2 `renders` 的審查發現，PR #56 合進 main。報告 `contact-sheet/.decisions/audit-renders.md`（gitignored）。照 Home pstack「新的實作 session 收到報告後」逐條判斷：成立的先寫會紅的測試再修；不修的寫明理由進計畫「不一樣的地方 ### 2」。
+- 現況：worktree `contact-sheet/.claude/worktrees/renders`（分支 `feat/renders`，已 push，PR #56 開著、CI 全過），實作 `9551962`＋交接 `d4144ef`。審查沒改程式，worktree 沒有沒提交的改動（暫時的 probe 已刪）。`src-tauri/target/debug/bridge` 是指到 `contact-sheet/src-tauri/target/debug/bridge` 的 symlink（那個 bridge 是用這個分支編的；改了 Rust 要重編；清 worktree 前刪 symlink）。上次本機：vitest 511、cargo lib 239（1 ignored 是 `--release`）、bridge 16；build、lint、clippy、deny 過；`pnpm e2e:browser` 25 個流程過；`site/` `npm run check`（node:test 34）過。main 工作目錄的這份 `contact-sheet/HANDOFF.md` 是新版、沒提交：複製進 worktree 一起提交，main 再 `git checkout HANDOFF.md`。
+- 四條發現（細節、重現在報告；probe 和產生測試圖的 Python 在 `contact-sheet/.decisions/audit-renders-probe/`）：
+  1. （高）zTXt／iTXt 的 prompt 用 `get_text()` 解壓沒有上限（png 0.18.1 用 `fdeflate::decompress_to_vec`）：1 MB 的 PNG 在 `identify` 就吃 1.47 GB、7 秒。方向：`decompress_text_with_limit(上限)` 再 `get_text()`，超過回錯誤。
+  2. （高）`Walk` 只數節點不數字串長度：10 層 `ConditioningCombine` 兩邊接同一個節點＋1 MiB 文字 → Ok，prompt 1,073,743,870 bytes（17 秒、1.7 GB）。`StringConcatenate` 三個輸入接同一個是 3 倍。方向：限制組出的字串總長度，或同一個節點第二次出現就拒絕。上限要定（正常 prompt 頂多幾 KB）。
+  3. （中，改了計畫的決定，要列給 user）`from_png` 讀不了 → 當一般照片，但 image crate 比 `png::Decoder` 寬鬆，結果生成圖進 Frames：prompt 區塊 CRC 錯（IDAT 前或後）、IDAT 後截斷、**prompt 完好但後面 70 MB 的 `workflow` 讓 `read_info()` 超過 64 MB 上限整個丟掉**。方向：png 讀到錯誤時再用不檢查 CRC 的簡單掃描找 `prompt` 區塊，有就照常解析，解析失敗就拒絕。
+  4. （低，不修）`CLIPTextEncodeSDXL` 等核心文字編碼節點不認得 → 依規格拒絕。等 user 的真圖再加。
+- 下一步：讀報告 → 逐條判斷 → 1、2 先寫會紅的 Rust 測試（`render_tests.rs`，用小一點的倍數，斷言回錯誤）→ 3 決定後寫測試（`crc-before`、`huge-workflow` 兩種）→ 修 → 用 probe 重跑確認（用法在報告「重現」；只跑 `small.py` 產生的 1 GB 版，`make.py` 的 4 GB 版不要跑）→ `pnpm build && pnpm test && pnpm test:rust && pnpm lint && pnpm lint:rust && pnpm deny`、`pnpm e2e:browser`、`site/` `npm run check` 全過 → 計畫 `contact-sheet/docs/plans/2026-12-16-heic-comfyui.md`「不一樣的地方 ### 2」補修審查、PLAN.md 加單元 2 一行（附審查結果）→ commit（`git commit -F <檔>`，`run_in_background`）→ push → CI 全過 → `gh pr merge 56 --merge --repo Zuexx/contact-sheet`（單獨一行）→ 清 worktree（先刪 bridge symlink）→ 收尾把「給 user 的」列給 user。
+- 已定案（user，不要再問）：規格全部；小標記用 A「GEN」右上角字牌（user 2026-12-16 看小樣選的）。
+- agent 決定、user 沒逐項確認（收尾時列給 user）：計畫「不一樣的地方 ### 2」全部（`from_png` 讀不了就當一般 PNG——發現 3 會改它、上限 64／10,000、輸出序號非 0 算不認得、狀態列只算 frames、網站相機欄顯示 ComfyUI、app 資訊欄 `ComfyUI · 寬×高`）；修審查時定的上限數字；計畫「和規格不一樣、agent 決定的地方」；單元 1 修審查的決定（`ispe` 壞檔不修、nclx-only 兩平台顏色不同、AVIF 不支援、有 alpha 的 HEIC 保留透明）。
+- 注意：
+  - **user 要知道**（還沒親自回覆）：單元 1 合進 main 後，在 Windows 上從原始碼編 app 要先裝夠新的 vcpkg 和 `libheif[core,libde265]`（README 有寫）；Releases 的安裝檔不受影響；安裝後 Windows app 開得起來要下一次發版後 user 確認。等 user：用自己 ComfyUI 生成的 2～3 張真圖匯入試（順便看發現 4 的節點）。
+  - **每一條 Bash 都要先 `export CARGO_TARGET_DIR=/Users/zuexx/Documents/labs/ai-projects/contact-sheet/src-tauri/target`**。改了 Rust 要重編 bridge：`cargo build --manifest-path src-tauri/Cargo.toml --features bridge`。只跑一個 e2e：`pnpm exec vite build --logLevel warn` 後 `node e2e/run-browser.ts --no-build <名字>`。暫時的探測程式放 `src-tauri/examples/` 用完刪；probe release 編譯第一次約 8 分鐘，用 `run_in_background`。
+  - 網站真的建置要在暫存 `site/` 複本做，不要在 repo 的 `site/src/data/photos/` 放測試資料。
+  - `e2e/run.ts` 是 Home 產生的檔，不要改。不要推 `content`。`cargo fmt --check` 本來就不過。repo 是 public。`site/` 用 npm。iPhone 真檔 `/Users/zuexx/Downloads/IMG_7187.heic` 不能提交、不能貼內容。
+
+## 2026-12-16 ComfyUI 單元 2 `renders` 審查時的紀錄（4 條發現，見 `.decisions/audit-renders.md`）
+- 結果：Python 拼 PNG（壞 CRC、截斷、壓縮炸彈、放大的節點圖），暫時 probe 跑分支真的 `identify`／`process`、`/usr/bin/time -l` 量記憶體；網站和 app 讀程式。JSON 太深、`finish()` 不解壓 IDAT（72 MB PNG `identify` 10 ms）、一般 PNG 不被誤認、網站跳脫和 frames 分流、`photo-audit` 形狀都沒問題（捨棄的懷疑寫在報告）。下面是這個 session 開始時拿到的交接的重點：目標是獨立審查 PR #56 `9551962`，只報不改；審查重點是 prompt 解析和惡意 JSON／zTXt、`from_png` 讀不了的 PNG、生成圖不漏進 Frames、`identify`／`process` 一致、網站跳脫。
+
+## 2026-12-16 ComfyUI 單元 2 `renders` 實作時的紀錄（PR #56，CI 全過，等審查）
+- 結果：做完，user 從三種小樣選了 A「GEN」字牌；本機和 CI 全過，細節見計畫「實作完和上面寫的不一樣的地方 ### 2」和 PLAN.md。下面是這個 session 開始時拿到的交接。
+- 目標：實作 HEIC＋ComfyUI 計畫單元 2 `renders`（ComfyUI 生成的 PNG 認出來、讀正向 prompt，網站獨立 `/renders/`），開 PR 合進 main，之後交給獨立審查 session。
+- 現況：main `bbf37ed`（PR #55 已合：單元 1 `heic`＋修審查）。沒有 worktree、沒有沒提交的程式改動；main 工作目錄只有這份 `contact-sheet/HANDOFF.md` 沒提交（開 worktree 後複製進去一起提交，main 再 `git checkout HANDOFF.md`）。PR #55 本機：vitest 508、cargo lib 209（1 個 ignored 是 `--release`）、bridge 16；build、lint、clippy、deny 過；`pnpm e2e:browser` 24 個流程過；CI 全過（run 49728774664，Windows test 21 分、e2e-app 28 分）。
+- 下一步：讀計畫 `contact-sheet/docs/plans/2026-12-16-heic-comfyui.md` 的「資料形狀」和「### 2. `renders`」→ 開 worktree `contact-sheet/.claude/worktrees/renders`（分支 `feat/renders`）→ **app 的格狀小標記先出小樣給 user 看、等確認再做那一塊**（計畫和 Home 最高原則；其他後端、網站部分可以先做）→ 照計畫寫測試再實作 → `pnpm build && pnpm test && pnpm test:rust && pnpm lint && pnpm lint:rust && pnpm deny`、`pnpm e2e:browser`、`site/` 的 `npm run check` 全過 → 計畫補「實作完和上面寫的不一樣的地方 ### 2」、PLAN.md 加一行 → commit（`git commit -F <檔>`，`run_in_background`；pre-commit hook 會跑 build／lint／test／clippy，跟 e2e 同時跑會等 cargo 鎖）→ PR（`gh pr create --body-file`，附測試數字）→ CI 全過 → **單元 2 標了審查：不要自己 merge，交接給 `/next-session --repo contact-sheet --task review --name "renders 審查"`**（照 Home `docs/workflow.md` 和 pstack）。
+- 已定案（user 2026-12-16，不要再問）：規格 `contact-sheet/docs/specs/2026-12-16-heic-comfyui-design.md` 全部（ComfyUI：PNG 的 `prompt` 區塊找正向 prompt、找不到就拒絕匯入；網站獨立 `/renders/`；只存 prompt，不存其他 ComfyUI 資料）。先做 HEIC 再做 ComfyUI（HEIC 已完成）。
+- agent 決定、user 沒逐項確認（收尾時列給 user）：計畫「和規格不一樣、agent 決定的地方」（讀不到 prompt 的圖列表時就是 ✗、網站生成圖測試在暫存複本跑等）；單元 1「不一樣的地方 ### 1」裡修審查的決定（`ispe` 壞檔不修、nclx-only 兩平台顏色不同先不修、AVIF 照規格不支援、有 alpha 的 HEIC 保留透明）。
+- 注意：
+  - **user 要知道**（還沒親自回覆）：單元 1 已合進 main，從此在 Windows 上從原始碼編 app 要先裝夠新的 vcpkg（2026.10.16 正式版太舊）和 `libheif[core,libde265]`，README 有寫。Releases 的安裝檔不受影響。安裝後的 Windows app 真的開得起來還沒驗，下一次發版後 user 在 Windows 裝起來確認。
+  - vcpkg 快取 key 現在帶 runner `ImageVersion`：映像每週換版後第一次 Windows job 會重編 libheif 4–6 分鐘，之後命中（PR #55 實測：新 key 沒命中、243 秒、存起來）。
+  - 遠端分支：單元 1 是從 `feat/heic-import` 開 PR（原本的 `origin/feat/heic` 是 WIP，要 force-push 會被 auto mode 擋，改推新分支），兩個都已刪。
+  - 跑 cargo 前 `export CARGO_TARGET_DIR=/Users/zuexx/Documents/labs/ai-projects/contact-sheet/src-tauri/target`；改了 Rust 要重編 bridge：`cargo build --manifest-path src-tauri/Cargo.toml --features bridge`。只跑一個 e2e：`pnpm exec vite build --logLevel warn` 後 `node e2e/run-browser.ts --no-build <名字>`。暫時的探測程式放 `src-tauri/examples/` 用完刪。清 worktree 前先刪 `src-tauri/target/debug/bridge` symlink（如果有）。
+  - `e2e/run.ts` 是 Home 產生的檔，不要改。`// SAFETY:` 註解只能一行。不要推 `content`。`cargo fmt --check` 本來就不過。repo 是 public。`site/` 用 npm。
+  - iPhone 真檔 `/Users/zuexx/Downloads/IMG_7187.heic` 不能提交、不能貼內容（私人照片、有 GPS）。
+
+## 2026-12-16 HEIC 單元 1 修審查（PR #55，已合）
+- 審查 6 條（`.decisions/audit-heic.md`）：主圖看 `pitm`（Mac 改用 `CGImageSourceGetPrimaryImageIndex`）、`avif`／`avis` 品牌不算 HEIC、有 alpha 的 HEIC 兩平台交 RGBA 保留透明、vcpkg 快取 key 加 `ImageVersion` 四條修了；1–3 先寫了 4 個會紅的測試（fixture `two-primary-second.heic`、`corners.avif`、`rgba.heic`、`rgba.png`，審查用 `heif-enc` 產生）。`ispe` 壞檔不修（Mac 看不出真正的編碼尺寸，只擋 Windows 一樣不一致）；nclx-only 色差寫明兩邊不一樣。probe 重跑確認，細節在計畫「不一樣的地方 ### 1」。
 
 ## 2026-12-16 HEIC 單元 1 審查時的紀錄（6 條發現，見 `.decisions/audit-heic.md`）
 - 結果：Mac 用暫時的 probe 跑分支真的 `process`，libheif（Homebrew）解同一批檔比對；讀 CI log。irot 0–3、EXIF 和 irot 不一致、TooLarge、10-bit、灰階、打包內容都沒問題（捨棄的懷疑寫在報告）。下面是這個 session 開始時拿到的交接的重點：目標是獨立審查 `feat/heic` `7250fd7`，只報不改；審查重點是兩平台一致（irot／imir／clap）、`unsafe`、TooLarge、色彩（nclx、灰階、alpha）、`lens_name`、Windows 打包和 vcpkg。

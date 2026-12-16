@@ -1,8 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Element, ElementContent, Properties, Root, RootContent, Text } from 'hast';
-import { cameraInfo } from './cameras';
 import type { Photo } from './photos';
+import { cameraName, pageOf } from './render';
 
 const DATA = path.resolve('src/data/photos');
 
@@ -22,7 +22,6 @@ const t = (value: string): Text => ({ type: 'text', value });
 
 function photoFigure(id: string, alt: string): Element {
   const p = load(id);
-  const cam = cameraInfo(p.make, p.model);
   const largest = p.sizes.at(-1) ?? 0;
   const params = [
     (p.focal35 ?? p.focal) && `${p.focal35 ?? p.focal}mm`,
@@ -33,7 +32,7 @@ function photoFigure(id: string, alt: string): Element {
   const portrait = p.height > p.width;
 
   return h('figure', { className: ['frame', portrait ? 'is-portrait' : 'is-landscape'] }, [
-    h('a', { href: `/photos/${p.id}/`, className: ['frame-link'] }, [
+    h('a', { href: pageOf(p), className: ['frame-link'] }, [
       h('img', {
         src: `/photos/${p.id}/${largest >= 1280 ? 1280 : largest}.webp`,
         srcSet: p.sizes.map((s) => `/photos/${p.id}/${s}.webp ${s}w`).join(', '),
@@ -47,7 +46,7 @@ function photoFigure(id: string, alt: string): Element {
       }),
     ]),
     h('figcaption', {}, [
-      h('span', { className: ['hud'] }, [h('b', {}, [t(cam.name)]), ...params.map((x) => h('span', {}, [t(x)]))]),
+      h('span', { className: ['hud'] }, [h('b', {}, [t(cameraName(p))]), ...params.map((x) => h('span', {}, [t(x)]))]),
       ...(alt ? [h('span', { className: ['cap'] }, [t(alt)])] : []),
     ]),
   ]);

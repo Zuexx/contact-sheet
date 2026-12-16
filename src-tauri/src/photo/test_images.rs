@@ -135,3 +135,86 @@ pub fn broken_rgb_icc() -> Vec<u8> {
     profile.set_device_class(lcms2::ProfileClassSignature::DisplayClass);
     profile.icc().expect("serialize placeholder icc")
 }
+
+#[derive(Clone, Copy)]
+pub enum TextKind {
+    Text,
+    Ztxt,
+    Itxt,
+    TextAfterImage,
+}
+
+pub fn png_with_text(keyword: &str, text: &str, kind: TextKind) -> Vec<u8> {
+    let image = RgbImage::from_fn(24, 16, |x, y| image::Rgb([(x * 7 + y * 24 * 7) as u8, 90, 160]));
+    png_image_with_text(&image, keyword, text, kind)
+}
+
+pub fn png_image_with_text(image: &RgbImage, keyword: &str, text: &str, kind: TextKind) -> Vec<u8> {
+    let mut out = Vec::new();
+    let mut encoder = png::Encoder::new(&mut out, image.width(), image.height());
+    encoder.set_color(png::ColorType::Rgb);
+    encoder.set_depth(png::BitDepth::Eight);
+    match kind {
+        TextKind::Text => encoder.add_text_chunk(keyword.to_string(), text.to_string()).expect("tEXt"),
+        TextKind::Ztxt => encoder.add_ztxt_chunk(keyword.to_string(), text.to_string()).expect("zTXt"),
+        TextKind::Itxt => encoder.add_itxt_chunk(keyword.to_string(), text.to_string()).expect("iTXt"),
+        TextKind::TextAfterImage => {}
+    }
+    let mut writer = encoder.write_header().expect("png header");
+    writer.write_image_data(image.as_raw()).expect("png data");
+    if let TextKind::TextAfterImage = kind {
+        writer.write_text_chunk(&png::text_metadata::TEXtChunk::new(keyword, text)).expect("late tEXt");
+    }
+    writer.finish().expect("png finish");
+    out
+}
+
+pub const COMFY_SECRETS: [&str; 4] = ["NEGATIVE-WORDS", "secret-model.safetensors", "918273645", "euler_ancestral"];
+
+pub fn comfy_graph(positive_class: &str, positive: &str) -> String {
+    serde_json::json!({
+        "4": { "class_type": "CheckpointLoaderSimple", "inputs": { "ckpt_name": COMFY_SECRETS[1] } },
+        "6": { "class_type": positive_class, "inputs": { "text": positive, "clip": ["4", 1] } },
+        "7": { "class_type": "CLIPTextEncode", "inputs": { "text": COMFY_SECRETS[0], "clip": ["4", 1] } },
+        "3": { "class_type": "KSampler", "inputs": {
+            "seed": 918_273_645, "sampler_name": COMFY_SECRETS[3], "model": ["4", 0], "positive": ["6", 0], "negative": ["7", 0]
+        } }
+    })
+    .to_string()
+}
+
+pub fn comfy_png(positive: &str) -> Vec<u8> {
+    png_with_text("prompt", &comfy_graph("CLIPTextEncode", positive), TextKind::Text)
+}
+
+pub fn comfy_png_with_node(class_type: &str) -> Vec<u8> {
+    png_with_text("prompt", &comfy_graph(class_type, "x"), TextKind::Text)
+}
+
+pub fn png_chunk(kind: &[u8; 4], data: &[u8], crc_ok: bool) -> Vec<u8> {
+    let mut hasher = crc32fast::Hasher::new();
+    hasher.update(kind);
+    hasher.update(data);
+    let crc = hasher.finalize() ^ u32::from(!crc_ok);
+    let length = u32::try_from(data.len()).expect("chunk length");
+    [&length.to_be_bytes()[..], kind, data, &crc.to_be_bytes()].concat()
+}
+
+pub fn text_chunk(keyword: &str, text: &str, crc_ok: bool) -> Vec<u8> {
+    png_chunk(b"tEXt", &[keyword.as_bytes(), b"\0", text.as_bytes()].concat(), crc_ok)
+}
+
+const IHDR_END: usize = 8 + 8 + 13 + 4;
+const IEND_LEN: usize = 12;
+
+pub fn png_spliced(before_image: &[Vec<u8>], after_image: &[Vec<u8>]) -> Vec<u8> {
+    let plain = png_rgba(&RgbaImage::from_pixel(8, 8, image::Rgba([30, 60, 120, 255])), None);
+    let iend = plain.len() - IEND_LEN;
+    [&plain[..IHDR_END], &before_image.concat(), &plain[IHDR_END..iend], &after_image.concat(), &plain[iend..]].concat()
+}
+
+pub fn png_cut_inside_last_block(block: &[u8], keep: usize) -> Vec<u8> {
+    let whole = png_spliced(&[], &[block.to_vec()]);
+    let start = whole.len() - IEND_LEN - block.len();
+    whole[..start + keep].to_vec()
+}

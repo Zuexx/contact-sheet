@@ -1,5 +1,7 @@
 use serde::{Deserialize, Serialize, Serializer};
 
+use super::render::Render;
+
 #[derive(Serialize, Deserialize, specta::Type, Clone, Debug, PartialEq)]
 pub struct PhotoRecord {
     pub id: String,
@@ -27,6 +29,9 @@ pub struct PhotoRecord {
     pub ev: Option<f64>,
     pub title: String,
     pub caption: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[specta(optional)]
+    pub render: Option<Render>,
 }
 
 const JS_SAFE_INTEGER: f64 = 9_007_199_254_740_991.0;

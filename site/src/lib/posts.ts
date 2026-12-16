@@ -1,5 +1,6 @@
 import { getCollection, type CollectionEntry } from 'astro:content';
-import { getPhoto, camera, type Photo } from './photos';
+import { getPhoto, type Photo } from './photos';
+import { cameraName } from './render';
 
 export type Post = CollectionEntry<'posts'>;
 
@@ -20,4 +21,4 @@ export function coverOf(post: Post): Photo | undefined {
   return postPhotos(post)[0];
 }
 
-export const camerasOf = (post: Post) => [...new Set(postPhotos(post).map((p) => camera(p).name))];
+export const camerasOf = (post: Post) => [...new Set(postPhotos(post).map(cameraName))];

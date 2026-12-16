@@ -1,14 +1,16 @@
+use std::io::Cursor;
 use std::time::{Duration, SystemTime};
 
 use base64::Engine;
 use exif::Tag;
 use image::{GenericImageView, RgbImage};
 
-use super::process::{Processed, identify, process, round_focal, shutter, webp_has_metadata};
+use super::process::{ProcessError, Processed, identify, process, round_focal, shutter, webp_has_metadata};
 use super::record::Origin;
+use super::render::{Render, RenderTool};
 use super::store::PhotoId;
 use super::test_images::{
-    adobe_rgb_icc, ascii, broken_rgb_icc, exif_tiff, gps_fields, jpeg, png_claiming_size, png_rgba, rational, short, solid,
+    COMFY_SECRETS, adobe_rgb_icc, comfy_graph, png_spliced, text_chunk, ascii, comfy_png, comfy_png_with_node, broken_rgb_icc, exif_tiff, gps_fields, jpeg, png_claiming_size, png_rgba, rational, short, solid,
     srational, tiff_rgb16,
 };
 
@@ -295,20 +297,25 @@ fn rejects_non_images() {
     assert!(process(b"hello", "notes.txt", NO_FILE_TIME, &id()).is_err());
 }
 
+fn json_keys(record: &super::record::PhotoRecord) -> Vec<String> {
+    let json = serde_json::to_string(record).expect("json");
+    let value: serde_json::Value = serde_json::from_str(&json).expect("parse");
+    let mut keys: Vec<(usize, String)> =
+        value.as_object().expect("object").keys().map(|k| (json.find(&format!("\"{k}\":")).expect("key"), k.clone())).collect();
+    keys.sort();
+    keys.into_iter().map(|(_, k)| k).collect()
+}
+
 #[test]
 fn record_fields_match_site_photo_type() {
     let ts = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../site/src/lib/photos.ts")).expect("photos.ts");
     let body = ts.split("export interface Photo {").nth(1).and_then(|s| s.split('}').next()).expect("Photo interface");
     let site: Vec<&str> = body.lines().filter_map(|l| l.trim().split_once(':')).map(|(name, _)| name).collect();
+    let required: Vec<&str> = site.iter().copied().filter(|name| !name.ends_with('?')).collect();
+    let every: Vec<&str> = site.iter().map(|name| name.trim_end_matches('?')).collect();
 
-    let record = run(&jpeg(&solid(16, 8, [1, 2, 3]), &[], None)).record;
-    let json = serde_json::to_string(&record).expect("json");
-    let value: serde_json::Value = serde_json::from_str(&json).expect("parse");
-    let mut keys: Vec<(usize, &str)> =
-        value.as_object().expect("object").keys().map(|k| (json.find(&format!("\"{k}\":")).expect("key"), k.as_str())).collect();
-    keys.sort();
-    let rust: Vec<&str> = keys.into_iter().map(|(_, k)| k).collect();
-    assert_eq!(rust, site);
+    assert_eq!(json_keys(&run(&jpeg(&solid(16, 8, [1, 2, 3]), &[], None)).record), required);
+    assert_eq!(json_keys(&run(&comfy_png("tower")).record), every);
 }
 
 #[test]
@@ -366,4 +373,73 @@ fn webp_exif_with_libvips_prefix_is_read() {
     assert_eq!((p.record.width, p.record.height), (20, 40));
     assert_eq!(p.record.taken, "2024-05-01T13:45:09");
     assert_eq!(identify(std::io::Cursor::new(&src), "a.webp", NO_FILE_TIME).expect("identify"), p.record.origin());
+}
+
+const FILE_TIME_SECS: u64 = 1_700_000_000;
+
+fn local_stamp(time: SystemTime) -> String {
+    jiff::Zoned::try_from(time).expect("zoned").strftime("%Y-%m-%dT%H:%M:%S").to_string()
+}
+
+#[test]
+fn a_comfyui_png_is_a_render_with_only_its_prompt() {
+    let file_time = SystemTime::UNIX_EPOCH + Duration::from_secs(FILE_TIME_SECS);
+    let p = process(&comfy_png("  a lighthouse\nin fog "), "ComfyUI_00012_.png", file_time, &id()).expect("process");
+    let r = &p.record;
+    assert_eq!(r.render, Some(Render { tool: RenderTool::ComfyUI, prompt: "a lighthouse\nin fog".to_string() }));
+    assert_eq!((r.make.as_str(), r.model.as_str()), ("ComfyUI", ""));
+    assert_eq!((r.lens.clone(), r.focal, r.focal35, r.aperture, r.shutter.clone(), r.iso, r.ev), (None, None, None, None, None, None, None));
+    assert_eq!(r.taken, local_stamp(file_time));
+    assert_eq!((r.width, r.height), (24, 16));
+
+    let json = serde_json::to_string_pretty(r).expect("json");
+    let value: serde_json::Value = serde_json::from_str(&json).expect("parse");
+    let render = value["render"].as_object().expect("render");
+    assert_eq!(render.keys().collect::<Vec<_>>(), ["prompt", "tool"]);
+    assert_eq!(render["tool"], "ComfyUI");
+    for secret in COMFY_SECRETS {
+        assert!(!json.contains(secret), "{secret} leaked: {json}");
+        for (_, webp) in &p.images {
+            assert!(!webp.windows(secret.len()).any(|w| w == secret.as_bytes()), "{secret} in webp");
+            assert!(!webp_has_metadata(webp));
+        }
+    }
+}
+
+#[test]
+fn a_plain_png_has_no_render_key() {
+    let p = run(&png_rgba(&image::RgbaImage::from_pixel(8, 8, image::Rgba([1, 2, 3, 255])), None));
+    assert_eq!(p.record.render, None);
+    let json = serde_json::to_string(&p.record).expect("json");
+    assert!(!json.contains("render"), "{json}");
+}
+
+#[test]
+fn a_comfyui_png_without_a_prompt_is_refused_with_the_node_name() {
+    let err = process(&comfy_png_with_node("easy positive"), "x.png", NO_FILE_TIME, &id()).err().expect("refused");
+    assert!(matches!(err, ProcessError::NoPrompt(_)), "{err:?}");
+    assert!(err.to_string().contains("easy positive"), "{err}");
+
+    let err = identify(Cursor::new(comfy_png_with_node("easy positive")), "x.png", NO_FILE_TIME).expect_err("identify refuses");
+    assert!(err.to_string().contains("easy positive"), "{err}");
+}
+
+#[test]
+fn identify_gives_a_render_the_same_origin_as_processing() {
+    let file_time = SystemTime::UNIX_EPOCH + Duration::from_secs(FILE_TIME_SECS);
+    let bytes = comfy_png("tower");
+    let origin = identify(Cursor::new(bytes.clone()), "ComfyUI_1.png", file_time).expect("identify");
+    let record = process(&bytes, "ComfyUI_1.png", file_time, &id()).expect("process").record;
+    assert_eq!(origin, record.origin());
+    assert_eq!(origin, Origin::new(&local_stamp(file_time), "ComfyUI_1.png", "ComfyUI", ""));
+}
+
+#[test]
+fn a_render_with_a_damaged_prompt_block_does_not_become_a_photo() {
+    let file_time = SystemTime::UNIX_EPOCH + Duration::from_secs(FILE_TIME_SECS);
+    let bytes = png_spliced(&[text_chunk("prompt", &comfy_graph("CLIPTextEncode", "tower"), false)], &[]);
+    let origin = identify(Cursor::new(bytes.clone()), "ComfyUI_2.png", file_time).expect("identify");
+    assert_eq!(origin, Origin::new(&local_stamp(file_time), "ComfyUI_2.png", "ComfyUI", ""));
+    let record = process(&bytes, "ComfyUI_2.png", file_time, &id()).expect("process").record;
+    assert_eq!(record.render, Some(Render { tool: RenderTool::ComfyUI, prompt: "tower".to_string() }));
 }

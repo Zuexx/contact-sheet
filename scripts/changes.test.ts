@@ -5,6 +5,8 @@ import { dirname, join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { contentOnly, diffScope, readContentPaths } from "./changes.ts";
 
+const SUBPROCESS_TIMEOUT_MS = 30_000;
+
 const ROOT = resolve(__dirname, "..");
 const CONTENT = readContentPaths(readFileSync(resolve(ROOT, ".github/content-paths"), "utf8"));
 
@@ -112,7 +114,7 @@ describe("diffScope", () => {
   });
 });
 
-describe("CLI", () => {
+describe("CLI", { timeout: SUBPROCESS_TIMEOUT_MS }, () => {
   it("PR 只動內容印 code=false，混到程式印 code=true", () => {
     const repo = newRepo();
     const base = commitFiles(repo, ["src/App.tsx"]);

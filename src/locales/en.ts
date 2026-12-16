@@ -187,6 +187,8 @@ export const EN: Record<string, string> = {
   "這篇還沒用到照片。": "This post doesn't use any photos yet.",
   "插入到內文：{name}（{taken}）": "Insert into post: {name} ({taken})",
   "內文": "In text",
+  "{tool} 生成的圖": "Generated with {tool}",
+  "Prompt（唯讀）": "Prompt (read-only)",
   "frontmatter 有錯，表單關著": "The frontmatter has an error, so the form is closed",
   "已經在文末印樣": "Already in the closing contact sheet",
   "加到文末印樣": "Add to the closing contact sheet",

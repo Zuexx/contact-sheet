@@ -5,6 +5,7 @@ use tempfile::TempDir;
 
 use super::process::Processed;
 use super::record::PhotoRecord;
+use super::render::{Render, RenderTool};
 use super::store::{
     PhotoId, RemoveError, RepoPaths, Step, StoreError, Write, album, clean_leftovers, commit_photo, commit_photo_with,
     image_bytes, imported, mentions, remove_photo, update_text,
@@ -55,6 +56,7 @@ fn record(id: &str) -> PhotoRecord {
         ev: Some(-0.3),
         title: String::new(),
         caption: String::new(),
+        render: None,
     }
 }
 
@@ -643,4 +645,32 @@ fn missing_posts_folder_blocks_nothing() {
     std::fs::remove_dir_all(r.paths.posts_dir()).expect("rm posts");
     remove_photo(&r.paths, ID).expect("remove");
     assert!(!json_path(&r, ID).exists());
+}
+
+#[test]
+fn update_text_keeps_the_render_prompt() {
+    let r = repo();
+    let mut p = processed(ID, [200, 0, 0]);
+    p.record.render = Some(Render { tool: RenderTool::ComfyUI, prompt: "a \"quoted\" lighthouse\nin fog".to_string() });
+    commit_photo(&r.paths, p, Write::New).expect("commit");
+    let before = std::fs::read_to_string(json_path(&r, ID)).expect("json");
+    assert!(before.contains("\"render\": {\n    \"tool\": \"ComfyUI\",\n    \"prompt\": "), "{before}");
+
+    update_text(&r.paths, ID, "塔", "").expect("update");
+
+    let after = std::fs::read_to_string(json_path(&r, ID)).expect("json");
+    let differing: Vec<(&str, &str)> = before.lines().zip(after.lines()).filter(|(a, b)| a != b).collect();
+    assert_eq!(differing.len(), 1, "{differing:?}");
+    assert_eq!(read_json(&r, ID).render.map(|r| r.prompt), Some("a \"quoted\" lighthouse\nin fog".to_string()));
+}
+
+#[test]
+fn json_written_before_renders_existed_reads_and_writes_back_unchanged() {
+    let r = repo();
+    commit_photo(&r.paths, processed(ID, [200, 0, 0]), Write::New).expect("commit");
+    let before = std::fs::read_to_string(json_path(&r, ID)).expect("json");
+    assert!(!before.contains("render"), "{before}");
+    let saved = update_text(&r.paths, ID, "", "").expect("update");
+    assert_eq!(saved.render, None);
+    assert_eq!(std::fs::read_to_string(json_path(&r, ID)).expect("json"), before);
 }
