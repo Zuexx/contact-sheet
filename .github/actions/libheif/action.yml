@@ -8,6 +8,7 @@ runs:
   using: composite
   steps:
     - name: 取 vcpkg
+      id: vcpkg
       shell: pwsh
       run: |
         $root = Join-Path $env:RUNNER_TEMP vcpkg
@@ -20,11 +21,13 @@ runs:
         "VCPKG_ROOT=$root" >> $env:GITHUB_ENV
         "VCPKGRS_DYNAMIC=1" >> $env:GITHUB_ENV
         "VCPKG_BINARY_SOURCES=clear;files,$cache,readwrite" >> $env:GITHUB_ENV
+        if (-not $env:ImageVersion) { throw "runner 沒有 ImageVersion，快取的 key 會和工具版本脫鉤" }
+        "image=$env:ImageVersion" >> $env:GITHUB_OUTPUT
     - id: cache
       uses: actions/cache/restore@v4
       with:
         path: ${{ runner.temp }}/vcpkg-binary
-        key: vcpkg-libheif-${{ runner.os }}-${{ inputs.vcpkg-commit }}
+        key: vcpkg-libheif-${{ runner.os }}-${{ steps.vcpkg.outputs.image }}-${{ inputs.vcpkg-commit }}
     - name: vcpkg install libheif[core,libde265]
       shell: pwsh
       run: |
@@ -40,4 +43,4 @@ runs:
       uses: actions/cache/save@v4
       with:
         path: ${{ runner.temp }}/vcpkg-binary
-        key: vcpkg-libheif-${{ runner.os }}-${{ inputs.vcpkg-commit }}
+        key: vcpkg-libheif-${{ runner.os }}-${{ steps.vcpkg.outputs.image }}-${{ inputs.vcpkg-commit }}

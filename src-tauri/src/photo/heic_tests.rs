@@ -82,10 +82,20 @@ fn heif_is_recognised_by_its_brands() {
 fn other_iso_files_are_not_heif() {
     assert!(!heic::is_heif(&ftyp(b"qt  ", &[b"qt  "])));
     assert!(!heic::is_heif(&ftyp(b"avif", &[b"avif", b"miaf"])));
+    assert!(!heic::is_heif(&ftyp(b"avif", &[b"mif1", b"avif", b"miaf"])));
+    assert!(!heic::is_heif(&ftyp(b"avis", &[b"msf1", b"avis", b"miaf"])));
+    assert!(!heic::is_heif(&ftyp(b"mif1", &[b"avif"])));
+    assert!(!heic::is_heif(&fixture("corners.avif")));
     assert!(!heic::is_heif(&ftyp(b"isom", &[b"iso2", b"mp41"])));
     assert!(!heic::is_heif(b"\0\0\0\x18"));
     assert!(!heic::is_heif(b""));
     assert!(!heic::is_heif(&ftyp(b"heic", &[])[..10]));
+}
+
+#[test]
+fn avif_is_unsupported() {
+    let result = process(&fixture("corners.avif"), "corners.avif", SystemTime::UNIX_EPOCH, &PhotoId::parse(ID).expect("id"));
+    assert!(matches!(result, Err(ProcessError::Decode(_) | ProcessError::Unsupported)), "{:?}", result.as_ref().map(|p| &p.record));
 }
 
 #[test]
@@ -132,6 +142,36 @@ fn orientation_comes_from_irot_not_exif() {
     let p = run("irot-only.heic");
     assert_eq!((p.record.width, p.record.height), (200, 300));
     assert_corners(&full_size(&p), [BLUE, RED, YELLOW, GREEN]);
+}
+
+#[test]
+fn the_primary_image_is_used_even_when_it_is_not_the_first() {
+    let p = run("two-primary-second.heic");
+    let img = full_size(&p);
+    let (w, h) = img.dimensions();
+    for (x, y) in [(30, 30), (w - 30, 30), (30, h - 30), (w - 30, h - 30)] {
+        let [r, g, b] = mean_around(&img, x, y);
+        assert!(r.abs_diff(g) <= 8 && g.abs_diff(b) <= 8, "({x}, {y}) is {:?}, not the grey primary image", [r, g, b]);
+    }
+}
+
+#[test]
+fn transparent_heic_keeps_its_alpha_like_png() {
+    let of = |name: &str| {
+        let p = process(&fixture(name), name, SystemTime::UNIX_EPOCH, &PhotoId::parse(ID).expect("id")).expect("process");
+        full_size(&p).into_rgba8()
+    };
+    let (heic, png) = (of("rgba.heic"), of("rgba.png"));
+    assert_eq!(heic.dimensions(), png.dimensions());
+    let (w, h) = heic.dimensions();
+    for (x, y) in [(30, 30), (30, h - 30)] {
+        assert_eq!((heic.get_pixel(x, y)[3], png.get_pixel(x, y)[3]), (0, 0), "({x}, {y}) should be transparent");
+    }
+    for (x, y) in [(w - 30, 30), (w - 30, h - 30)] {
+        let (a, b) = (heic.get_pixel(x, y), png.get_pixel(x, y));
+        assert_eq!(a[3], 255, "({x}, {y}) should be opaque");
+        assert_close([a[0], a[1], a[2]], [b[0], b[1], b[2]], "opaque half");
+    }
 }
 
 #[test]

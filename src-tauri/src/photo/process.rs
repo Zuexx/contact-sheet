@@ -247,7 +247,7 @@ fn decode(bytes: &[u8]) -> Result<Decoded, ProcessError> {
             return Err(ProcessError::TooLarge { width, height });
         }
         let heic::HeifImage { image, icc } = heic::decode(bytes)?;
-        return Ok(Decoded { image: DynamicImage::ImageRgb8(image), icc, exif: None, upright: true });
+        return Ok(Decoded { image, icc, exif: None, upright: true });
     }
     let err = |e: image::ImageError| ProcessError::Decode(e.to_string());
     let mut reader = ImageReader::new(Cursor::new(bytes)).with_guessed_format().map_err(|e| ProcessError::Decode(e.to_string()))?;
