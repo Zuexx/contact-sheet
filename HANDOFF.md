@@ -1,6 +1,27 @@
 # Contact Sheet 交接
 
-## 下一個 session（2026-12-12，模型：opus）
+## 下一個 session（2026-12-16，模型：opus）
+- 目標：照規格 `contact-sheet/docs/specs/2026-12-16-heic-comfyui-design.md` 寫實作計畫 `contact-sheet/docs/plans/2026-12-16-heic-comfyui.md`（Home `docs/workflow.md` 步驟 2，`/pstack` 功能劇本第 1–3 步），兩個單元：1 HEIC、2 ComfyUI。計畫 PR 合進 main 後交給實作 session。
+- 現況：規格在 PR `docs/heic-comfyui-spec`（合了才開這個 session）。main 沒有其他開著的 worktree／PR。最後一次本機全測見 PLAN.md 2026-12-12 輸入防呆（vitest 508）。
+- 下一步：讀規格、PLAN.md（「grill-me 額外分支」、技術路線）、`contact-sheet/docs/plans/2026-12-09-app-v1.md`（計畫格式：資料形狀、每個單元的範圍／測試／要不要獨立審查、「實作完和上面寫的不一樣的地方」）→ 讀程式：`src-tauri/src/photo/process.rs`（`identify`、`is_supported`、`decode`、`read_exif`、`to_srgb`、`webp_has_metadata`）、`import.rs`（`scan`、`origin_of`、不認得的機型）、`record.rs`（`PhotoRecord`、`Origin`）、`test_images.rs`、`examples/make-fixtures.rs`、`Cargo.toml`、`deny.toml`、`.github/workflows/test.yml`、`release.yml`（Windows job 要加 vcpkg）、`site/src/lib/photos.ts`、`cameras.ts`、`rehype-photos.ts`、`site/scripts/verify-photos.ts`（JSON 欄位白名單要加 `render`）、`site/src/pages/photos/`、`cameras/`、`layouts/Base.astro`（導覽）、app `src/components/EditPanel.tsx`／`Single.tsx`、格狀元件 → 先查事實寫進計畫「已實測的前提」：
+  1. Mac ImageIO 從 Rust 怎麼叫（`objc2-image-io`／`core-graphics` 等 crate 的授權、能不能拿到 ICC 和 EXIF 屬性），寫個小實驗解一張 `sips -s format heic` 產生的檔。
+  2. Windows：`libheif-rs`／`libheif-sys` 版本、vcpkg 編 libheif＋libde265 成 DLL 的 triplet（`x64-windows` 動態），Tauri 安裝檔怎麼帶 DLL（`bundle.resources` 或放 exe 旁），CI 時間；Linux job 怎麼不編 libheif（`cfg(target_os)`）。
+  3. `kamadak-exif` 0.6 讀 HEIC EXIF 的實測。
+  4. `png` crate 讀 `tEXt`／`iTXt`／`zTXt`；ComfyUI 存的 `prompt` 是哪一種（PIL `PngInfo.add_text`）。
+  5. `sips` 產生的 HEIC 能不能帶 Apple 的 Make／Model／LensModel（`sips` 不能寫 EXIF 的話，用 JPEG 先寫 EXIF 再轉，確認有沒有保留）。
+  → 寫計畫（資料形狀：`PhotoRecord.render: Option<Render>`、bindings、網站 `Photo` 型別；每個單元一個 PR；單元 1 標審查（原圖安全、兩平台一致、LGPL 打包），單元 2 標審查（prompt 解析、生成圖不漏進 Frames／Bodies））→ 開 worktree `contact-sheet/.claude/worktrees/heic-comfyui-plan`（分支 `docs/heic-comfyui-plan`）→ PR（`gh pr create --body-file`）→ CI 全過 → `gh pr merge <n> --merge --repo Zuexx/contact-sheet`（單獨一行）→ 清 worktree → `/next-session --repo contact-sheet --task impl --name "HEIC 單元1 實作"`。
+- 已定案（user 2026-12-16，不要再問）：規格全部。重點：
+  - HEIC：Mac 用 ImageIO、Windows 用 libheif＋libde265（不要任何付費方案，不用 WIC／微軟 HEVC 擴充功能）；iPhone 鏡頭名稱縮成「6.765mm f/1.78」；Live Photo `.MOV`、ProRAW、HDR 增益圖不做，連拍只取主圖。
+  - ComfyUI：PNG 有 `prompt` 區塊才算生成的圖；找不到正向 prompt 就拒絕匯入（寫出認不得的節點名稱）；沒有這個區塊的 PNG 照一般照片匯入；不做手動開關。只取正向 prompt（不要反向 prompt、checkpoint、LoRA、seed 等，user：「主要只在意 prompt」），不存 workflow、不存原圖（和照片一樣）。只認 ComfyUI。
+  - 網站獨立一區「Renders」`/renders/`，不進 Frames／Bodies；單張頁那行顯示「ComfyUI · 寬×高」，prompt 等寬字放說明下面；文章可以放生成的圖。app 格狀有小標記，單張顯示 prompt（唯讀）。
+  - 生成時間用檔案修改時間；重複判斷沿用現在的規則。先做 HEIC 再做 ComfyUI，一份計畫。
+- 注意：
+  - user 手上沒有 ComfyUI 的 PNG（在家裡的電腦），自動測試用程式產生的 PNG；真圖驗收是「等 user」。
+  - Windows CI 產生不了 HEIC，測試用的 HEIC 要提交進 repo（在 Mac 上產生）。
+  - 生成圖的小標記樣式實作時出小樣給 user 看（Home 最高原則：UI 先出小樣）。
+  - 其他照下面 2026-12-11 那段「注意」（`CARGO_TARGET_DIR`、worktree 裝套件、截圖方式、commit 用 `-F`、不推 `content`、repo public）。
+
+## 2026-12-12 發版和自動更新時的紀錄（已合：#46、#47；之後 #51 輸入防呆）
 - 目標：沒有排定的功能。user 先用 app 一段時間再說要調整什麼（user 2026-12-12）。user 說要發第一版時跑 `pnpm release`（從 `0.1.0-beta.0` 出 `0.1.0`），等 Actions 打包完，確認 Releases 有 `.dmg`、`-setup.exe`、`latest.json`。
 - 現況：發版和自動更新（`feat/release`）做完，見 PLAN.md 2026-12-12 和 README「發版」。repo 維持 public（user 2026-12-12 決定不改 private）。簽章私鑰在 user 電腦 `~/.tauri/contact-sheet.key`；repo secret `TAURI_SIGNING_PRIVATE_KEY` 要 user 允許後才設得上（auto mode 擋 `gh secret set`），沒設的話 release.yml 會簽章失敗。
 - 下一步：等 user：發版（`pnpm release`，一定先問 user）、在 Windows 上 clone repo 裝 app 試用。
