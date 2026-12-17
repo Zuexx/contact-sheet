@@ -1,17 +1,25 @@
 # Contact Sheet 交接
 
-## 下一個 session（2026-12-16，模型：opus）
-- 目標：沒有排定的功能。HEIC＋ComfyUI 計畫兩個單元都合進 main（#55、#56）。等 user：
-  1. 再用自己 ComfyUI 的其他工作流程生成的圖匯入試（PNG）。第一張（Qwen Image 2.1，`TextEncodeQwenImage21`）2026-12-16 已支援。被拒絕時錯誤會寫出節點名稱，把那個節點加進 `src-tauri/src/photo/render.rs` 的 `TEXT_ENCODERS`／`PASS_THROUGH`，先寫會紅的 `render_tests.rs`。user 的真圖不能提交。
-  2. 下一次發版（`pnpm release`，一定先問 user）後，在 Windows 裝起來確認 app 開得起來、HEIC 匯入得了。
-  3. user 回覆下面「agent 決定」的項目；有異議就照 user 的改。
-- 現況：main 含 #56（renders＋修審查）和 Qwen 文字編碼節點。沒有開著的 worktree、PR。最後一次本機全測見 PLAN.md 單元 2 那行和計畫「不一樣的地方 ### 2」。
+## 下一個 session（2026-12-17，模型：opus）
+- 目標：沒有排定的功能。先問 user 要做什麼（只問這一題）；user 帶來新的 ComfyUI 圖就照「注意」第 1 條加節點。
+- 現況：v0.1.1 已發版（tag 在 `b02b76b`，Mac universal dmg、Windows x64 setup、`latest.json` 齊全）。main 含 #59（user 發布的 4K 圖「Ronin, Lo-fi」）、#61（lint 忽略 `.decisions/`）和這份交接。沒有開著的 worktree、PR。
+- 等 user：
+  1. 在 Windows 裝 v0.1.1，確認 app 開得起來、HEIC 匯入得了（這版第一次帶 HEIC 的 DLL）。
+  2. 用 ComfyUI 其他工作流程生成的圖匯入試（PNG）。
+  3. 回覆下面「agent 決定」的項目；有異議就照 user 的改。
 - 已定案（user，不要再問）：規格全部；小標記用 A「GEN」右上角字牌。
 - 已定案（user 2026-12-16，不要再問）：ComfyUI 放大的圖，user 以後一律用「放大時把原本的 `prompt` 區塊一起存進 PNG」的方式（實測 3840×2160 的 VOSR2 放大圖，目前的程式就讀得到 prompt）。「放大圖沒有 prompt 時照 LoadImage 的原圖檔名去接 prompt」**先不做**。
-- agent 決定、user 沒逐項確認：計畫「不一樣的地方 ### 2」全部，特別是修審查改的兩件：**讀不了的 PNG 不再當一般照片**（自己掃區塊找 `prompt`，CRC 錯、截斷、後面接超大 `workflow` 也算生成圖或拒絕）、**上限 prompt 區塊 16 MiB、組出的 prompt 64 KiB**；計畫「和規格不一樣、agent 決定的地方」；單元 1 修審查的決定（`ispe` 壞檔不修、nclx-only 兩平台顏色不同、AVIF 不支援、有 alpha 的 HEIC 保留透明）。
+- agent 決定、user 沒逐項確認：計畫 `docs/plans/2026-12-16-heic-comfyui.md`「不一樣的地方 ### 2」全部，特別是修審查改的兩件：**讀不了的 PNG 不再當一般照片**（自己掃區塊找 `prompt`，CRC 錯、截斷、後面接超大 `workflow` 也算生成圖或拒絕）、**上限 prompt 區塊 16 MiB、組出的 prompt 64 KiB**；計畫「和規格不一樣、agent 決定的地方」；單元 1 修審查的決定（`ispe` 壞檔不修、nclx-only 兩平台顏色不同、AVIF 不支援、有 alpha 的 HEIC 保留透明）。
 - 注意：
-  - **user 要知道**：在 Windows 上從原始碼編 app 要先裝夠新的 vcpkg 和 `libheif[core,libde265]`（README 有寫）；Releases 的安裝檔不受影響。
-  - 跑 cargo 前 `export CARGO_TARGET_DIR=/Users/zuexx/Documents/labs/ai-projects/contact-sheet/src-tauri/target`。`e2e/run.ts` 是 Home 產生的檔，不要改。不要推 `content`。`cargo fmt --check` 本來就不過。repo 是 public。`site/` 用 npm。iPhone 真檔 `/Users/zuexx/Downloads/IMG_7187.heic` 不能提交、不能貼內容。
+  1. ComfyUI 圖被拒絕時錯誤會寫出節點名稱，把那個節點加進 `src-tauri/src/photo/render.rs` 的 `TEXT_ENCODERS`／`PASS_THROUGH`，先寫會紅的 `render_tests.rs`。user 的真圖不能提交（repo 是 public）。
+  2. GitHub 的 macOS runner 常排不到機器：job 排隊剛好 15 分鐘、0 個步驟就被取消。這不是程式的錯，`gh run rerun <id> --failed` 重跑。發版時 Mac 打包也會這樣，重跑到成功，確認 `latest.json` 有 darwin 平台。
+  3. **user 要知道**：在 Windows 上從原始碼編 app 要先裝夠新的 vcpkg 和 `libheif[core,libde265]`（README 有寫）；Releases 的安裝檔不受影響。
+  4. 跑 cargo 前 `export CARGO_TARGET_DIR=/Users/zuexx/Documents/labs/ai-projects/contact-sheet/src-tauri/target`。`e2e/run.ts` 是 Home 產生的檔，不要改。不要推 `content`。`cargo fmt --check` 本來就不過。`site/` 用 npm。iPhone 真檔 `/Users/zuexx/Downloads/IMG_7187.heic` 不能提交、不能貼內容。發版（`pnpm release`）一定先問 user。
+
+## 2026-12-17 發版 v0.1.1 和 lint 修正（保留背景，已完成）
+- Qwen 文字編碼節點 `TextEncodeQwenImage21`（讀 `prompt`，不讀 `negative_prompt`）#57；user 的 4K 圖用 app 發布 #59；`pnpm release patch` 出 v0.1.1（#60）。Mac 打包兩次因 runner 排不到被取消，第三次成功。
+- 出版本時 main 上的 pre-commit 掃到 gitignore 掉的 `.decisions/audit-photo-process-js/gen.mjs` 而失敗（當時暫時把 `.decisions/` 移出去才 commit）。根本修正：Home niwa#29 在 `lint/niwa/config.ts` 全域 ignores 加 `.decisions/**`，同步到 tauri-template #28、kumiko #51、contact-sheet #61。現在 main 上 `eslint .` 會略過 `.decisions/`。
+- 另外把 contact-sheet `b5c437c` 的 30 秒子程序測試上限帶回 tauri-template（#29）。
 
 ## 2026-12-16 ComfyUI 單元 2 `renders` 修審查時的紀錄（PR #56）
 - 結果：審查 1–3 修了（prompt 區塊 16 MiB、組出的 prompt 64 KiB、自己掃 PNG 區塊），每條先寫會紅的測試；4 不修（等 user 真圖）。審查的 probe 重跑：壓縮炸彈 13 ms／22 MB 拒絕、翻倍 4 ms 拒絕、壞 CRC／超大 workflow 照樣是生成圖、截斷的拒絕。細節見計畫「不一樣的地方 ### 2」。下面是這個 session 開始時拿到的交接。
