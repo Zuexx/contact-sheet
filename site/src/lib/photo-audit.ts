@@ -8,7 +8,9 @@ const FIELDS = [
   "focal", "focal35", "aperture", "shutter", "iso", "ev", "title", "caption",
 ] as const;
 
-const OPTIONAL_FIELDS = ["render"] as const;
+const OPTIONAL_FIELDS = ["render", "focus"] as const;
+const FOCUS_FIELDS: readonly string[] = ["x", "y"];
+const FOCUS_MAX = 100;
 const RENDER_FIELDS = ["tool", "prompt"];
 const RENDER_TOOLS = ["ComfyUI"];
 
@@ -49,6 +51,16 @@ function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+function auditFocus(name: string, focus: unknown): string[] {
+  if (!isObject(focus)) return [`${name}: focus is not an object`];
+  const problems = Object.keys(focus).filter((key) => !FOCUS_FIELDS.includes(key)).map((key) => `${name}: focus has unknown field ${key}`);
+  for (const axis of FOCUS_FIELDS) {
+    const value = focus[axis];
+    if (!Number.isInteger(value) || (value as number) < 0 || (value as number) > FOCUS_MAX) problems.push(`${name}: focus ${axis} is ${String(value)}`);
+  }
+  return problems;
+}
+
 function auditRender(name: string, render: unknown): string[] {
   if (!isObject(render)) return [`${name}: render is not an object`];
   const problems = Object.keys(render).filter((key) => !RENDER_FIELDS.includes(key)).map((key) => `${name}: render has unknown field ${key}`);
@@ -72,6 +84,7 @@ function auditRecord(name: string, text: string, images: PhotoFiles["images"]): 
     ...FIELDS.filter((key) => !(key in parsed)).map((key) => `${name}: missing field ${key}`),
   ];
   if ("render" in parsed) problems.push(...auditRender(name, parsed.render));
+  if ("focus" in parsed) problems.push(...auditFocus(name, parsed.focus));
   if (parsed.id !== id) problems.push(`${name}: id is ${String(parsed.id)}`);
   if ("placeholder" in parsed && !placeholderIsClean(parsed.placeholder)) problems.push(`${name}: placeholder is not a clean WebP`);
   const folder = images[id];

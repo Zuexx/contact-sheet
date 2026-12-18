@@ -16,6 +16,7 @@ export const commands = {
 	chooseRepo: (path: string, options?: InvokeOptions) => __TAURI_INVOKE<Settings_Serialize>("choose_repo", { path }, options),
 	listPhotos: (options?: InvokeOptions) => __TAURI_INVOKE<Library_Serialize>("list_photos", undefined, options),
 	updateText: (id: string, title: string, caption: string, options?: InvokeOptions) => __TAURI_INVOKE<PhotoRecord_Serialize>("update_text", { id, title, caption }, options),
+	updateFocus: (id: string, focus: Focus | null, options?: InvokeOptions) => __TAURI_INVOKE<PhotoRecord_Serialize>("update_focus", { id, focus }, options),
 	removePhoto: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("remove_photo", { id }, options),
 	photoImage: (id: string, size: number, options?: InvokeOptions) => __TAURI_INVOKE<ArrayBuffer>("photo_image", { id, size }, options),
 	importThumbnail: (source: string, options?: InvokeOptions) => __TAURI_INVOKE<ArrayBuffer>("import_thumbnail", { source }, options),
@@ -61,6 +62,11 @@ export type Change = {
 export type ChangeKind = "Added" | "Modified" | "Deleted";
 
 export type Checks = { kind: "Unknown" } | { kind: "Pending" } | { kind: "Failed"; url: string } | { kind: "Passed" };
+
+export type Focus = {
+	x: number,
+	y: number,
+};
 
 export type Greeted = string;
 
@@ -119,6 +125,7 @@ export type PhotoRecord_Deserialize = {
 	title: string,
 	caption: string,
 	render?: Render | null,
+	focus?: Focus | null,
 };
 
 export type PhotoRecord_Serialize = {
@@ -142,6 +149,7 @@ export type PhotoRecord_Serialize = {
 	title: string,
 	caption: string,
 	render?: Render,
+	focus?: Focus,
 };
 
 export type PostError = { kind: "Conflict"; text: string; version: string } | { kind: "Unreadable" } | { kind: "Exists" } | { kind: "Locked" } | { kind: "Invalid" } | { kind: "NotFound" } | { kind: "Failed"; message: string };

@@ -39,6 +39,7 @@ macro_rules! specta_runtime {
                             crate::commands::choose_repo::<$runtime>,
                             crate::commands::list_photos,
                             crate::commands::update_text,
+                            crate::commands::update_focus,
                             crate::commands::remove_photo,
                             crate::commands::photo_image,
                             crate::commands::import_thumbnail,

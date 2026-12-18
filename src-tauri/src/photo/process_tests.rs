@@ -315,7 +315,9 @@ fn record_fields_match_site_photo_type() {
     let every: Vec<&str> = site.iter().map(|name| name.trim_end_matches('?')).collect();
 
     assert_eq!(json_keys(&run(&jpeg(&solid(16, 8, [1, 2, 3]), &[], None)).record), required);
-    assert_eq!(json_keys(&run(&comfy_png("tower")).record), every);
+    let mut full = run(&comfy_png("tower")).record;
+    full.focus = Some(super::record::Focus { x: 50, y: 20 });
+    assert_eq!(json_keys(&full), every);
 }
 
 #[test]
