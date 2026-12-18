@@ -1,0 +1,30 @@
+{
+  "id": "786e4b2c-b4bc-4f17-b80b-ee2e70d8117c",
+  "file": "14_nantou_sunmoonlake_inoue_4K.png",
+  "taken": "2026-12-18T22:36:43",
+  "width": 3840,
+  "height": 2160,
+  "sizes": [
+    640,
+    960,
+    1280,
+    2048
+  ],
+  "placeholder": "data:image/webp;base64,UklGRp4AAABXRUJQVlA4IJIAAABQBACdASoYAA4APu1kq04ppaQiMAgBMB2JYwDCgCHeuJj3jWf3itW4ELzgAP7x0KazzDcCuPpLtOeLqGpe2sSsDeOg714uy+UxR0va0u6TgapyeHIrZ+ejNbkgdKcqkhEQvrahcANjuXd4BNKq3CL3Y4F57B3YnlBKtjeaGAJyreEYRBwymMg21NHThkRca7gAAA==",
+  "color": "rgb(249 248 232)",
+  "make": "ComfyUI",
+  "model": "",
+  "lens": null,
+  "focal": null,
+  "focal35": null,
+  "aperture": null,
+  "shutter": null,
+  "iso": null,
+  "ev": null,
+  "title": "南投縣·日月潭",
+  "caption": "",
+  "render": {
+    "tool": "ComfyUI",
+    "prompt": "Watercolor manga color illustration in the style of Takehiko Inoue's Slam Dunk color artwork: Sun Moon Lake in Nantou, Taiwan in the early morning: a vast calm lake with soft drifting mist, layered green mountain ridges fading into haze, the small round Lalu Island in the middle, a lone wooden fishing boat with a standing fisherman casting a net, a pagoda on a distant hilltop, a cyclist resting on the lakeside bike path in the foreground, pale gold sunrise glow on the water. Loose confident ink line work with transparent watercolor washes, realistic anatomy and atmosphere, fresh youthful feeling, bright natural light, wide cinematic composition."
+  }
+}

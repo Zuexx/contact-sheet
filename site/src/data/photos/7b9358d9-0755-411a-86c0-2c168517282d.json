@@ -1,0 +1,30 @@
+{
+  "id": "7b9358d9-0755-411a-86c0-2c168517282d",
+  "file": "12_taichung_gaomei_shinkai_4K.png",
+  "taken": "2026-12-18T22:36:42",
+  "width": 3840,
+  "height": 2160,
+  "sizes": [
+    640,
+    960,
+    1280,
+    2048
+  ],
+  "placeholder": "data:image/webp;base64,UklGRpQAAABXRUJQVlA4IIgAAADwAwCdASoYAA4APu1iqU2ppaOiMAgBMB2JbACdH8ADAgsjlshjVr3gAP68cztBIYUN1Ssv7DKhf4P0nT3/QzBx/UFqapyTNvtLM2jn+N9aS6gDT5kKYLKhotgeKzOHliYO+SlM64pp/hxuUgM9P0SYDaNWFdFremQk8L14k4SZTd3Ruw8wBAAA",
+  "color": "rgb(102 55 88)",
+  "make": "ComfyUI",
+  "model": "",
+  "lens": null,
+  "focal": null,
+  "focal35": null,
+  "aperture": null,
+  "shutter": null,
+  "iso": null,
+  "ev": null,
+  "title": "台中市·高美濕地",
+  "caption": "",
+  "render": {
+    "tool": "ComfyUI",
+    "prompt": "Anime background art in the style of Makoto Shinkai: Gaomei Wetlands in Taichung, Taiwan at sunset: an endless mirror-like tidal flat reflecting a blazing orange and magenta sky, a long wooden boardwalk stretching into the distance with tiny silhouettes of people, a row of tall white wind turbines along the coastline silhouetted against the setting sun, small crabs and ripples in the foreground. Hyper-detailed painted clouds, light bloom, lens flare, drifting light particles, cinematic wide shot, emotional, crisp high-contrast anime lighting."
+  }
+}

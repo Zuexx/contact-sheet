@@ -1,0 +1,30 @@
+{
+  "id": "c8f7d3a4-337b-4ae8-ac3a-5135a97b2436",
+  "file": "13_changhua_roundhouse_toriyama_4K.png",
+  "taken": "2026-12-18T22:36:43",
+  "width": 3840,
+  "height": 2160,
+  "sizes": [
+    640,
+    960,
+    1280,
+    2048
+  ],
+  "placeholder": "data:image/webp;base64,UklGRsYAAABXRUJQVlA4ILoAAABQBACdASoYAA4APu1iqU2ppaOiMAgBMB2JQBWAMYxb7tVA44uG7safcNMAAP7ffAp+iDWIU+J8CqLWzx2EBVD/WRqdtTDuw4ZNfa5HnA5y2504pyDVAUyeQ8QEr0flL5TupR6vU9KyA+sBa7PYK/v8fghW/6upQ4NeJ6wRhhiW2Szf7oNg/hsSMXV3tcw0AVixbaYLfNT4/NqYINBRpdnO6Julsy6/p3bShkRdQ4qVMxyuDgvp4mXaAAA=",
+  "color": "rgb(228 217 200)",
+  "make": "ComfyUI",
+  "model": "",
+  "lens": null,
+  "focal": null,
+  "focal35": null,
+  "aperture": null,
+  "shutter": null,
+  "iso": null,
+  "ev": null,
+  "title": "彰化縣·扇形車庫",
+  "caption": "",
+  "render": {
+    "tool": "ComfyUI",
+    "prompt": "Illustration in the style of Akira Toriyama's color artwork: the historic fan-shaped railway roundhouse in Changhua, Taiwan seen from above: a semicircle of garage bays radiating around a central turntable, a black steam locomotive with red wheels puffing white steam sits on the turntable, several orange and blue Taiwan Railway diesel locomotives parked in the bays drawn as realistic machines with headlights, windshields and handrails, workers in overalls, sunny day. Clean precise line work, soft airbrushed watercolor coloring, accurate realistic mechanical design with detailed rivets, panels and wheels; vehicles are ordinary machines with no faces and no eyes. Cheerful bright palette, wide sweeping view."
+  }
+}

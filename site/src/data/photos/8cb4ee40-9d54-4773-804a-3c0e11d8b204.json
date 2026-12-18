@@ -1,0 +1,30 @@
+{
+  "id": "8cb4ee40-9d54-4773-804a-3c0e11d8b204",
+  "file": "24_kinmen_windlion_araki_4K.png",
+  "taken": "2026-12-18T22:36:50",
+  "width": 3840,
+  "height": 2160,
+  "sizes": [
+    640,
+    960,
+    1280,
+    2048
+  ],
+  "placeholder": "data:image/webp;base64,UklGRsYAAABXRUJQVlA4ILoAAABwBACdASoYAA4APu1iqU2ppaOiMAgBMB2JbACdMoHgAAV5VTyNUzlV3UmpoAD9dY5hP7GL84f7UMoqUaRDpJa0MnRuE23tSBpt6uPnyDP8wTGAEeQZR9t97l3bqnEp2WT6O/eH9uquHQ2D2UNoH5y/fezi8DWhc8tx1JAEZoBMnoIEteah7wut3cotG4Gx0uJK/IX9mv7TfMg5eTwTGM7TbwXJxBEwEVTyEoFDwaXNqQ+hNOvcdjUryAA=",
+  "color": "rgb(9 73 149)",
+  "make": "ComfyUI",
+  "model": "",
+  "lens": null,
+  "focal": null,
+  "focal35": null,
+  "aperture": null,
+  "shutter": null,
+  "iso": null,
+  "ev": null,
+  "title": "金門縣·風獅爺",
+  "caption": "",
+  "render": {
+    "tool": "ComfyUI",
+    "prompt": "Illustration in the style of Hirohiko Araki (JoJo's Bizarre Adventure color artwork): a traditional Kinmen Wind Lion God (fengshiye) stone statue at the entrance of a village in Kinmen, Taiwan, drawn realistically: a stocky upright standing lion figure about two meters tall carved from grey granite, on a low stone pedestal, oversized head with bulging round eyes, flat nose and a wide toothy grin, short body and short legs, both front paws held against its chest, a faded red cloth cape tied around its neck fluttering in the strong northeast wind, incense burner at its feet, behind it a village of traditional Minnan red-brick houses with curved swallowtail roofs, windswept grass and sand. Bold surreal unnatural palette, heavy black cross-hatched shading, thick confident ink outlines, sharp shadows, dramatic low angle, intense mysterious atmosphere."
+  }
+}

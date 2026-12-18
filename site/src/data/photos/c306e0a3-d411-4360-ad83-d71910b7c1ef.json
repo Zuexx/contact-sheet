@@ -1,0 +1,30 @@
+{
+  "id": "c306e0a3-d411-4360-ad83-d71910b7c1ef",
+  "file": "08_taoyuan_airport_shinkai_4K.png",
+  "taken": "2026-12-18T22:36:39",
+  "width": 3840,
+  "height": 2160,
+  "sizes": [
+    640,
+    960,
+    1280,
+    2048
+  ],
+  "placeholder": "data:image/webp;base64,UklGRpIAAABXRUJQVlA4IIYAAABwBACdASoYAA4APu1iqU2ppaOiMAgBMB2JbACdMoMYAEkzw7ueF7PJMdYn2AD+ozHG3BRW6IPIaL4OA8YWSWszKSgHNct7WuoavL/U5MaeQ/H/EkVeOKi64vgwj9VjtBxGWxEtE2GXWuXo+1xUDNBQFECV9CccRR1SvakKPDpshsDkEXwAAA==",
+  "color": "rgb(26 57 102)",
+  "make": "ComfyUI",
+  "model": "",
+  "lens": null,
+  "focal": null,
+  "focal35": null,
+  "aperture": null,
+  "shutter": null,
+  "iso": null,
+  "ev": null,
+  "title": "桃園市·桃園國際機場暮色起飛",
+  "caption": "",
+  "render": {
+    "tool": "ComfyUI",
+    "prompt": "Anime background art in the style of Makoto Shinkai: seen from the ground in Dayuan, Taoyuan, Taiwan at dusk: a large twin-engine passenger jetliner shown in a clear side three-quarter view, nose pitched up, climbing away to the upper right just after takeoff from Taoyuan International Airport, landing gear retracting, white landing lights and red and green navigation lights glowing, no contrails. Below, the traditional irrigation ponds of Taoyuan mirror the sunset sky, rice paddies, power lines, the airport runway lights in the distance. Vast gradient sky from deep blue to burning orange, towering clouds lit gold and violet, a sense of departure and longing. Hyper-detailed painted clouds, light bloom, soft lens flare, cinematic wide shot, emotional, crisp high-contrast anime lighting."
+  }
+}

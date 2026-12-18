@@ -1,0 +1,30 @@
+{
+  "id": "bebdb569-0d8b-4351-ab18-2e5793d8f439",
+  "file": "03_yehliu_araki_4K.png",
+  "taken": "2026-12-18T22:36:36",
+  "width": 3840,
+  "height": 2160,
+  "sizes": [
+    640,
+    960,
+    1280,
+    2048
+  ],
+  "placeholder": "data:image/webp;base64,UklGRsYAAABXRUJQVlA4ILoAAAAQBACdASoYAA4APu1iqU2ppaOiMAgBMB2JbACdMoMYA0jZjolXNpIQYAD+2r8w3abSa642YjoPCVmMM6Xizd7S63yVHbWfkiPqB3u8QaLQHAZD4RHT2V+J+3Mb6ZwNku+XQPQ07Nw99wSv6tZ1k/ZbrnokvfcEFf7l8fR4HRVtjNOUAJgz1bhaV2x/OWFjeSeSODIziqeqgIhmna1cFe24P799GByUWdLlDctc/7sl81NQkap/ZXAAAAA=",
+  "color": "rgb(54 23 5)",
+  "make": "ComfyUI",
+  "model": "",
+  "lens": null,
+  "focal": null,
+  "focal35": null,
+  "aperture": null,
+  "shutter": null,
+  "iso": null,
+  "ev": null,
+  "title": "新北市·野柳女王頭",
+  "caption": "",
+  "render": {
+    "tool": "ComfyUI",
+    "prompt": "Illustration in the style of Hirohiko Araki (JoJo's Bizarre Adventure color artwork): the Queen's Head rock at Yehliu Geopark in Taiwan, a tall mushroom-shaped sandstone hoodoo with a slender elegant neck and a regal head-like crown, standing proud on a honeycomb-textured coastal rock platform surrounded by other strange candle-shaped and mushroom rocks. Drawn from a dramatic low worm's-eye angle so the rock looks like a posing classical statue. Bold surreal unnatural palette: magenta and violet sky, lime-green and turquoise sea, golden-orange rocks with heavy black cross-hatched shading, thick confident ink outlines, stylized crashing waves, sharp sculptural shadows, fashion-magazine and Renaissance-sculpture aesthetic, intense mysterious atmosphere, dynamic diagonal composition, dramatic tension."
+  }
+}

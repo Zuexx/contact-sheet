@@ -1,0 +1,30 @@
+{
+  "id": "9552ac47-5a17-4ce1-b0fa-1751f528ea6f",
+  "file": "23_penghu_twinheart_oda_4K.png",
+  "taken": "2026-12-18T22:36:50",
+  "width": 3840,
+  "height": 2160,
+  "sizes": [
+    640,
+    960,
+    1280,
+    2048
+  ],
+  "placeholder": "data:image/webp;base64,UklGRugAAABXRUJQVlA4INwAAACQBQCdASoYAA4APu1iqU2ppaOiMAgBMB2JbACdMoR3GQd5//z/75RIkQVwBSmzyn8stkIXAAD+ymkqkT69B2dKAJNBfPQTa7UlVaZfWNWj5W2FjPdN3AwS0Pu5raa4YSshINpQmztm6hnO3BffGv9tKOJoCT+RKIDfuzINGKW0h5hgfhgexZ6VUXeZwbyQb28ifa8wqw8xHXlya+nlcpb5AikJfpPS/N9smQ0o2H+6kGzqYuH6IcK+jO/J/fD/BvxbKba75kXp7N2f0JSfiKnTZvEVB/tv9hfzjAAA",
+  "color": "rgb(1 151 252)",
+  "make": "ComfyUI",
+  "model": "",
+  "lens": null,
+  "focal": null,
+  "focal35": null,
+  "aperture": null,
+  "shutter": null,
+  "iso": null,
+  "ev": null,
+  "title": "澎湖縣·七美雙心石滬",
+  "caption": "",
+  "render": {
+    "tool": "ComfyUI",
+    "prompt": "Vibrant manga color illustration in the style of Eiichiro Oda: aerial view from a high grassy cliff on Qimei Island, Penghu, Taiwan: in the crystal-clear turquoise shallow sea below lie TWO heart-shaped stone fish weirs made of low dark basalt stone walls, one large heart and a smaller heart nested together side by side like a pair of hearts, the stone walls just above the water surface, coral reef patterns visible underwater, grassy basalt cliffs in the foreground, a small fishing boat further out at sea, seabirds circling, dazzling sunshine. Thick lively ink outlines, saturated colors, playful exaggerated perspective, giant puffy cumulus clouds, adventurous joyful energy, wide panoramic composition, no text."
+  }
+}

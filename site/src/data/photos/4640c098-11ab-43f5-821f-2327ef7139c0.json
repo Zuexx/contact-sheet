@@ -1,0 +1,30 @@
+{
+  "id": "4640c098-11ab-43f5-821f-2327ef7139c0",
+  "file": "21_pingtung_eluanbi_toriyama_4K.png",
+  "taken": "2026-12-18T22:36:48",
+  "width": 3840,
+  "height": 2160,
+  "sizes": [
+    640,
+    960,
+    1280,
+    2048
+  ],
+  "placeholder": "data:image/webp;base64,UklGRqwAAABXRUJQVlA4IKAAAAAQBACdASoYAA4APu1iqk2ppaQiMAgBMB2JbACdMoMh1EmUDAcDRw8MAAD+1KYzmw2yRfbfFlYW1TlQpF+h5deCPQSr+fBqNksY2Kyr4GyxO2ocscqajUhtA8O6DJitG63z/JxOTdw446vD52jPTRMm0gvVCcow4xDEBhrprWnjGkuunpiCOJALCGA8UiBajL8ljdSZOhvPNc1e2UnptX4A",
+  "color": "rgb(120 201 253)",
+  "make": "ComfyUI",
+  "model": "",
+  "lens": null,
+  "focal": null,
+  "focal35": null,
+  "aperture": null,
+  "shutter": null,
+  "iso": null,
+  "ev": null,
+  "title": "屏東縣·鵝鑾鼻燈塔",
+  "caption": "",
+  "render": {
+    "tool": "ComfyUI",
+    "prompt": "Illustration in the style of Akira Toriyama's color artwork: the white Eluanbi Lighthouse at the southern tip of Taiwan in Kenting, Pingtung: a sturdy white cylindrical lighthouse on a grassy coral headland with tropical palms and pandanus, a realistic white scooter with a brown seat parked on the path, turquoise and deep blue ocean, sailboats, strong sunshine. Clean precise line work, soft airbrushed watercolor coloring, accurate realistic mechanical design with detailed rivets, panels and wheels; vehicles are ordinary machines with no faces and no eyes. Cheerful bright palette, wide sweeping view."
+  }
+}

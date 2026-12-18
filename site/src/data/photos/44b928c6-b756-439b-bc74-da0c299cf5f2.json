@@ -1,0 +1,30 @@
+{
+  "id": "44b928c6-b756-439b-bc74-da0c299cf5f2",
+  "file": "15_nantou_hehuan_shinkai_4K.png",
+  "taken": "2026-12-18T22:36:44",
+  "width": 3840,
+  "height": 2160,
+  "sizes": [
+    640,
+    960,
+    1280,
+    2048
+  ],
+  "placeholder": "data:image/webp;base64,UklGRnoAAABXRUJQVlA4IG4AAAAQBACdASoYAA4APu1iqU2ppaOiMAgBMB2JZgCdACPpUWPztamXgqerAAD+7tvrzeOmFkfg0rx/rHIVvPUAcJTkEg3SePQnWMHDl2nZ0OuL2+SY9NU6B1EUKacqETHKupOVpdNY/hQHwyDe6YAAAA==",
+  "color": "rgb(3 23 55)",
+  "make": "ComfyUI",
+  "model": "",
+  "lens": null,
+  "focal": null,
+  "focal35": null,
+  "aperture": null,
+  "shutter": null,
+  "iso": null,
+  "ev": null,
+  "title": "南投縣·合歡山銀河",
+  "caption": "",
+  "render": {
+    "tool": "ComfyUI",
+    "prompt": "Anime background art in the style of Makoto Shinkai: the summit grasslands of Hehuanshan mountain in Nantou, Taiwan at night: the Milky Way arching brilliantly across a deep blue star-filled sky, rolling ridges covered in dwarf bamboo grass, a sea of clouds below glowing faintly from distant town lights, a winding mountain road with a car's light trail, a small figure with a camera on a tripod, shooting star. Hyper-detailed painted clouds, light bloom, lens flare, drifting light particles, cinematic wide shot, emotional, crisp high-contrast anime lighting."
+  }
+}

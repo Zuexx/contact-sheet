@@ -1,0 +1,30 @@
+{
+  "id": "c9b4b9df-f213-4f90-8fd6-c2e459d9d5d6",
+  "file": "07_keelung_zhengbin_oda_4K.png",
+  "taken": "2026-12-18T22:36:39",
+  "width": 3840,
+  "height": 2160,
+  "sizes": [
+    640,
+    960,
+    1280,
+    2048
+  ],
+  "placeholder": "data:image/webp;base64,UklGRtAAAABXRUJQVlA4IMQAAACQBQCdASoYAA4APu1iqU2ppaOiMAgBMB2JbACdMoMYLIxz0emAbzUBZQ5Ujb/LODH2Uw0lAAD+1/gAwZCL4AFb64LXZUcfnWJxyMIhJXh0Aca6ftRxMLYtRr9mJaYtl9nUd2O5CpqiRaEvzBuWq3IiurGBe8tqd7jojNr+inOubODL6YuXY5Yd1Zt2YzI0Z2MCoZJjsW3+RJUfoYA2UnXBMReRMEA8VxrNE8zLoUyn86z/7oD6F5JT9+9f+EGIGBdSJoAA",
+  "color": "rgb(249 253 251)",
+  "make": "ComfyUI",
+  "model": "",
+  "lens": null,
+  "focal": null,
+  "focal35": null,
+  "aperture": null,
+  "shutter": null,
+  "iso": null,
+  "ev": null,
+  "title": "基隆市·正濱漁港彩色屋",
+  "caption": "",
+  "render": {
+    "tool": "ComfyUI",
+    "prompt": "Vibrant manga color illustration in the style of Eiichiro Oda: Zhengbin Fishing Harbor in Keelung, Taiwan: a row of tall narrow waterfront houses painted in candy colors — yellow, pink, turquoise, orange, lime — reflected in the calm harbor water, colorful fishing boats with flags moored in front, seagulls, green hills and a lighthouse behind, a lively bustling port town. Thick lively ink outlines, saturated colors, playful exaggerated perspective, giant puffy cumulus clouds, adventurous joyful energy, wide panoramic composition, no text."
+  }
+}

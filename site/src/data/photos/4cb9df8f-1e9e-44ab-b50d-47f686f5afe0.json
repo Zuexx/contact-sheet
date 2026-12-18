@@ -1,0 +1,30 @@
+{
+  "id": "4cb9df8f-1e9e-44ab-b50d-47f686f5afe0",
+  "file": "18_tainan_anping_treehouse_araki_4K.png",
+  "taken": "2026-12-18T22:36:46",
+  "width": 3840,
+  "height": 2160,
+  "sizes": [
+    640,
+    960,
+    1280,
+    2048
+  ],
+  "placeholder": "data:image/webp;base64,UklGRowAAABXRUJQVlA4IIAAAADwAwCdASoYAA4APu1iqU2ppaOiMAgBMB2JYwCdACKKjJ9qrwq9p1gAAP7pxF+2uSiEJH1Q4fN+USYdrG5e0GlCDUC4OnAo36zFq9kRd5hmuolQywq3WmKF6FQsLsqHfuq1a7WlV578H3mh2mI4p1xIKT1CeQCjEN5i8VANAC4AAA==",
+  "color": "rgb(55 37 22)",
+  "make": "ComfyUI",
+  "model": "",
+  "lens": null,
+  "focal": null,
+  "focal35": null,
+  "aperture": null,
+  "shutter": null,
+  "iso": null,
+  "ev": null,
+  "title": "台南市·安平樹屋",
+  "caption": "",
+  "render": {
+    "tool": "ComfyUI",
+    "prompt": "Illustration in the style of Hirohiko Araki (JoJo's Bizarre Adventure color artwork): the Anping Tree House in Tainan, Taiwan: an abandoned old brick merchant warehouse completely swallowed by a giant banyan tree, thick snaking roots and aerial roots crawling over walls, through windows and across the roofless interior, shafts of light through gaps, the tree looks like a living creature embracing the ruin. Bold surreal unnatural palette, heavy black cross-hatched shading, thick confident ink outlines, sharp sculptural shadows, dramatic low angle and diagonal composition, fashion-magazine and Renaissance-sculpture aesthetic, intense mysterious atmosphere."
+  }
+}

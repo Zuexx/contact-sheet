@@ -1,0 +1,30 @@
+{
+  "id": "52eb0858-672d-4820-bd82-b7586abfdf1b",
+  "file": "17_chiayi_hinoki_toriyama_4K.png",
+  "taken": "2026-12-18T22:36:46",
+  "width": 3840,
+  "height": 2160,
+  "sizes": [
+    640,
+    960,
+    1280,
+    2048
+  ],
+  "placeholder": "data:image/webp;base64,UklGRrYAAABXRUJQVlA4IKoAAADwBACdASoYAA4APu1iqU2ppaOiMAgBMB2JaACdMoKCBb/4tkVWlpGqRjtvwZoo4oAA/spibGxHJ2eeR6Gn2kWDFjmOKtFwoZMZW1w0Fs0XTaH5I6D8Mvw0s07ZuslIxSQ5phdYnX916FOJmDmHBiazXAegV4HAwuw8dNXdAXNQnKRN8ldJeiuj6eYSb9AavIzkpZc+DX+llainxv5VkwJmCyySaw3KRSqAAA==",
+  "color": "rgb(102 201 253)",
+  "make": "ComfyUI",
+  "model": "",
+  "lens": null,
+  "focal": null,
+  "focal35": null,
+  "aperture": null,
+  "shutter": null,
+  "iso": null,
+  "ev": null,
+  "title": "嘉義市·檜意森活村",
+  "caption": "",
+  "render": {
+    "tool": "ComfyUI",
+    "prompt": "Illustration in the style of Akira Toriyama's color artwork: Hinoki Village in Chiayi City, Taiwan: a charming neighborhood of restored Japanese-era wooden houses made of dark hinoki cypress with grey tiled roofs and little gardens, an old logging railway locomotive displayed nearby, kids riding bicycles, a cat on a fence, summer afternoon with blue sky. Clean precise line work, soft airbrushed watercolor coloring, rounded friendly shapes, cheerful bright palette, charming details, wide sweeping view, sense of fun and adventure."
+  }
+}
