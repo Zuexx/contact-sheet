@@ -77,6 +77,7 @@ zuexx 的照片與文字。一個 repo 兩個部分：
 - 2026-12-16 ComfyUI 單元 2 `renders` 實作完（PR #56）：`photo/render.rs` 從 PNG 的 `prompt` 文字區塊（tEXt／zTXt／iTXt，IDAT 前後都讀）沿連線找正向 prompt（SD、Flux、字串節點、合併、ControlNet 轉手），找不到就拒絕匯入並寫出節點名稱；JSON 多 `render: { tool, prompt }`，`make` 是 `ComfyUI`。網站 `/renders/`、`/renders/<id>/`（prompt 等寬字），Frames、Bodies、狀態列不含生成圖，文章裡的生成圖連到 `/renders/`；`photo-audit` 擋 `render` 多出的欄位。app 格狀／縮圖列／照片條右上角「GEN」（user 從三種小樣選的），資訊欄 `ComfyUI · 寬×高`、唯讀 prompt。e2e `render`。審查 4 條（`.decisions/audit-renders.md`）：zTXt／iTXt 解壓沒有上限、合併節點接同一個節點讓 prompt 翻倍（1 MB 的檔吃 1.5 GB 記憶體、組出 1 GB 的 prompt）兩條修成 prompt 區塊上限 16 MiB、組出的 prompt 上限 64 KiB；讀不了的 PNG（區塊 CRC 錯、截斷、後面接超過 64 MB 的 `workflow`）讓生成圖變成一般照片，改成自己掃 PNG 區塊找 `prompt`（不檢查 CRC），`png` crate 只剩測試用；`CLIPTextEncodeSDXL` 等不認得不修，等 user 的真圖（計畫「不一樣的地方 ### 2」）
 - 2026-12-16 認得 Qwen Image 2.1 的文字編碼節點 `TextEncodeQwenImage21`（分支 `feat/qwen-text-encoder`）：user 第一張 ComfyUI 真圖原本被拒絕，現在讀得到正向 prompt、不含反向 prompt
 - 2026-12-18 網站縮圖的焦點（分支 `feat/photo-focus`）：user 的 9:16 生成圖在 `/renders/` 的 3:2 格子只剩腰部。網站格子預設 `object-position: 50% 20%`（偏上，直幅留住臉）；照片 JSON 多選填的 `focus: { x, y }`（0–100 的整數百分比），app 編輯欄點照片設定、「改回自動」拿掉欄位（指令 `update_focus`，取代照片保留焦點）；3:2 的照片不顯示這一欄。`photo-audit` 檢查 `focus` 形狀。e2e `focus`
+- 2026-12-19 匯入視窗的小圖不再只有 EXIF 內嵌縮圖（分支 `feat/import-thumbs`）：ComfyUI 的 PNG、HEIC 等沒有內嵌縮圖時解碼原圖、縮到長邊 320（Bilinear）、轉 sRGB、照方向轉正，輸出 JPEG；同時解碼的像素總數和匯入一樣限 1.2 億。實測 dev 版 4K ComfyUI PNG 一張約 70 ms
 
 ## 待辦
 - app 文章編輯器也能改關於頁 `site/src/pages/about.md`（user 2026-12-10：先不做，不在發布的三個資料夾內、不能放照片）

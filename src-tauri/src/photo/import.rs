@@ -118,8 +118,15 @@ fn local_date(at: SystemTime) -> String {
     jiff::Zoned::try_from(at).map(|z| z.strftime("%Y-%m-%d").to_string()).unwrap_or_default()
 }
 
+static PREVIEWS: Budget = Budget::new(MAX_PIXELS_IN_FLIGHT);
+
 pub fn thumbnail(source: &Path) -> Option<Vec<u8>> {
-    process::embedded_thumbnail(Original::new(source.to_path_buf()).open().ok()?)
+    let original = Original::new(source.to_path_buf());
+    if let Some(embedded) = process::embedded_thumbnail(original.open().ok()?) {
+        return Some(embedded);
+    }
+    let _permit = PREVIEWS.acquire(process::pixels(original.open().ok()?).ok()?);
+    process::preview(&original.read().ok()?)
 }
 
 fn shown(path: &Path) -> String {
@@ -262,7 +269,7 @@ pub struct Budget {
 }
 
 impl Budget {
-    pub fn new(limit: u64) -> Self {
+    pub const fn new(limit: u64) -> Self {
         Self { limit, used: Mutex::new(0), freed: Condvar::new() }
     }
 
