@@ -1,0 +1,30 @@
+{
+  "id": "7793685e-4750-4dfa-9fa4-f20732d1a56a",
+  "file": "10_hsinchu_smangus_inoue_4K.png",
+  "taken": "2026-12-18T22:36:40",
+  "width": 3840,
+  "height": 2160,
+  "sizes": [
+    640,
+    960,
+    1280,
+    2048
+  ],
+  "placeholder": "data:image/webp;base64,UklGRroAAABXRUJQVlA4IK4AAABwBACdASoYAA4APu1iqU2ppaOiMAgBMB2JZACdMoAlyBFXH7ptgruUjiFbwADOOrgrOz8BDc6w+GEgWmsQCujxsrbb+WgDR0lsPFhN4q5IqeUrdwNumRDYVg3RHJAKIFkDEGw/G3FthLUWIBT3wyFRsZbo7ewsZNK5g0ZCB/mbulnfuvYBZgj4Xk/y2q6aSLiZDm2WHN8qClTVEySeC9KTh3ZhGD26ttRFYG0AAAA=",
+  "color": "rgb(87 57 37)",
+  "make": "ComfyUI",
+  "model": "",
+  "lens": null,
+  "focal": null,
+  "focal35": null,
+  "aperture": null,
+  "shutter": null,
+  "iso": null,
+  "ev": null,
+  "title": "新竹縣·司馬庫斯神木群",
+  "caption": "",
+  "render": {
+    "tool": "ComfyUI",
+    "prompt": "Watercolor manga color illustration in the style of Takehiko Inoue's Slam Dunk color artwork: the ancient giant red cypress forest of Smangus in the mountains of Hsinchu County, Taiwan: colossal thousand-year-old tree trunks wider than houses, twisted roots covered in moss and ferns, mist drifting between them, a narrow forest trail where an Atayal young man with a woven back basket walks, rays of green-gold sunlight piercing the canopy. Loose confident ink line work with transparent watercolor washes, realistic anatomy and atmosphere, fresh youthful feeling, bright natural light, wide cinematic composition."
+  }
+}

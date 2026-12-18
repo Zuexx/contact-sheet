@@ -1,0 +1,30 @@
+{
+  "id": "f6d5a909-7920-4448-8a4c-17289c49e448",
+  "file": "11_miaoli_longteng_araki_4K.png",
+  "taken": "2026-12-18T22:36:41",
+  "width": 3840,
+  "height": 2160,
+  "sizes": [
+    640,
+    960,
+    1280,
+    2048
+  ],
+  "placeholder": "data:image/webp;base64,UklGRr4AAABXRUJQVlA4ILIAAABwBACdASoYAA4APu1iqU2ppaOiMAgBMB2JagCdMoADgjzmnX3iijd8tD7HAAD1W+/RoC6ua1fmUcq2avMYnt2ym8ta3YTzXdlDxgDemv+oZNjt5sMqzCFvZBLyBpDBMyic3UM0nMnL8mkAOiG4xO4R/2UKcBKS+HQuQPdGA8q1PFwHOGIz8bDh5ozOPDx7Dqe4le4shPxiu5G8v60xT55V1xYQ5wOAXIzCRw6dtkE9NAAA",
+  "color": "rgb(7 4 4)",
+  "make": "ComfyUI",
+  "model": "",
+  "lens": null,
+  "focal": null,
+  "focal35": null,
+  "aperture": null,
+  "shutter": null,
+  "iso": null,
+  "ev": null,
+  "title": "苗栗縣·龍騰斷橋",
+  "caption": "",
+  "render": {
+    "tool": "ComfyUI",
+    "prompt": "Illustration in the style of Hirohiko Araki (JoJo's Bizarre Adventure color artwork): the Longteng Bridge ruins in Miaoli, Taiwan: towering broken red-brick arched piers of an old railway bridge standing in a green valley like ancient Roman aqueduct ruins, white tung tree blossoms falling like snow around them, a modern railway bridge in the background. Bold surreal unnatural palette, heavy black cross-hatched shading, thick confident ink outlines, sharp sculptural shadows, dramatic low angle and diagonal composition, fashion-magazine and Renaissance-sculpture aesthetic, intense mysterious atmosphere."
+  }
+}

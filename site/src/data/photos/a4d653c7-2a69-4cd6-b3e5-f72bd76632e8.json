@@ -1,0 +1,30 @@
+{
+  "id": "a4d653c7-2a69-4cd6-b3e5-f72bd76632e8",
+  "file": "02_taroko_inoue_4K.png",
+  "taken": "2026-12-18T22:36:35",
+  "width": 3840,
+  "height": 2160,
+  "sizes": [
+    640,
+    960,
+    1280,
+    2048
+  ],
+  "placeholder": "data:image/webp;base64,UklGRqQAAABXRUJQVlA4IJgAAABwBACdASoYAA4APu1iqU2ppaOiMAgBMB2JZQDG9dwLhFYTzB2XVwjvUPLaAAD8ZILKxvRGqtIs9WQHUYYQsMxdkXEDNW3BZpYV1BFjcm85JWS0gR5o+h/e1UokPWJv8La0LWvL0fkxQt2SJhMoP7xTWaka+Jb5GGdlQqOQ3IOSpYGdgnLbTw6XOpxAncjMlCV5DKAkhgAAAA==",
+  "color": "rgb(182 185 182)",
+  "make": "ComfyUI",
+  "model": "",
+  "lens": null,
+  "focal": null,
+  "focal35": null,
+  "aperture": null,
+  "shutter": null,
+  "iso": null,
+  "ev": null,
+  "title": "花蓮縣·太魯閣燕子口",
+  "caption": "",
+  "render": {
+    "tool": "ComfyUI",
+    "prompt": "Watercolor manga color illustration in the style of Takehiko Inoue's Slam Dunk color artwork: the Taroko Gorge in Hualien, Taiwan: sheer towering grey-and-white marble cliffs rising on both sides of a narrow canyon, a turquoise river rushing over huge boulders below, a red-railed suspension bridge spanning the chasm, a road tunnel carved into the cliff, mist and pine trees on ledges, a young hiker in a t-shirt with a backpack standing on a rock looking up, sunlight slicing into the gorge. Loose confident ink line work with transparent watercolor washes, realistic anatomy and atmosphere, fresh youthful feeling, bright natural light, wide cinematic composition."
+  }
+}

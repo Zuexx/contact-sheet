@@ -1,0 +1,30 @@
+{
+  "id": "c62dcf54-dab7-4659-a87c-e6b4b29f8b8d",
+  "file": "25_matsu_bluetears_shinkai_4K.png",
+  "taken": "2026-12-18T22:36:51",
+  "width": 3840,
+  "height": 2160,
+  "sizes": [
+    640,
+    960,
+    1280,
+    2048
+  ],
+  "placeholder": "data:image/webp;base64,UklGRoAAAABXRUJQVlA4IHQAAAAwBACdASoYAA4APu1iqU2ppaOiMAgBMB2JbACdMoAC+8+//ihc2IDk38AA/uZE/0ZF6KhrsfUG2KqtEtZBmjtDc3vnciOObsJtxUapJM7+ERL9DsyFptaAnGXlMTKnKUz2wjCMyGAmOWN8xDQQiHVqIeAAAA==",
+  "color": "rgb(3 11 23)",
+  "make": "ComfyUI",
+  "model": "",
+  "lens": null,
+  "focal": null,
+  "focal35": null,
+  "aperture": null,
+  "shutter": null,
+  "iso": null,
+  "ev": null,
+  "title": "連江縣·馬祖藍眼淚",
+  "caption": "",
+  "render": {
+    "tool": "ComfyUI",
+    "prompt": "Anime background art in the style of Makoto Shinkai: Matsu Islands, Taiwan at night: the bioluminescent 'blue tears' glowing electric blue along the waves breaking on a rocky cove, below the granite stone houses of Qinbi Village stacked on the hillside with warm lit windows, a starry sky with the Milky Way, a small figure standing at the water's edge leaving glowing blue footprints. Hyper-detailed painted clouds, light bloom, lens flare, drifting light particles, cinematic wide shot, emotional, crisp high-contrast anime lighting."
+  }
+}

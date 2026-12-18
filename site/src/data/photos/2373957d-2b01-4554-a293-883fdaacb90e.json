@@ -1,0 +1,30 @@
+{
+  "id": "2373957d-2b01-4554-a293-883fdaacb90e",
+  "file": "16_yunlin_beigang_araki_4K.png",
+  "taken": "2026-12-18T22:36:45",
+  "width": 3840,
+  "height": 2160,
+  "sizes": [
+    640,
+    960,
+    1280,
+    2048
+  ],
+  "placeholder": "data:image/webp;base64,UklGRq4AAABXRUJQVlA4IKIAAACQBACdASoYAA4APu1iqU2ppaOiMAgBMB2JZgCdMoACfLDjXjF1+CJrQwz70AAA/nhPMZryiQ25GvPO02o6vKTznITRiKhRWLfKrT6WCiuo25vPJznesUJQHgucD/mwLxnScb5xr94rW+Pj1gCd8xOKEg3vkxlTxPi6euCUgoWn5OICRoqJ/l4oPmlDgVRvMVL+QLCJiP67How6Kbg31GLQAAA=",
+  "color": "rgb(38 24 23)",
+  "make": "ComfyUI",
+  "model": "",
+  "lens": null,
+  "focal": null,
+  "focal35": null,
+  "aperture": null,
+  "shutter": null,
+  "iso": null,
+  "ev": null,
+  "title": "",
+  "caption": "",
+  "render": {
+    "tool": "ComfyUI",
+    "prompt": "Illustration in the style of Hirohiko Araki (JoJo's Bizarre Adventure color artwork): architectural landscape view, no people in the foreground: the facade of Beigang Chaotian Temple in Yunlin, Taiwan, a grand traditional Taiwanese temple seen from the plaza at a dramatic low angle, multiple layered roofs with sharply upswept swallowtail ridges, the ridges crowded with colorful cut-porcelain dragons, phoenixes and figurines, carved stone dragon pillars at the entrance, huge round red lanterns, drifting red firecracker smoke and swirling incense smoke filling a violet and gold sky, scattered red paper confetti on the stone plaza, the temple dominates the frame. Bold surreal unnatural palette, heavy black cross-hatched shading, thick confident ink outlines, sharp sculptural shadows, dramatic low angle and diagonal composition, intense mysterious atmosphere."
+  }
+}

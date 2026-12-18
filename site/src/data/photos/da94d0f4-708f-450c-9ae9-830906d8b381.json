@@ -1,0 +1,30 @@
+{
+  "id": "da94d0f4-708f-450c-9ae9-830906d8b381",
+  "file": "06_jiufen_shinkai_4K.png",
+  "taken": "2026-12-18T22:36:38",
+  "width": 3840,
+  "height": 2160,
+  "sizes": [
+    640,
+    960,
+    1280,
+    2048
+  ],
+  "placeholder": "data:image/webp;base64,UklGRoAAAABXRUJQVlA4IHQAAABwBACdASoYAA4APu1iqk2ppaQiMAgBMB2JaAC7MoADT6A/MJoDHPUpVsORwAD+8OzIy4V2FQf4jqpfQvH8CnfcwfPrTjWDSB+xm/b/nHQe4F6oE+tjo9dUNz7Y9p7CBSWfYcUmQkZcqrRpQy6zBL4wg8gAAA==",
+  "color": "rgb(22 5 21)",
+  "make": "ComfyUI",
+  "model": "",
+  "lens": null,
+  "focal": null,
+  "focal35": null,
+  "aperture": null,
+  "shutter": null,
+  "iso": null,
+  "ev": null,
+  "title": "新北市·九份老街雨夜",
+  "caption": "",
+  "render": {
+    "tool": "ComfyUI",
+    "prompt": "Anime background art in the style of Makoto Shinkai: the old mountain town of Jiufen in Taiwan on a rainy night, the famous steep narrow stone staircase alley climbing between densely stacked old wooden teahouses with tiled roofs and wooden balconies, hundreds of glowing red paper lanterns hanging in rows above. Rain falls in fine silver streaks, the wet stone steps act as mirrors reflecting the warm red and orange lantern light, puddles with ripples, steam rising from a tea shop window. Through a gap between buildings, the distant dark sea and coastline lights of Keelung under heavy blue-violet clouds. Hyper-detailed environment, intense reflections, raindrop splashes, light bloom and soft glow, small umbrella-holding silhouettes, deep blue and crimson color contrast, cinematic, melancholic, beautiful."
+  }
+}

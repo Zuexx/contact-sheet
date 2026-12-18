@@ -1,0 +1,30 @@
+{
+  "id": "5e19f4c1-6a9d-4051-9acc-8bb4e5154cc5",
+  "file": "09_hsinchu_nanliao_toriyama_4K.png",
+  "taken": "2026-12-18T22:36:40",
+  "width": 3840,
+  "height": 2160,
+  "sizes": [
+    640,
+    960,
+    1280,
+    2048
+  ],
+  "placeholder": "data:image/webp;base64,UklGRpQAAABXRUJQVlA4IIgAAACQBACdASoYAA4APu1iqU2ppaOiMAgBMB2JagCdMoMYJnAAePnhd5FhyJSXJIAA/sVra3EiaeMHSDH3lbN3WXBqPyf7y9OXvFsEguFj7L21nUSe1tvzC648ysAoi9eked0FTaR7JJzx91o9VN/MQ0F4pE4HndKrEBlwJ6IikgDCqyvKQeK0AAAA",
+  "color": "rgb(118 199 252)",
+  "make": "ComfyUI",
+  "model": "",
+  "lens": null,
+  "focal": null,
+  "focal35": null,
+  "aperture": null,
+  "shutter": null,
+  "iso": null,
+  "ev": null,
+  "title": "新竹市·南寮漁港風箏",
+  "caption": "",
+  "render": {
+    "tool": "ComfyUI",
+    "prompt": "Illustration in the style of Akira Toriyama's color artwork: Nanliao Harbor coastline in Hsinchu City, Taiwan on a very windy sunny day: dozens of big colorful kites shaped like fish, octopus and dragons flying high above a long seaside boardwalk and grassy park, a row of white wind turbines along the coast, people riding ordinary bicycles and a few small real-looking cars and scooters parked by the road, families holding kite strings, waves sparkling, blue sky with a few round clouds. Clean precise line work, soft airbrushed watercolor coloring, accurate realistic mechanical design with detailed rivets, panels and wheels; vehicles are ordinary machines with no faces and no eyes. Cheerful bright palette, wide sweeping view."
+  }
+}

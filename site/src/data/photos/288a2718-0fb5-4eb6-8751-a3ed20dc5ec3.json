@@ -1,0 +1,30 @@
+{
+  "id": "288a2718-0fb5-4eb6-8751-a3ed20dc5ec3",
+  "file": "22_yilan_guishan_inoue_4K.png",
+  "taken": "2026-12-18T22:36:49",
+  "width": 3840,
+  "height": 2160,
+  "sizes": [
+    640,
+    960,
+    1280,
+    2048
+  ],
+  "placeholder": "data:image/webp;base64,UklGRqwAAABXRUJQVlA4IKAAAABQBACdASoYAA4APu1iqU2ppaQiMAgBMB2JQBWEGTE/wGv+OfEKwpvnib7AAP7oUVBVSOTn2AnRxa0aDOR/nldCeLcwOXmrGhsZg1nxW+MUXXBAEK/zi4YoYpXhZGL+nsNWOv1DZLJc+Z4KTgJzbL1xMAVwMv12AF2I5/dkBnrdAGO5GFehhHyk2J/1FvfOkXd7SwYosYBJ9q08IXLyBBgA",
+  "color": "rgb(253 251 233)",
+  "make": "ComfyUI",
+  "model": "",
+  "lens": null,
+  "focal": null,
+  "focal35": null,
+  "aperture": null,
+  "shutter": null,
+  "iso": null,
+  "ev": null,
+  "title": "宜蘭縣·外澳龜山島",
+  "caption": "",
+  "render": {
+    "tool": "ComfyUI",
+    "prompt": "Watercolor manga color illustration in the style of Takehiko Inoue's Slam Dunk color artwork: Waiao Beach in Yilan, Taiwan at sunrise: the turtle-shaped Guishan Island on the horizon silhouetted against a golden sky, high school surfers carrying surfboards walking across the dark sand toward rolling waves, one surfer riding a wave, sea spray glittering, a coastal railway line behind the beach with a train passing. Loose confident ink line work with transparent watercolor washes, realistic anatomy and atmosphere, fresh youthful summer feeling, bright natural light, wide cinematic composition."
+  }
+}

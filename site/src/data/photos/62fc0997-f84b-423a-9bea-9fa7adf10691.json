@@ -1,0 +1,30 @@
+{
+  "id": "62fc0997-f84b-423a-9bea-9fa7adf10691",
+  "file": "19_tainan_salt_shinkai_4K.png",
+  "taken": "2026-12-18T22:36:47",
+  "width": 3840,
+  "height": 2160,
+  "sizes": [
+    640,
+    960,
+    1280,
+    2048
+  ],
+  "placeholder": "data:image/webp;base64,UklGRpAAAABXRUJQVlA4IIQAAABwBACdASoYAA4APu1iqU2ppaQiMAgBMB2JagCdHYCf/gJyVT19lnl13m97bAD+zeUBc6v8HpaFQD8qpo8/VzRpAv/QHbHAiROF7xaQcHBh01HxLdMU2kT5J0f4E9WNO5pHt16C6vuUlkcdNlllW5AjsQnxduKUgExyVyylgbkgkETAAAA=",
+  "color": "rgb(71 59 84)",
+  "make": "ComfyUI",
+  "model": "",
+  "lens": null,
+  "focal": null,
+  "focal35": null,
+  "aperture": null,
+  "shutter": null,
+  "iso": null,
+  "ev": null,
+  "title": "台南市·井仔腳瓦盤鹽田",
+  "caption": "",
+  "render": {
+    "tool": "ComfyUI",
+    "prompt": "Anime background art in the style of Makoto Shinkai: the Jingzaijiao tile-paved salt fields in Tainan, Taiwan at sunset: a grid of shallow square salt pans paved with broken ceramic tiles, each pan a mirror reflecting the burning orange and violet sky, small white cones of harvested salt in neat rows, a salt farmer with a wooden rake silhouetted, a wooden walkway, birds flying home. Hyper-detailed painted clouds, light bloom, lens flare, drifting light particles, cinematic wide shot, emotional, crisp high-contrast anime lighting."
+  }
+}

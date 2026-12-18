@@ -1,0 +1,34 @@
+{
+  "id": "85f277d5-b2b3-4f89-95dc-fc86a9326db0",
+  "file": "HongLin_AIO_00004_restored_upscaled_00001_.png",
+  "taken": "2026-12-19T00:46:36",
+  "width": 2176,
+  "height": 3840,
+  "sizes": [
+    640,
+    960,
+    1280,
+    2048
+  ],
+  "placeholder": "data:image/webp;base64,UklGRqIAAABXRUJQVlA4IJYAAADwAwCdASoOABgAPu1iqU2ppaOiMAgBMB2JQBOmUABVl1xqfFctOPlAAP7aLU34Gl1XRqBl9rIPgwE3y6CXdeXCn+VIa0RD0rjKIiut3C2bnCeSV6XIIS5KEfUDlXckpG58em18HmM+fxGcBYLTV2plo6Z/iOOGsf7TiZvFouTC79kmuSfub7kapsiPXskudf/LfbL7cAA=",
+  "color": "rgb(8 7 7)",
+  "make": "ComfyUI",
+  "model": "",
+  "lens": null,
+  "focal": null,
+  "focal35": null,
+  "aperture": null,
+  "shutter": null,
+  "iso": null,
+  "ev": null,
+  "title": "紅凜",
+  "caption": "",
+  "render": {
+    "tool": "ComfyUI",
+    "prompt": "A vertical 9:16 cinematic poster-style illustration shows a single adult East Asian woman, the original female martial artist Hong Lin, viewed from an extremely low upward angle, as if the camera is placed near thigh level and looking up past her body toward her face. She occupies most of the frame, with her legs and hips enlarged by perspective in the lower foreground, her torso narrowing upward, and her head positioned near the upper third. Her body is angled slightly sideways, with one hand resting near the knot of her wide black belt and the other arm hanging downward along the right edge of the composition. Her posture is relaxed but commanding, shoulders back, chin lifted, and gaze directed downward toward the viewer with a languid, confident expression. She appears to be in her twenties, with a curvy hourglass build, smooth fair-to-warm skin, soft facial features, full lips, defined brows, long lashes, subtle eyeliner, warm blush, glossy rose-toned lipstick, and highlighted cheekbones. Her dark brown eyes are partly lidded, giving her expression a poised, alluring intensity. Her black hair is tied into a high ponytail, with loose strands falling around her face; a carved green jade hairpin pierces the ponytail, and she wears a matching dangling green jade earring.\n\nShe wears a deep burgundy-red sleeveless qipao-inspired martial arts top with a high Mandarin collar, black frog-button closures, fitted seams, and ornate silver-gold phoenix feather embroidery across the chest and shoulders. The fabric has a satin-like sheen with painterly highlights and shadowed folds. A broad black belt wraps around her waist and is tied at the front-right side with fluttering belt tails extending outward. High side slits reveal black fitted martial trousers beneath, rendered with glossy leather-like texture and creases. Black wrist wraps or bracers with red cord details encircle her wrists, reinforcing the martial-arts theme. The clothing and pose emphasize motion, with the belt and garment edges appearing wind-swept.\n\nAt the upper portion of the poster, a huge gold dry-brush English title \"HONG LIN\" stretches horizontally across the dark background and is partially obscured by the character's head. Beneath the gold title, on the left middle side, a large white Traditional Chinese brush-calligraphy title \"紅凜\" is arranged vertically from top to bottom, with rough ink edges, splattered strokes, and strong contrast against the black background. On the right side, small elegant serif English text reads \"RISE LIKE FIRE\", stacked in three lines in muted gold-beige lettering. Below this subtitle is a small red square seal stamp containing stylized Chinese seal-script characters that are visually decorative and difficult to read clearly, functioning like a traditional signature mark.\n\nThe background is a layered collage of black ink splashes, torn parchment-like textures, smoky gray brushwork, and metallic gold accents. Behind the figure, a large golden phoenix illustration spreads across the mid-to-lower background, its wings and feathers blending into the dark ink wash. White plum blossom branches appear along the left edge and lower-right corner, with delicate cream petals and dark branches adding a classical East Asian visual motif. In the distance on the right side, a silhouetted multi-tiered pagoda rises through misty gray atmosphere, partially softened by haze. Gold flecks, brush scratches, and aged paper textures are scattered throughout the scene, creating a dramatic historical-fantasy mood. The color palette is dominated by black, deep red, bronze gold, warm skin tones, and ivory-white blossoms. Lighting is cinematic and high contrast, with warm rim illumination catching the woman’s face, hair, shoulders, silk folds, and belt knot. The overall image resembles a fantasy martial-arts film poster in a semi-realistic anime-inspired painterly style, with detailed skin rendering, glossy fabric texture, dynamic perspective, and poster-grade composition."
+  },
+  "focus": {
+    "x": 61,
+    "y": 5
+  }
+}

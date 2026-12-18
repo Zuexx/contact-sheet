@@ -1,0 +1,30 @@
+{
+  "id": "c93bcc50-5f74-4611-a76b-e090dc2e3cb4",
+  "file": "01_taipei101_shinkai_4K.png",
+  "taken": "2026-12-18T22:36:34",
+  "width": 3840,
+  "height": 2160,
+  "sizes": [
+    640,
+    960,
+    1280,
+    2048
+  ],
+  "placeholder": "data:image/webp;base64,UklGRoYAAABXRUJQVlA4IHoAAABwBACdASoYAA4APu1iqU2ppaOiMAgBMB2JbACdIIp6AAcUkgmH9fqZ1ug4QAD+6TVW6pxJb6Co/XcYo6vnY92meDaaCZRN1piyqt26PuUg33YwimPvdy2amb0uplcG+1+R+oW+B8B/hT0Jj29ryimuG8xTXnk1uNAAAA==",
+  "color": "rgb(4 10 21)",
+  "make": "ComfyUI",
+  "model": "",
+  "lens": null,
+  "focal": null,
+  "focal35": null,
+  "aperture": null,
+  "shutter": null,
+  "iso": null,
+  "ev": null,
+  "title": "台北市·台北101象山夜景",
+  "caption": "",
+  "render": {
+    "tool": "ComfyUI",
+    "prompt": "Anime background art in the style of Makoto Shinkai: the Taipei city skyline at blue-hour dusk seen from the rocky summit of Elephant Mountain, with the tall bamboo-segmented Taipei 101 skyscraper rising in the center, its tiers glowing softly. A vast gradient sky shifts from deep ultramarine overhead to burning orange and pink at the horizon, filled with towering luminous cumulus clouds edged with golden light, a thin crescent moon and the first stars. Below, an ocean of city lights sparkles in thousands of tiny warm and cool points, streets drawn as glowing veins of light. Foreground: dark green subtropical foliage and large boulders catching rim light, a lone silhouetted figure sitting on a rock looking at the city. Hyper-detailed painted clouds, lens flare, soft bloom, light particles drifting in the air, cinematic wide shot, emotional, nostalgic, crisp high-contrast anime lighting."
+  }
+}

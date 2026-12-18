@@ -1,0 +1,30 @@
+{
+  "id": "27a5e10d-ce15-4ad2-9125-4f0e287f603a",
+  "file": "05_alishan_toriyama_4K.png",
+  "taken": "2026-12-18T22:36:37",
+  "width": 3840,
+  "height": 2160,
+  "sizes": [
+    640,
+    960,
+    1280,
+    2048
+  ],
+  "placeholder": "data:image/webp;base64,UklGRqoAAABXRUJQVlA4IJ4AAABQBACdASoYAA4APu1iqU2ppaOiMAgBMB2JbACsAB0/yodVXhObUNkdfpMAAP53wMJpydUwezdBUncT16caX0RJADrTH9jDL9YdD/lJmEBBJzeTP5zNE5ud1KI1/bifS4HansRb3ZteJNY+GfzwbqpvZ6CZLC8EPhj0TXj+wgtQTUSSpgEbDlR9xj/RFBh/yPZqc0Tbyl3/U+eEFMTAAA==",
+  "color": "rgb(71 71 56)",
+  "make": "ComfyUI",
+  "model": "",
+  "lens": null,
+  "focal": null,
+  "focal35": null,
+  "aperture": null,
+  "shutter": null,
+  "iso": null,
+  "ev": null,
+  "title": "嘉義縣·阿里山森林鐵路",
+  "caption": "",
+  "render": {
+    "tool": "ComfyUI",
+    "prompt": "Illustration in the style of Akira Toriyama's color artwork: the Alishan Forest Railway in Taiwan, a cute chunky little red-and-cream mountain train with rounded mechanical details, rivets and a small diesel engine, chugging along a narrow-gauge track that winds and spirals through a forest of gigantic ancient red cypress trees with moss-covered trunks. Beyond the ridge, a vast sea of clouds fills the valleys and distant layered blue-green mountain peaks emerge under a clear sky with the morning sun rising. Clean precise line work, soft airbrushed watercolor coloring, rounded friendly shapes, cheerful pastel palette, charming detailed machinery, wide sweeping view with a sense of fun and adventure, crisp and bright."
+  }
+}
