@@ -4,11 +4,11 @@ use std::path::{Path, PathBuf};
 use tempfile::TempDir;
 
 use super::process::Processed;
-use super::record::PhotoRecord;
+use super::record::{Focus, PhotoRecord};
 use super::render::{Render, RenderTool};
 use super::store::{
     PhotoId, RemoveError, RepoPaths, Step, StoreError, Write, album, clean_leftovers, commit_photo, commit_photo_with,
-    image_bytes, imported, mentions, remove_photo, update_text,
+    image_bytes, imported, mentions, remove_photo, update_focus, update_text,
 };
 
 const ID: &str = "3f2b8c1e-9a4d-4e7f-8b21-6c0d5e9a1f47";
@@ -57,6 +57,7 @@ fn record(id: &str) -> PhotoRecord {
         title: String::new(),
         caption: String::new(),
         render: None,
+        focus: None,
     }
 }
 
@@ -673,4 +674,62 @@ fn json_written_before_renders_existed_reads_and_writes_back_unchanged() {
     let saved = update_text(&r.paths, ID, "", "").expect("update");
     assert_eq!(saved.render, None);
     assert_eq!(std::fs::read_to_string(json_path(&r, ID)).expect("json"), before);
+}
+
+#[test]
+fn update_focus_adds_only_a_focus_field() {
+    let r = repo();
+    commit_photo(&r.paths, processed(ID, [200, 0, 0]), Write::New).expect("commit");
+    let before = std::fs::read_to_string(json_path(&r, ID)).expect("json");
+    assert!(!before.contains("focus"), "{before}");
+
+    let saved = update_focus(&r.paths, ID, Some(Focus { x: 50, y: 20 })).expect("focus");
+
+    assert_eq!(saved.focus, Some(Focus { x: 50, y: 20 }));
+    let after = std::fs::read_to_string(json_path(&r, ID)).expect("json");
+    assert!(after.contains("\"focus\": {\n    \"x\": 50,\n    \"y\": 20\n  }"), "{after}");
+    let mut kept = read_json(&r, ID);
+    kept.focus = None;
+    assert_eq!(kept, serde_json::from_str::<PhotoRecord>(&before).expect("before"));
+}
+
+#[test]
+fn clearing_focus_writes_back_the_original_json() {
+    let r = repo();
+    commit_photo(&r.paths, processed(ID, [200, 0, 0]), Write::New).expect("commit");
+    let before = std::fs::read_to_string(json_path(&r, ID)).expect("json");
+    update_focus(&r.paths, ID, Some(Focus { x: 0, y: 100 })).expect("focus");
+    update_focus(&r.paths, ID, None).expect("clear");
+    assert_eq!(std::fs::read_to_string(json_path(&r, ID)).expect("json"), before);
+}
+
+#[test]
+fn update_focus_rejects_points_outside_the_photo() {
+    let r = repo();
+    commit_photo(&r.paths, processed(ID, [200, 0, 0]), Write::New).expect("commit");
+    let before = std::fs::read_to_string(json_path(&r, ID)).expect("json");
+    for focus in [Focus { x: 101, y: 50 }, Focus { x: 50, y: 255 }] {
+        let err = update_focus(&r.paths, ID, Some(focus)).expect_err("outside");
+        assert!(matches!(err, StoreError::BadFocus { .. }), "{err:?}");
+    }
+    assert_eq!(std::fs::read_to_string(json_path(&r, ID)).expect("json"), before);
+}
+
+#[test]
+fn update_focus_of_missing_photo_is_not_found() {
+    let r = repo();
+    let err = update_focus(&r.paths, ID, None).expect_err("missing");
+    assert!(matches!(err, StoreError::NotFound(_)), "{err:?}");
+}
+
+#[test]
+fn replace_and_title_edits_keep_the_focus() {
+    let r = repo();
+    existing(&r);
+    update_focus(&r.paths, ID, Some(Focus { x: 30, y: 15 })).expect("focus");
+    update_text(&r.paths, ID, "新", "").expect("text");
+    assert_eq!(read_json(&r, ID).focus, Some(Focus { x: 30, y: 15 }));
+    let saved = commit_photo(&r.paths, processed(ID, [0, 0, 200]), Write::Replace).expect("replace");
+    assert_eq!(saved.focus, Some(Focus { x: 30, y: 15 }));
+    assert_eq!(read_json(&r, ID).focus, Some(Focus { x: 30, y: 15 }));
 }

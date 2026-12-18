@@ -163,6 +163,7 @@ fn every_registered_command_is_reachable_through_the_bridge() {
             "choose_repo",
             "list_photos",
             "update_text",
+            "update_focus",
             "remove_photo",
             "photo_image",
             "import_thumbnail",
@@ -340,6 +341,9 @@ fn photo_commands_work_through_the_bridge_and_images_come_back_as_raw_bytes() {
 
     let edited = b.invoke("update_text", serde_json::json!({ "id": id, "title": "標題", "caption": "說明" }));
     assert_eq!(edited.json()["title"], "標題", "{}", edited.body);
+    let focused = b.invoke("update_focus", serde_json::json!({ "id": id, "focus": { "x": 50, "y": 20 } }));
+    assert_eq!(focused.json()["focus"], serde_json::json!({ "x": 50, "y": 20 }), "{}", focused.body);
+    assert_eq!(b.invoke("update_focus", serde_json::json!({ "id": id, "focus": { "x": 101, "y": 0 } })).code, 500);
 
     std::fs::write(repo.0.join("site/src/content/posts/a.md"), format!("![](photo:{id})\n")).unwrap();
     let blocked = b.invoke("remove_photo", serde_json::json!({ "id": id }));

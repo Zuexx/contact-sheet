@@ -8,7 +8,7 @@ use tauri_specta::Event;
 use crate::events;
 use crate::ipc::RawBytes;
 use crate::photo::import::{self, Candidate, ImportJob, ImportSummary, Importing};
-use crate::photo::record::PhotoRecord;
+use crate::photo::record::{Focus, PhotoRecord};
 use crate::photo::store::{self, RemoveError, RepoPaths};
 use crate::posts::{self, PostError, Posts};
 use crate::publish::{self, Change, PublishState};
@@ -154,6 +154,12 @@ pub async fn update_text(
     caption: String,
 ) -> Result<PhotoRecord, String> {
     store::update_text(&active.get()?, &id, &title, &caption).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn update_focus(active: State<'_, ActiveRepo>, id: String, focus: Option<Focus>) -> Result<PhotoRecord, String> {
+    store::update_focus(&active.get()?, &id, focus).map_err(|e| e.to_string())
 }
 
 #[derive(Serialize, specta::Type, Debug, PartialEq, Eq)]

@@ -1,6 +1,7 @@
 ---
 import { frameDigits } from '../lib/cell';
 import { gridSrcset } from '../lib/grid';
+import { focusPosition } from '../lib/focus';
 import { src, type Photo } from '../lib/photos';
 
 interface Props {
@@ -16,7 +17,7 @@ const { href, photo, frame, meta = '', title, eager = false } = Astro.props;
 
 <a class="cell" href={href}>
   <div class="film">
-    <div class:list={['shot', { blank: !photo }]} style={photo ? `background:${photo.color} url(${photo.placeholder}) center/cover` : undefined}>
+    <div class:list={['shot', { blank: !photo }]} style={photo ? `background:${photo.color} url(${photo.placeholder}) ${focusPosition(photo)}/cover;--focus:${focusPosition(photo)}` : undefined}>
       {!photo && <span class="frame-no" aria-hidden="true">{frameDigits(frame)}</span>}
       {photo && (
         <img

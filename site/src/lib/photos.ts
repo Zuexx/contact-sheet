@@ -1,6 +1,11 @@
 import { cameraInfo } from './cameras';
 import { splitRenders, type Render } from './render';
 
+export interface Focus {
+  x: number;
+  y: number;
+}
+
 export interface Photo {
   id: string;
   file: string;
@@ -22,6 +27,7 @@ export interface Photo {
   title: string;
   caption: string;
   render?: Render;
+  focus?: Focus;
 }
 
 const modules = import.meta.glob<Photo>('../data/photos/*.json', { eager: true, import: 'default' });

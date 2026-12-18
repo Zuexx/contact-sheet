@@ -121,4 +121,28 @@ describe("auditPhotos", () => {
       `${ID}/IMG_0001.JPG: not a published size`,
     ]);
   });
+
+  it("passes a focus point inside the photo", () => {
+    for (const focus of [{ x: 0, y: 0 }, { x: 50, y: 20 }, { x: 100, y: 100 }]) {
+      const records = { [`${ID}.json`]: record(ID, { focus }) };
+      assert.deepEqual(auditPhotos(library({ records })), [], JSON.stringify(focus));
+    }
+  });
+
+  it("flags a focus that is not two whole percents", () => {
+    const cases: [unknown, string][] = [
+      [{ x: 101, y: 0 }, "focus x is 101"],
+      [{ x: 50, y: -1 }, "focus y is -1"],
+      [{ x: 12.5, y: 0 }, "focus x is 12.5"],
+      [{ x: "50", y: 0 }, "focus x is 50"],
+      [{ x: 50 }, "focus y is undefined"],
+      [{ x: 50, y: 20, note: "face" }, "focus has unknown field note"],
+      ["50% 20%", "focus is not an object"],
+      [null, "focus is not an object"],
+    ];
+    for (const [focus, problem] of cases) {
+      const records = { [`${ID}.json`]: record(ID, { focus }) };
+      assert.deepEqual(auditPhotos(library({ records })), [`${ID}.json: ${problem}`], JSON.stringify(focus));
+    }
+  });
 });

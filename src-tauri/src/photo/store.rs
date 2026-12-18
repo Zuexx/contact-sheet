@@ -9,7 +9,7 @@ use std::time::SystemTime;
 use serde::Deserialize;
 
 use super::process::{Processed, webp_has_metadata};
-use super::record::{Origin, PhotoRecord};
+use super::record::{Focus, Origin, PhotoRecord};
 
 const TMP: &str = ".tmp-";
 const TMP_OLD: &str = ".tmp-old-";
@@ -117,6 +117,7 @@ pub enum StoreError {
     BadId(String),
     Exists(String),
     NotFound(String),
+    BadFocus { x: u8, y: u8 },
     Metadata(u32),
     Io(io::Error),
     Json(serde_json::Error),
@@ -128,6 +129,7 @@ impl fmt::Display for StoreError {
             Self::BadId(id) => trf!("照片 id 格式不對：{id}", "Invalid photo id: {id}"),
             Self::Exists(id) => trf!("照片已經存在：{id}", "Photo already exists: {id}"),
             Self::NotFound(id) => trf!("找不到照片：{id}", "Photo not found: {id}"),
+            Self::BadFocus { x, y } => trf!("焦點要在照片裡（0–100%）：{x}%, {y}%", "Focus must be inside the photo (0–100%): {x}%, {y}%"),
             Self::Metadata(size) => {
                 trf!("{size} px 的輸出檔帶有 metadata，已取消", "The {size} px output still has metadata; cancelled")
             }
@@ -172,6 +174,7 @@ pub(crate) fn commit_photo_with(
             if let Some(old) = read_existing(paths, &id)? {
                 record.title = old.title;
                 record.caption = old.caption;
+                record.focus = old.focus;
             }
         }
     }
@@ -310,11 +313,25 @@ pub fn clean_leftovers(paths: &RepoPaths) -> io::Result<u32> {
 }
 
 pub fn update_text(paths: &RepoPaths, id: &str, title: &str, caption: &str) -> Result<PhotoRecord, StoreError> {
+    edit_record(paths, id, |record| {
+        record.title = title.to_string();
+        record.caption = caption.to_string();
+    })
+}
+
+pub fn update_focus(paths: &RepoPaths, id: &str, focus: Option<Focus>) -> Result<PhotoRecord, StoreError> {
+    if let Some(f) = focus.filter(|f| !f.is_inside()) {
+        PhotoId::checked(id)?;
+        return Err(StoreError::BadFocus { x: f.x, y: f.y });
+    }
+    edit_record(paths, id, |record| record.focus = focus)
+}
+
+fn edit_record(paths: &RepoPaths, id: &str, change: impl FnOnce(&mut PhotoRecord)) -> Result<PhotoRecord, StoreError> {
     let id = PhotoId::checked(id)?;
     let _writing = one_writer();
     let mut record = read_existing(paths, &id)?.ok_or_else(|| StoreError::NotFound(id.0.clone()))?;
-    record.title = title.to_string();
-    record.caption = caption.to_string();
+    change(&mut record);
     let edit = paths.edit_json(&id);
     fs::write(&edit, to_json(&record)?)?;
     if let Err(e) = fs::rename(&edit, paths.json(&id)) {

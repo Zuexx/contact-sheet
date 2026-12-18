@@ -32,6 +32,23 @@ pub struct PhotoRecord {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[specta(optional)]
     pub render: Option<Render>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[specta(optional)]
+    pub focus: Option<Focus>,
+}
+
+#[derive(Serialize, Deserialize, specta::Type, Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Focus {
+    pub x: u8,
+    pub y: u8,
+}
+
+impl Focus {
+    pub const MAX: u8 = 100;
+
+    pub fn is_inside(self) -> bool {
+        self.x <= Self::MAX && self.y <= Self::MAX
+    }
 }
 
 const JS_SAFE_INTEGER: f64 = 9_007_199_254_740_991.0;

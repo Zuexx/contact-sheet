@@ -8,6 +8,7 @@ import type { RemoveFailure } from "../ipc/bindings";
 import { useAutosave, type Text } from "../hooks/useAutosave";
 import { useClipboard } from "../hooks/useClipboard";
 import { useFlash } from "../hooks/useFlash";
+import { FocusPicker } from "./FocusPicker";
 import { PhotoImage } from "./PhotoImage";
 import type { PostUses } from "../postUse";
 
@@ -70,6 +71,7 @@ export function EditPanel({ photo, preview, onSaved, onRemoved, uses }: Props) {
       <label htmlFor="edit-caption">{tr("說明")}</label>
       <textarea id="edit-caption" className="caption" placeholder={tr("（選填）")} value={text.caption} onChange={(e) => change({ ...text, caption: e.target.value })} onBlur={autosave.flush} />
       {autosave.error !== null && <p className="error">{tr("沒有存到：{error}", { error: autosave.error })}</p>}
+      <FocusPicker photo={photo} onSaved={onSaved} />
       <button className="copy" title={tr("貼進文章就會顯示這張照片")} onClick={onCopy}>
         {copied ? tr("已複製") : tr("複製 {syntax}", { syntax })}
       </button>
