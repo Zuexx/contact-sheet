@@ -1,0 +1,30 @@
+{
+  "id": "a9b93724-b633-4c43-82f7-17c01ddd085a",
+  "file": "HongLin_00004_textfix_upscaled_00002_.png",
+  "taken": "2026-12-18T21:21:44",
+  "width": 2176,
+  "height": 3840,
+  "sizes": [
+    640,
+    960,
+    1280,
+    2048
+  ],
+  "placeholder": "data:image/webp;base64,UklGRqYAAABXRUJQVlA4IJoAAACQBACdASoOABgAPu1iqU2ppaOiMAgBMB2JQBOmUAnANo+aebcyRB4Ctt4iFkAA/tosTqvtJa7rx2OBchzEtGYR9GmfBHFR8w8WJFGu/lcZ0IGc1F2lCnQg/6RWjzUdTTIMJXu8HcJCPv6rHUvXtgO5m39cyRHrHEk0RMeAJMQ59geHeFdqVnpIQVbJ9jYkmuNt61Q8ccEIAAAA",
+  "color": "rgb(7 6 6)",
+  "make": "ComfyUI",
+  "model": "",
+  "lens": null,
+  "focal": null,
+  "focal35": null,
+  "aperture": null,
+  "shutter": null,
+  "iso": null,
+  "ev": null,
+  "title": "紅凜",
+  "caption": "",
+  "render": {
+    "tool": "ComfyUI",
+    "prompt": "Edit only the large vertical white brush-calligraphy title on the left side of Image 1. Replace those two characters with the correct Traditional Chinese characters 紅凜, written top to bottom: the upper character is 紅 (traditional form with the full silk radical 糸 on the left and 工 on the right, not the simplified 红), the lower character is 凜 (two-dot water radical 冫 on the left and 稟 on the right, with correct, complete strokes). Keep the same position, size, white color, bold rough dry-brush calligraphy style and ink-splatter edges as the original title. Keep everything else in Image 1 exactly unchanged: the woman's face, expression, pose, hair, jade hairpin and earrings, crimson qipao top, black sash, black trousers, wrist wraps, the gold HONG LIN title, the RISE LIKE FIRE tagline, the red seal, the phoenix, pagoda, plum blossoms, colors, lighting and composition."
+  }
+}
