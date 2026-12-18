@@ -463,11 +463,9 @@ fn thumbnail_is_the_jpeg_embedded_in_exif() {
 }
 
 #[test]
-fn thumbnail_is_none_without_an_embedded_one() {
+fn thumbnail_is_none_for_what_is_not_a_photo() {
     let r = repo();
-    let plain = r.put("DSC_0001.JPG", &shot("2024:05:01 09:30:00"));
     let text = r.put("notes.txt", b"hello");
-    assert_eq!(thumbnail(&plain), None);
     assert_eq!(thumbnail(&text), None);
     assert_eq!(thumbnail(&r.originals().join("missing.jpg")), None);
     assert_eq!(thumbnail(&r.originals()), None);
@@ -585,4 +583,46 @@ fn an_unreadable_prompt_fails_at_run_too() {
     assert_eq!(summary.failed, 1, "{summary:?}");
     assert!(events.iter().any(|e| matches!(e, ImportEvent::Failed { reason, .. } if reason.contains("easy positive"))), "{events:?}");
     assert_eq!(r.photo_count(), 0);
+}
+
+fn decoded(bytes: &[u8]) -> image::DynamicImage {
+    image::load_from_memory_with_format(bytes, image::ImageFormat::Jpeg).expect("preview is a jpeg")
+}
+
+#[test]
+fn a_png_without_an_embedded_thumbnail_is_shrunk_for_its_preview() {
+    let r = repo();
+    let path = r.put("render.png", &png_rgba(&RgbaImage::from_pixel(1000, 1600, image::Rgba([200, 30, 30, 255])), None));
+    let preview = decoded(&thumbnail(&path).expect("preview"));
+    assert_eq!((preview.width(), preview.height()), (200, 320));
+    let pixel = preview.to_rgb8().get_pixel(100, 160).0;
+    assert!(pixel[0] > 180 && pixel[1] < 60 && pixel[2] < 60, "{pixel:?}");
+}
+
+#[test]
+fn a_jpeg_without_an_embedded_thumbnail_is_shrunk_upright() {
+    let r = repo();
+    let fields = [ascii(Tag::DateTimeOriginal, "2024:05:01 09:30:00"), short(Tag::Orientation, 6)];
+    let path = r.put("DSC_0001.JPG", &jpeg(&solid(800, 400, [10, 10, 10]), &fields, None));
+    let preview = decoded(&thumbnail(&path).expect("preview"));
+    assert_eq!((preview.width(), preview.height()), (160, 320));
+}
+
+#[test]
+fn a_small_photo_is_not_enlarged_for_its_preview() {
+    let r = repo();
+    let path = r.put("DSC_0001.JPG", &shot("2024:05:01 09:30:00"));
+    let preview = decoded(&thumbnail(&path).expect("preview"));
+    assert_eq!((preview.width(), preview.height()), (16, 8));
+}
+
+#[test]
+fn a_heic_without_an_embedded_thumbnail_gets_a_preview() {
+    if !cfg!(any(target_os = "macos", windows)) {
+        return;
+    }
+    let r = repo();
+    let path = r.put("IMG_0001.HEIC", &heic_fixture("portrait.heic"));
+    let preview = decoded(&thumbnail(&path).expect("preview"));
+    assert!(preview.height() > preview.width());
 }

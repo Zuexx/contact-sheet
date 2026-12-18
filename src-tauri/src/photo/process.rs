@@ -27,6 +27,8 @@ const VISIBLE_ALPHA: u8 = 128;
 const LIBVIPS_EXIF_PREFIX: &[u8] = b"Exif\0\0";
 const HEAD: u64 = 256;
 const APPLE: &str = "Apple";
+const PREVIEW: u32 = 320;
+const PREVIEW_QUALITY: u8 = 80;
 const COMFYUI: &str = "ComfyUI";
 
 pub struct Processed {
@@ -163,6 +165,25 @@ pub fn embedded_thumbnail<R: BufRead + Seek>(mut source: R) -> Option<Vec<u8>> {
     let upright = orient(image::load_from_memory_with_format(jpeg, ImageFormat::Jpeg).ok()?, Some(&exif)).into_rgb8();
     let mut out = Vec::new();
     image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, 85).encode_image(&upright).ok()?;
+    Some(out)
+}
+
+pub fn preview(bytes: &[u8]) -> Option<Vec<u8>> {
+    let decoded = decode(bytes).ok()?;
+    let exif = if decoded.upright { None } else { read_exif(bytes, decoded.exif.as_deref()) };
+    let (width, height) = decoded.image.dimensions();
+    let (w, h) = fit_inside(width, height, PREVIEW, false);
+    let small = if (w, h) == (width, height) {
+        decoded.image
+    } else {
+        let mut small = DynamicImage::new(w, h, decoded.image.color());
+        let options = ResizeOptions::new().resize_alg(ResizeAlg::Convolution(FilterType::Bilinear));
+        Resizer::new().resize(&decoded.image, &mut small, &options).ok()?;
+        small
+    };
+    let upright = orient(to_srgb(small, decoded.icc.as_deref()), exif.as_ref()).into_rgb8();
+    let mut out = Vec::new();
+    image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, PREVIEW_QUALITY).encode_image(&upright).ok()?;
     Some(out)
 }
 
