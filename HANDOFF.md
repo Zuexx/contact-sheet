@@ -1,9 +1,26 @@
 # Contact Sheet 交接
 
-## 下一個 session（2026-12-19）
-- 目標：沒有排定的功能。「生成圖依主題分組」三個單元都合了（#76、#77、#78），v0.1.4 已發版（#79）；改主題網址當掉後接著做完（`fix/series-rename-resume`）也合了。等 user 用一陣子再說要改什麼。
+## 下一個 session（2026-12-20，模型：opus）
+- 目標：實作「照片的紅筆圈和瀏覽數」單元 1 `reaction-site`（網站單張頁格號變紅筆圈按鈕、`site/functions/` Pages Functions、D1 表、`photo-ids.json`、`_routes.json`、user 手動步驟寫進 `site/README.md`）。計畫標「審查」：做完 commit、**不開 PR**，交給獨立審查 session。
+- 現況：計畫 PR（`docs/reaction-plan`）合進 main 後開這個 session。沒有開著的 worktree、PR 或分支。上次本機 vitest 541。Cloudflare 上還沒有 D1、`DB` 綁定、`STATS_KEY`（user 在單元 1 合併後自己建）。
+- 下一步：讀計畫 `contact-sheet/docs/plans/2026-12-20-reaction.md`（已查過的前提、做法比較、資料形狀／API／網站、「### 1. `reaction-site`」、user 手動步驟、agent 決定）、規格 `contact-sheet/docs/specs/2026-12-20-reaction-design.md`、小樣 `contact-sheet/design/reaction.html` → 開 worktree `contact-sheet/.claude/worktrees/reaction-site`（分支 `feat/reaction-site`），`pnpm install --frozen-lockfile`、`cd site && npm ci` → 第一步試 `npx wrangler@4 pages dev`（不登入；被擋或要登入就略過，寫進計畫「不一樣的地方 ### 1」）→ 先寫會紅的 `node:test`（`stats.test.ts` 用 `node:sqlite` 當假 D1、`reaction.test.ts`）→ 實作 → `cd site && npm run check`、網站實測（暫存 `site/` 複本建置、和 main 建置比對）、`pnpm build && pnpm test && pnpm lint`、`pnpm e2e:browser` → 計畫補「實作完和上面寫的不一樣的地方 ### 1」、PLAN.md「目前進度」加一行 → commit（`git commit -F <檔>`，`run_in_background`）→ `/next-session --repo contact-sheet --task review --name "紅筆圈 單元1 審查"`（報告寫 `contact-sheet/.decisions/audit-reaction-site.md`）。
+- 已定案（user 2026-12-20，不要再問）：規格全部。要點：只有一種正面記號（小樣 A 紅筆圈格號，不用愛心／讚）；被圈次數公開，0 時只顯示格號；再點一次拿掉；同一個瀏覽器每張一次（`localStorage`，不嚴格）；只在單張頁能圈，格狀卡片不顯示數字；相機照片和生成圖都有；瀏覽＝打開單張頁，同瀏覽器同張一天一次，不算格狀捲動、不算明顯的 bot，不存 IP；瀏覽數只在 app（帶金鑰）看；Cloudflare Pages Functions＋D1 免費方案；**D1、綁定、`STATS_KEY` 由 user 自己在 dashboard 建**。
+- agent 決定、user 沒逐項確認（收尾時列給 user）：規格的（D1 不用 KV、`localStorage` 不用 cookie、一天用台灣時間、門檻 20、移除照片的資料在 app 讀次數時刪）；計畫「和規格不一樣、agent 決定的地方」全部（Function 自己建表、公開 GET 只回被圈數、bot 判斷方式、沒 JS 時 `disabled` 按鈕、金鑰只在產生時給畫面一次、排序不存檔、讀取時機、清單外的列下一次讀才刪）。
+- 注意：
+  - 不要 `wrangler login`（權限太大）、不要自己建 D1 或設 secret、不要碰 Cloudflare dashboard。上個 session 在 scratchpad `npm i -D wrangler` 被 auto mode 擋下；再試一次不行就停，不要繞路。wrangler 不加進 `site/package.json`。
+  - 金鑰絕對不能進 repo（repo 是 public）或網站輸出；`.dev.vars`、`site/.wrangler/` 加進 `.gitignore`。
+  - `site/tsconfig.json` 是 `include: ["**/*"]`，`site/functions/` 會被 `astro check` 檢查：用 `stats.ts` 自己宣告的最小介面，不裝 `@cloudflare/workers-types`。
+  - 網站測試資料在暫存 `site/` 複本做，不要在 repo 的 `site/src/data/photos/` 放測試資料。`site/` 用 npm。
+  - 這台是 Windows：cargo 要 `VCPKG_ROOT=C:/vcpkg VCPKGRS_DYNAMIC=1 CARGO_TARGET_DIR=D:/Labs/ai-projects/contact-sheet/src-tauri/target`、`PATH` 加 `/c/vcpkg/installed/x64-windows/bin`。e2e 在 worktree 要先把 `src-tauri/target` 做成指到 main `src-tauri/target` 的 junction，用完 `(Get-Item <worktree>\src-tauri\target).Delete()`。回 main 編前先 `cargo clean -p contact-sheet --manifest-path src-tauri/Cargo.toml`（LNK1327）。
+  - 清 worktree：PowerShell 先 `Get-ChildItem -LiteralPath "\\?\<worktree>" -Recurse -Force -Attributes ReparsePoint | % { $_.Delete() }`，確認剩 0，再另一條指令 `Remove-Item -LiteralPath "\\?\<worktree 完整路徑>" -Recurse -Force`（字面路徑），`git worktree prune`。
+  - 不要跑 `tsc -b`。不要推 `content`。發版一定先問 user。Home 根目錄的 `cm.txt`、`pr.txt` 不要動。
+
+## 2026-12-20 寫紅筆圈計畫時的紀錄（計畫 PR `docs/reaction-plan`）
+- 結果：計畫 `docs/plans/2026-12-20-reaction.md` 兩個單元（1 `reaction-site` 審查、2 `reaction-app`）＋user 手動步驟。查 Cloudflare 文件：`functions/` 放 Pages 專案根目錄（`site/functions/`）、Git 部署自動帶上；靜態請求不算 Functions 額度（自己放 `_routes.json` 只讓 `/api/*` 叫 Function）；secret 設完要重新部署；`batch()` 是一個交易。讀程式查到 `choose_repo` 會把整個設定蓋掉（加金鑰要改成保留欄位）、`progress.rs` 的 `curl -f` 分不出 401／503、金鑰不能放 argv（用 `curl -K -`）。本機 `wrangler pages dev` 沒驗到（安裝被 auto mode 擋），改由 `node:sqlite` 假 D1 測＋合併後線上驗。下面是這個 session 開始時拿到的交接的重點：目標是照規格寫計畫、不寫程式；注意不要 `wrangler login`、不碰 dashboard、金鑰不進 repo。
+
+## 2026-12-20 單張頁 prompt 樣式、紅筆圈規格、v0.1.5 時的紀錄（已合：#82、#83、#84）
+- 結果：單張頁 prompt 捲動進度線＋複製鍵（#82，user 選小樣 C；剪貼簿實際內容沒驗到，請 user 貼一次確認）；紅筆圈和瀏覽數 grill-me 定案、規格（#83）；v0.1.5 發版（#84，只有 #81 的 app 改動）。
 - 等 user：`post-conflict` e2e 在這台 Windows 上一直失敗（CI 的 e2e-app 過；截圖像點開文章後的重讀和外面寫檔有競爭），要不要查由 user 決定。
-- 注意：這台是 Windows，cargo 要 `VCPKG_ROOT=C:/vcpkg VCPKGRS_DYNAMIC=1 CARGO_TARGET_DIR=D:/Labs/ai-projects/contact-sheet/src-tauri/target`、`PATH` 加 `/c/vcpkg/installed/x64-windows/bin`。在 worktree 用共用的 target 編過之後，回 main 編（例如 `pnpm release`）前先 `cargo clean -p contact-sheet --manifest-path src-tauri/Cargo.toml`，不然 build script 的舊輸出還指著已刪的 worktree，連結時 LNK1327 找不到 `windows-test-manifest.xml`（v0.1.4 踩過）。清 worktree、e2e junction 的做法見下面單元 3 那段。
 
 ## 2026-12-19 主題單元 3 `series-ui` 實作時的紀錄（已合：#78；v0.1.4：#79）
 - 結果：做完、截圖 user 看過，合併 `10d6478`；之後發 v0.1.4。細節見計畫「### 3」和 PLAN.md。user 問「改主題網址當掉後重試說網址已被使用、多一個刪不掉的空主題怎麼辦」，選 A（記事檔＋開 repo 時做完），在 `fix/series-rename-resume` 做（計畫「### 2」最後一條）。下面是這個 session 開始時拿到的交接的重點。
