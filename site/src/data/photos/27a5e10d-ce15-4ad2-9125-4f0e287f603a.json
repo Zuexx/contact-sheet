@@ -26,5 +26,6 @@
   "render": {
     "tool": "ComfyUI",
     "prompt": "Illustration in the style of Akira Toriyama's color artwork: the Alishan Forest Railway in Taiwan, a cute chunky little red-and-cream mountain train with rounded mechanical details, rivets and a small diesel engine, chugging along a narrow-gauge track that winds and spirals through a forest of gigantic ancient red cypress trees with moss-covered trunks. Beyond the ridge, a vast sea of clouds fills the valleys and distant layered blue-green mountain peaks emerge under a clear sky with the morning sun rising. Clean precise line work, soft airbrushed watercolor coloring, rounded friendly shapes, cheerful pastel palette, charming detailed machinery, wide sweeping view with a sense of fun and adventure, crisp and bright."
-  }
+  },
+  "series": "taiwan"
 }

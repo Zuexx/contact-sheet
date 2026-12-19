@@ -26,5 +26,6 @@
   "render": {
     "tool": "ComfyUI",
     "prompt": "Vibrant manga color illustration in the style of Eiichiro Oda: Zhengbin Fishing Harbor in Keelung, Taiwan: a row of tall narrow waterfront houses painted in candy colors — yellow, pink, turquoise, orange, lime — reflected in the calm harbor water, colorful fishing boats with flags moored in front, seagulls, green hills and a lighthouse behind, a lively bustling port town. Thick lively ink outlines, saturated colors, playful exaggerated perspective, giant puffy cumulus clouds, adventurous joyful energy, wide panoramic composition, no text."
-  }
+  },
+  "series": "taiwan"
 }

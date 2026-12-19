@@ -26,5 +26,6 @@
   "render": {
     "tool": "ComfyUI",
     "prompt": "Illustration in the style of Akira Toriyama's color artwork: the historic fan-shaped railway roundhouse in Changhua, Taiwan seen from above: a semicircle of garage bays radiating around a central turntable, a black steam locomotive with red wheels puffing white steam sits on the turntable, several orange and blue Taiwan Railway diesel locomotives parked in the bays drawn as realistic machines with headlights, windshields and handrails, workers in overalls, sunny day. Clean precise line work, soft airbrushed watercolor coloring, accurate realistic mechanical design with detailed rivets, panels and wheels; vehicles are ordinary machines with no faces and no eyes. Cheerful bright palette, wide sweeping view."
-  }
+  },
+  "series": "taiwan"
 }

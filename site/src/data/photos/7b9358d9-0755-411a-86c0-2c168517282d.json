@@ -26,5 +26,6 @@
   "render": {
     "tool": "ComfyUI",
     "prompt": "Anime background art in the style of Makoto Shinkai: Gaomei Wetlands in Taichung, Taiwan at sunset: an endless mirror-like tidal flat reflecting a blazing orange and magenta sky, a long wooden boardwalk stretching into the distance with tiny silhouettes of people, a row of tall white wind turbines along the coastline silhouetted against the setting sun, small crabs and ripples in the foreground. Hyper-detailed painted clouds, light bloom, lens flare, drifting light particles, cinematic wide shot, emotional, crisp high-contrast anime lighting."
-  }
+  },
+  "series": "taiwan"
 }

@@ -26,5 +26,6 @@
   "render": {
     "tool": "ComfyUI",
     "prompt": "Anime background art in the style of Makoto Shinkai: the Jingzaijiao tile-paved salt fields in Tainan, Taiwan at sunset: a grid of shallow square salt pans paved with broken ceramic tiles, each pan a mirror reflecting the burning orange and violet sky, small white cones of harvested salt in neat rows, a salt farmer with a wooden rake silhouetted, a wooden walkway, birds flying home. Hyper-detailed painted clouds, light bloom, lens flare, drifting light particles, cinematic wide shot, emotional, crisp high-contrast anime lighting."
-  }
+  },
+  "series": "taiwan"
 }

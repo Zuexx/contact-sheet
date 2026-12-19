@@ -26,5 +26,6 @@
   "render": {
     "tool": "ComfyUI",
     "prompt": "Vibrant manga color illustration in the style of Eiichiro Oda: Orchid Island (Lanyu) off Taiwan on a blazing summer day, a beach of black volcanic rocks and white sand where traditional Tao (Yami) plank canoes are lined up, their curved bows rising high like wings, painted with bold red, white and black concentric eye and wave patterns. Two canoes paddle out onto an incredibly blue, sparkling ocean where silver flying fish leap in arcs above the waves. Behind rise lush green volcanic mountains with exaggerated rounded shapes, giant towering puffy cumulus clouds, a bright sun, seabirds. Thick lively ink outlines, saturated tropical colors, playful exaggerated perspective, adventurous joyful energy, sense of setting sail on a grand sea voyage, wide panoramic composition, no text."
-  }
+  },
+  "series": "taiwan"
 }

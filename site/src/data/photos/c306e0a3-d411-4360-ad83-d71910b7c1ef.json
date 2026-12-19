@@ -26,5 +26,6 @@
   "render": {
     "tool": "ComfyUI",
     "prompt": "Anime background art in the style of Makoto Shinkai: seen from the ground in Dayuan, Taoyuan, Taiwan at dusk: a large twin-engine passenger jetliner shown in a clear side three-quarter view, nose pitched up, climbing away to the upper right just after takeoff from Taoyuan International Airport, landing gear retracting, white landing lights and red and green navigation lights glowing, no contrails. Below, the traditional irrigation ponds of Taoyuan mirror the sunset sky, rice paddies, power lines, the airport runway lights in the distance. Vast gradient sky from deep blue to burning orange, towering clouds lit gold and violet, a sense of departure and longing. Hyper-detailed painted clouds, light bloom, soft lens flare, cinematic wide shot, emotional, crisp high-contrast anime lighting."
-  }
+  },
+  "series": "taiwan"
 }

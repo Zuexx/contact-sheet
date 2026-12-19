@@ -26,5 +26,6 @@
   "render": {
     "tool": "ComfyUI",
     "prompt": "Illustration in the style of Akira Toriyama's color artwork: Hinoki Village in Chiayi City, Taiwan: a charming neighborhood of restored Japanese-era wooden houses made of dark hinoki cypress with grey tiled roofs and little gardens, an old logging railway locomotive displayed nearby, kids riding bicycles, a cat on a fence, summer afternoon with blue sky. Clean precise line work, soft airbrushed watercolor coloring, rounded friendly shapes, cheerful bright palette, charming details, wide sweeping view, sense of fun and adventure."
-  }
+  },
+  "series": "taiwan"
 }

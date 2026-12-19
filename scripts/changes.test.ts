@@ -72,7 +72,14 @@ describe("contentOnly", () => {
 
   it("名稱開頭相同的別的資料夾不算", () => {
     expect(contentOnly(["site/src/data/photos-old/a.json"], CONTENT)).toBe(false);
-    expect(contentOnly(["site/src/data/photos"], CONTENT)).toBe(false);
+    expect(contentOnly(["site/src/data/photos.json"], CONTENT)).toBe(false);
+  });
+
+  it("主題清單這個檔算純內容，名稱開頭相同的別的檔不算", () => {
+    expect(contentOnly(["site/src/data/series.json"], CONTENT)).toBe(true);
+    expect(contentOnly(["site/src/data/series.json", "site/src/data/photos/a.json"], CONTENT)).toBe(true);
+    expect(contentOnly(["site/src/data/series.jsonx"], CONTENT)).toBe(false);
+    expect(contentOnly(["site/src/data/series.json.bak"], CONTENT)).toBe(false);
   });
 
   it("git 加了引號的路徑不算，寧可多跑檢查", () => {
@@ -85,8 +92,8 @@ describe("readContentPaths", () => {
     expect(readContentPaths("a/b\n\nc/d/\n")).toEqual(["a/b", "c/d"]);
   });
 
-  it("content-paths 就是照片 JSON、照片圖檔、文章三個資料夾", () => {
-    expect(CONTENT).toEqual(["site/src/data/photos", "site/public/photos", "site/src/content/posts"]);
+  it("content-paths 就是照片 JSON、照片圖檔、文章三個資料夾和主題清單", () => {
+    expect(CONTENT).toEqual(["site/src/data/photos", "site/public/photos", "site/src/content/posts", "site/src/data/series.json"]);
   });
 });
 

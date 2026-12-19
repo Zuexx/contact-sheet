@@ -15,7 +15,7 @@ content_only() {
       dir=${dir%/}
       [ -n "$dir" ] || continue
       case "$file" in
-        "$dir"/*) matched=yes; break ;;
+        "$dir"|"$dir"/*) matched=yes; break ;;
       esac
     done < "$paths_file"
     [ "$matched" = yes ] || exit 1

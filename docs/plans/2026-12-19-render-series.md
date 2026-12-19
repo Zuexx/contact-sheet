@@ -179,4 +179,12 @@
 - `/renders/` 每格片邊的格號是主題的兩碼序號（`01`、`02`…，Unknown 也照順序編），`meta` 是「N renders」。
 
 ## 實作完和上面寫的不一樣的地方
-（實作 session 填）
+
+### 1. `series-site`
+- 完全相同的比對三處用同一條規則：「等於清單裡的路徑，或在它底下」，不分清單裡的是檔案還是資料夾（`is_content`、`contentOnly`、pre-commit `"$dir"|"$dir"/*`）。所以原本 `changes.test.ts`「`site/src/data/photos` 本身不算」那一條拿掉、換成 `site/src/data/photos.json` 不算；計畫寫的 `series.json/x` 不算也沒放。git 裡同一個路徑不會同時是檔案又是資料夾，這兩種情況不會出現。
+- `test.yml` 的 `paths-ignore` 一致性測試：資料夾照舊比 `<dir>/**`，檔案（repo 裡 `is_file()`）比它自己。
+- `commit_photo_with` 的 Replace 帶過 `series` 提前到這個單元（`store_tests::replace_keeps_the_series`）：和前提 1 一樣，不帶的話這個單元合進去後、單元 2 之前，用 app 取代一張已標主題的生成圖會把主題弄丟。單元 2 的 `commit_photo(…, series)` 照計畫做，`None` 時 Replace 留舊的已經是這個行為。
+- 主題頁格號是主題內四碼、最舊的是 `0001`（和原本 `/renders/` 平鋪時一樣新到舊排、編號由舊到新）；`/renders/` 標題列改成「N series · M renders · ComfyUI」，主題頁「N renders · 日期範圍」。
+- `SingleFrame.astro` 多一個選填 `home`（中間那個連結），照片頁不傳就照舊連 `/photos/`。
+- 25 張照片 JSON 原本是 CRLF，標主題時照原檔換行寫（`git diff --numstat` 每檔 `2 1`）。
+- 網站實測多做一步：在暫存複本分別建置 `origin/main` 和這個分支，`dist/photos`、`dist/cameras`、`dist/index.html` 完全一樣，`dist/renders/` 底下 27 個 id 資料夾清單一樣，多出來的只有 `dist/series/`。

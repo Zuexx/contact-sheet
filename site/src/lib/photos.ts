@@ -1,5 +1,7 @@
 import { cameraInfo } from './cameras';
 import { splitRenders, type Render } from './render';
+import { groupSeries, type SeriesEntry } from './series';
+import seriesJson from '../data/series.json';
 
 export interface Focus {
   x: number;
@@ -28,12 +30,15 @@ export interface Photo {
   caption: string;
   render?: Render;
   focus?: Focus;
+  series?: string;
 }
 
 const modules = import.meta.glob<Photo>('../data/photos/*.json', { eager: true, import: 'default' });
 
 export const photos: Photo[] = Object.values(modules).sort((a, b) => b.taken.localeCompare(a.taken));
 export const { frames, renders } = splitRenders(photos);
+const seriesEntries: SeriesEntry[] = seriesJson;
+export const seriesList = groupSeries(renders, seriesEntries);
 const byId = new Map(photos.map((p) => [p.id, p]));
 
 export function getPhoto(id: string): Photo {

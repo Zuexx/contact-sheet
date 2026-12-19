@@ -110,6 +110,7 @@ pub fn process(bytes: &[u8], file_name: &str, fallback_time: SystemTime, id: &Ph
         caption: String::new(),
         render,
         focus: None,
+        series: None,
     };
     Ok(Processed { record, images })
 }

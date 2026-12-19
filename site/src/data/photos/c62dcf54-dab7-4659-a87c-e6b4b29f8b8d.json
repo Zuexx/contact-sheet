@@ -26,5 +26,6 @@
   "render": {
     "tool": "ComfyUI",
     "prompt": "Anime background art in the style of Makoto Shinkai: Matsu Islands, Taiwan at night: the bioluminescent 'blue tears' glowing electric blue along the waves breaking on a rocky cove, below the granite stone houses of Qinbi Village stacked on the hillside with warm lit windows, a starry sky with the Milky Way, a small figure standing at the water's edge leaving glowing blue footprints. Hyper-detailed painted clouds, light bloom, lens flare, drifting light particles, cinematic wide shot, emotional, crisp high-contrast anime lighting."
-  }
+  },
+  "series": "taiwan"
 }

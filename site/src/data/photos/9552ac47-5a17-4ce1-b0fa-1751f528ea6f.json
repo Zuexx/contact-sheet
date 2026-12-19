@@ -26,5 +26,6 @@
   "render": {
     "tool": "ComfyUI",
     "prompt": "Vibrant manga color illustration in the style of Eiichiro Oda: aerial view from a high grassy cliff on Qimei Island, Penghu, Taiwan: in the crystal-clear turquoise shallow sea below lie TWO heart-shaped stone fish weirs made of low dark basalt stone walls, one large heart and a smaller heart nested together side by side like a pair of hearts, the stone walls just above the water surface, coral reef patterns visible underwater, grassy basalt cliffs in the foreground, a small fishing boat further out at sea, seabirds circling, dazzling sunshine. Thick lively ink outlines, saturated colors, playful exaggerated perspective, giant puffy cumulus clouds, adventurous joyful energy, wide panoramic composition, no text."
-  }
+  },
+  "series": "taiwan"
 }

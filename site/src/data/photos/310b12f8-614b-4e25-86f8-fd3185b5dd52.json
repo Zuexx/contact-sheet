@@ -26,5 +26,6 @@
   "render": {
     "tool": "ComfyUI",
     "prompt": "Vibrant manga color illustration in the style of Eiichiro Oda: the Dragon and Tiger Pagodas on Lotus Pond in Kaohsiung, Taiwan: two seven-story pagodas with red and yellow tiered roofs. At the base of the left pagoda lies a giant colorful Chinese dragon statue with an open mouth as its entrance. At the base of the right pagoda crouches a giant tiger statue with an open mouth as its entrance: the tiger is an ordinary tiger, orange fur with black stripes, white muzzle, two small rounded furry ears on top of its head, no horns, no antlers, no scales, no spikes and no fins on its back; only the dragon has horns. A zigzag bridge crosses the green lake, lotus leaves, bright tropical sunshine. Thick lively ink outlines, saturated colors, playful exaggerated perspective, giant puffy cumulus clouds, adventurous joyful energy, wide panoramic composition, no text."
-  }
+  },
+  "series": "taiwan"
 }

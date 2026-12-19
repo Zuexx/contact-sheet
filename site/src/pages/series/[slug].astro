@@ -1,0 +1,33 @@
+---
+import Base from '../../layouts/Base.astro';
+import Cell from '../../components/Cell.astro';
+import { seriesList, fmtDate, type Photo } from '../../lib/photos';
+import { pageOf } from '../../lib/render';
+import { dateRange } from '../../lib/series';
+
+export function getStaticPaths() {
+  return seriesList.map(({ slug, name, list }) => ({ params: { slug }, props: { name, list } }));
+}
+
+interface Props { name: string; list: Photo[] }
+const { name, list } = Astro.props;
+---
+
+<Base title={name}>
+  <header class="page-head">
+    <p class="mono">Renders</p>
+    <h1>{name}</h1>
+    <p class="mono">{list.length} renders · {dateRange(list)}</p>
+  </header>
+  <section class="sheet dense">
+    {list.map((p, i) => (
+      <Cell
+        href={pageOf(p)}
+        photo={p}
+        frame={String(list.length - i).padStart(4, '0')}
+        meta={`${fmtDate(p.taken)} · ${p.width}×${p.height}`}
+        eager={i < 12}
+      />
+    ))}
+  </section>
+</Base>

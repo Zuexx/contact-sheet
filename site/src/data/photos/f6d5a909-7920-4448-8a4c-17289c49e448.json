@@ -26,5 +26,6 @@
   "render": {
     "tool": "ComfyUI",
     "prompt": "Illustration in the style of Hirohiko Araki (JoJo's Bizarre Adventure color artwork): the Longteng Bridge ruins in Miaoli, Taiwan: towering broken red-brick arched piers of an old railway bridge standing in a green valley like ancient Roman aqueduct ruins, white tung tree blossoms falling like snow around them, a modern railway bridge in the background. Bold surreal unnatural palette, heavy black cross-hatched shading, thick confident ink outlines, sharp sculptural shadows, dramatic low angle and diagonal composition, fashion-magazine and Renaissance-sculpture aesthetic, intense mysterious atmosphere."
-  }
+  },
+  "series": "taiwan"
 }

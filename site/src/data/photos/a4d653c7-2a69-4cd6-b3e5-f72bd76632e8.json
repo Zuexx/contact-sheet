@@ -26,5 +26,6 @@
   "render": {
     "tool": "ComfyUI",
     "prompt": "Watercolor manga color illustration in the style of Takehiko Inoue's Slam Dunk color artwork: the Taroko Gorge in Hualien, Taiwan: sheer towering grey-and-white marble cliffs rising on both sides of a narrow canyon, a turquoise river rushing over huge boulders below, a red-railed suspension bridge spanning the chasm, a road tunnel carved into the cliff, mist and pine trees on ledges, a young hiker in a t-shirt with a backpack standing on a rock looking up, sunlight slicing into the gorge. Loose confident ink line work with transparent watercolor washes, realistic anatomy and atmosphere, fresh youthful feeling, bright natural light, wide cinematic composition."
-  }
+  },
+  "series": "taiwan"
 }

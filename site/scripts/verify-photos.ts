@@ -5,6 +5,7 @@ import { auditPhotos, type PhotoFiles } from "../src/lib/photo-audit.ts";
 const root = path.resolve(import.meta.dirname, "..");
 const imageRoot = path.join(root, "public/photos");
 const recordRoot = path.join(root, "src/data/photos");
+const seriesFile = path.join(root, "src/data/series.json");
 
 function entries(dir: string): string[] {
   return existsSync(dir) ? readdirSync(dir).filter((name) => !name.startsWith(".")) : [];
@@ -19,6 +20,7 @@ const files: PhotoFiles = {
       .filter((id) => statSync(path.join(imageRoot, id)).isDirectory())
       .map((id) => [id, Object.fromEntries(entries(path.join(imageRoot, id)).map((file) => [file, readFileSync(path.join(imageRoot, id, file))]))]),
   ),
+  series: existsSync(seriesFile) ? readFileSync(seriesFile, "utf8") : null,
 };
 
 const SHOWN = 20;

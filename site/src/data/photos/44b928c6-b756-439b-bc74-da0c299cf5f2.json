@@ -26,5 +26,6 @@
   "render": {
     "tool": "ComfyUI",
     "prompt": "Anime background art in the style of Makoto Shinkai: the summit grasslands of Hehuanshan mountain in Nantou, Taiwan at night: the Milky Way arching brilliantly across a deep blue star-filled sky, rolling ridges covered in dwarf bamboo grass, a sea of clouds below glowing faintly from distant town lights, a winding mountain road with a car's light trail, a small figure with a camera on a tripod, shooting star. Hyper-detailed painted clouds, light bloom, lens flare, drifting light particles, cinematic wide shot, emotional, crisp high-contrast anime lighting."
-  }
+  },
+  "series": "taiwan"
 }

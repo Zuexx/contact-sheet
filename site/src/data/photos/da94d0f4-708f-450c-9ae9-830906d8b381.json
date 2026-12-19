@@ -26,5 +26,6 @@
   "render": {
     "tool": "ComfyUI",
     "prompt": "Anime background art in the style of Makoto Shinkai: the old mountain town of Jiufen in Taiwan on a rainy night, the famous steep narrow stone staircase alley climbing between densely stacked old wooden teahouses with tiled roofs and wooden balconies, hundreds of glowing red paper lanterns hanging in rows above. Rain falls in fine silver streaks, the wet stone steps act as mirrors reflecting the warm red and orange lantern light, puddles with ripples, steam rising from a tea shop window. Through a gap between buildings, the distant dark sea and coastline lights of Keelung under heavy blue-violet clouds. Hyper-detailed environment, intense reflections, raindrop splashes, light bloom and soft glow, small umbrella-holding silhouettes, deep blue and crimson color contrast, cinematic, melancholic, beautiful."
-  }
+  },
+  "series": "taiwan"
 }

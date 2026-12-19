@@ -1,6 +1,9 @@
+import { SERIES_SLUG, UNKNOWN } from "./series.ts";
+
 export interface PhotoFiles {
   records: Record<string, string>;
   images: Record<string, Record<string, Uint8Array>>;
+  series: string | null;
 }
 
 const FIELDS = [
@@ -8,7 +11,9 @@ const FIELDS = [
   "focal", "focal35", "aperture", "shutter", "iso", "ev", "title", "caption",
 ] as const;
 
-const OPTIONAL_FIELDS = ["render", "focus"] as const;
+const OPTIONAL_FIELDS = ["render", "focus", "series"] as const;
+const SERIES_FIELDS: readonly string[] = ["slug", "name", "cover"];
+const SERIES_FILE = "series.json";
 const FOCUS_FIELDS: readonly string[] = ["x", "y"];
 const FOCUS_MAX = 100;
 const RENDER_FIELDS = ["tool", "prompt"];
@@ -69,7 +74,40 @@ function auditRender(name: string, render: unknown): string[] {
   return problems;
 }
 
-function auditRecord(name: string, text: string, images: PhotoFiles["images"]): string[] {
+function auditSeriesEntry(entry: unknown, index: number, seen: Set<string>): string[] {
+  if (!isObject(entry)) return [`${SERIES_FILE}: entry ${index} is not an object`];
+  const slug = String(entry.slug);
+  const problems = Object.keys(entry).filter((key) => !SERIES_FIELDS.includes(key)).map((key) => `${SERIES_FILE}: ${slug} has unknown field ${key}`);
+  if (typeof entry.slug !== "string" || !SERIES_SLUG.test(entry.slug)) problems.push(`${SERIES_FILE}: slug ${slug} is not a-z0-9-`);
+  else if (entry.slug === UNKNOWN) problems.push(`${SERIES_FILE}: slug ${slug} is reserved`);
+  else if (seen.has(entry.slug)) problems.push(`${SERIES_FILE}: slug ${slug} is listed twice`);
+  seen.add(slug);
+  if (typeof entry.name !== "string" || !entry.name.trim()) problems.push(`${SERIES_FILE}: ${slug} has an empty name`);
+  if ("cover" in entry && typeof entry.cover !== "string") problems.push(`${SERIES_FILE}: ${slug} cover is not a string`);
+  return problems;
+}
+
+function auditSeriesList(text: string | null): { slugs: Set<string>; problems: string[] } {
+  const slugs = new Set<string>();
+  if (text === null) return { slugs, problems: [] };
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    return { slugs, problems: [`${SERIES_FILE}: not JSON`] };
+  }
+  if (!Array.isArray(parsed)) return { slugs, problems: [`${SERIES_FILE}: not an array`] };
+  return { slugs, problems: parsed.flatMap((entry, index) => auditSeriesEntry(entry, index, slugs)) };
+}
+
+function auditSeries(name: string, record: Record<string, unknown>, slugs: ReadonlySet<string>): string[] {
+  const series = record.series;
+  if (typeof series !== "string") return [`${name}: series is not a string`];
+  if (!("render" in record)) return [`${name}: series on a photo that is not a render`];
+  return slugs.has(series) ? [] : [`${name}: series ${series} is not in ${SERIES_FILE}`];
+}
+
+function auditRecord(name: string, text: string, images: PhotoFiles["images"], slugs: ReadonlySet<string>): string[] {
   const id = name.replace(/\.json$/, "");
   let parsed: unknown;
   try {
@@ -85,6 +123,7 @@ function auditRecord(name: string, text: string, images: PhotoFiles["images"]): 
   ];
   if ("render" in parsed) problems.push(...auditRender(name, parsed.render));
   if ("focus" in parsed) problems.push(...auditFocus(name, parsed.focus));
+  if ("series" in parsed) problems.push(...auditSeries(name, parsed, slugs));
   if (parsed.id !== id) problems.push(`${name}: id is ${String(parsed.id)}`);
   if ("placeholder" in parsed && !placeholderIsClean(parsed.placeholder)) problems.push(`${name}: placeholder is not a clean WebP`);
   const folder = images[id];
@@ -109,9 +148,11 @@ function auditFolder(id: string, files: Record<string, Uint8Array>, record: stri
   });
 }
 
-export function auditPhotos({ records, images }: PhotoFiles): string[] {
+export function auditPhotos({ records, images, series }: PhotoFiles): string[] {
+  const list = auditSeriesList(series);
   return [
-    ...Object.entries(records).flatMap(([name, text]) => auditRecord(name, text, images)),
+    ...list.problems,
+    ...Object.entries(records).flatMap(([name, text]) => auditRecord(name, text, images, list.slugs)),
     ...Object.entries(images).flatMap(([id, files]) => auditFolder(id, files, records[`${id}.json`])),
   ];
 }

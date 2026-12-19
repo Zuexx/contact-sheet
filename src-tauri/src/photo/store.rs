@@ -175,6 +175,7 @@ pub(crate) fn commit_photo_with(
                 record.title = old.title;
                 record.caption = old.caption;
                 record.focus = old.focus;
+                record.series = old.series;
             }
         }
     }

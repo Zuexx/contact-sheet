@@ -3,7 +3,7 @@ use std::process::Command;
 
 use tempfile::TempDir;
 
-use crate::publish::{CONTENT_PATHS, Change, ChangeKind, pending, unpublished_ids};
+use crate::publish::{CONTENT_PATHS, Change, ChangeKind, is_content, pending, unpublished_ids};
 
 const A: &str = "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d";
 const B: &str = "9f8e7d6c-5b4a-4c3d-9e2f-1a0b9c8d7e6f";
@@ -144,10 +144,28 @@ fn content_only_pull_requests_skip_the_test_workflow() {
         .skip(1)
         .map_while(|l| l.trim().strip_prefix("- "))
         .collect();
-    let expected: Vec<String> = CONTENT_PATHS.iter().map(|p| format!("{p}/**")).collect();
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+    let expected: Vec<String> =
+        CONTENT_PATHS.iter().map(|p| if root.join(p).is_file() { (*p).to_string() } else { format!("{p}/**") }).collect();
     let mut ignored_sorted = ignored.clone();
     ignored_sorted.sort_unstable();
     let mut expected_sorted = expected.clone();
     expected_sorted.sort_unstable();
     assert_eq!(ignored_sorted, expected_sorted, "test.yml pull_request paths-ignore must list exactly publish::CONTENT_PATHS");
+}
+
+#[test]
+fn the_series_list_is_content_but_its_lookalikes_are_not() {
+    assert!(is_content("site/src/data/series.json"));
+    assert!(is_content("site/src/data/photos/x.json"));
+    for path in ["site/src/data/series.json.bak", "site/src/data/series.jsonx", "site/src/data/cameras.json"] {
+        assert!(!is_content(path), "{path}");
+    }
+}
+
+#[test]
+fn a_changed_series_list_is_pending() {
+    let dir = repo_with_photo_a();
+    write(dir.path(), "site/src/data/series.json", "[]\n");
+    assert_eq!(pending(dir.path()).expect("pending"), vec![change("site/src/data/series.json", ChangeKind::Added)]);
 }

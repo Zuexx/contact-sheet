@@ -5,11 +5,11 @@ import { isRender, pageOf, renderLine } from '../lib/render';
 import { getPosts, postPhotos } from '../lib/posts';
 import { placementFor } from '../lib/placement';
 
-interface Props { photo: Photo; newer?: Photo; older?: Photo; index: number }
+interface Props { photo: Photo; newer?: Photo; older?: Photo; index: number; home?: { href: string; label: string } }
 const { photo: p, newer, older, index } = Astro.props;
 const cam = camera(p);
 const render = isRender(p) ? p.render : undefined;
-const home = render ? { href: '/renders/', label: 'Renders' } : { href: `/cameras/${cam.slug}/`, label: cam.name };
+const home = Astro.props.home ?? (render ? { href: '/renders/', label: 'Renders' } : { href: `/cameras/${cam.slug}/`, label: cam.name });
 const placement = placementFor(p);
 const words = Boolean(p.title || p.caption);
 const usedIn = (await getPosts()).filter((post) => postPhotos(post).some((x) => x.id === p.id));

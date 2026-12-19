@@ -11,6 +11,7 @@ on:
       - site/public/photos/**
       - site/src/data/photos/**
       - site/src/content/posts/**
+      - site/src/data/series.json
 
 concurrency:
   group: test-${{ github.ref }}

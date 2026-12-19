@@ -26,5 +26,6 @@
   "render": {
     "tool": "ComfyUI",
     "prompt": "Illustration in the style of Akira Toriyama's color artwork: the white Eluanbi Lighthouse at the southern tip of Taiwan in Kenting, Pingtung: a sturdy white cylindrical lighthouse on a grassy coral headland with tropical palms and pandanus, a realistic white scooter with a brown seat parked on the path, turquoise and deep blue ocean, sailboats, strong sunshine. Clean precise line work, soft airbrushed watercolor coloring, accurate realistic mechanical design with detailed rivets, panels and wheels; vehicles are ordinary machines with no faces and no eyes. Cheerful bright palette, wide sweeping view."
-  }
+  },
+  "series": "taiwan"
 }

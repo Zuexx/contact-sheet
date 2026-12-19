@@ -126,6 +126,7 @@ export type PhotoRecord_Deserialize = {
 	caption: string,
 	render?: Render | null,
 	focus?: Focus | null,
+	series?: string | null,
 };
 
 export type PhotoRecord_Serialize = {
@@ -150,6 +151,7 @@ export type PhotoRecord_Serialize = {
 	caption: string,
 	render?: Render,
 	focus?: Focus,
+	series?: string,
 };
 
 export type PostError = { kind: "Conflict"; text: string; version: string } | { kind: "Unreadable" } | { kind: "Exists" } | { kind: "Locked" } | { kind: "Invalid" } | { kind: "NotFound" } | { kind: "Failed"; message: string };
