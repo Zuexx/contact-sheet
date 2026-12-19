@@ -19,6 +19,7 @@ import { useLibrary } from "./hooks/useLibrary";
 import { useLibraryKeys } from "./hooks/useLibraryKeys";
 import { tr } from "./i18n";
 import { nextAfterRemoval } from "./removal";
+import type { SeriesBook } from "./series";
 import { backToGrid, enterSingle, neighbor, newestFirst, select, type Mode, type View } from "./library";
 
 export default function App() {
@@ -27,6 +28,7 @@ export default function App() {
   const { state } = library;
   const [view, setView] = useState<View>({ mode: "grid", current: null, post: null });
   const importer = useImport(library.reload);
+  const { seriesSaved, seriesRenamed } = library;
   const ready = state.kind === "ready";
   const { refreshPending } = library;
   const postFilesChanged = useCallback(() => void refreshPending(), [refreshPending]);
@@ -63,6 +65,7 @@ export default function App() {
 
   if (state.kind === "loading") return <main className="loading" />;
   if (state.kind === "choose") return <FirstRun error={state.error} onPick={() => void library.pick()} />;
+  const book: SeriesBook = { list: state.series, published: state.publishedSeries, error: state.seriesError, saved: seriesSaved, renamed: seriesRenamed };
 
   const pickMode = (mode: Mode) => {
     if (mode !== "posts" && shown.mode === "posts") void refreshPosts();
@@ -99,16 +102,16 @@ export default function App() {
       />
       <Posts key={state.repo} photos={photos} active={shown.mode === "posts"} current={view.post} jump={jump} outsideEdits={postList.edits} onSelect={selectPost} onFilesChanged={postFilesChanged} />
       {shown.mode === "posts" ? null : shown.mode === "single" && current !== null ? (
-        <Single photos={photos} photo={current} unpublished={state.unpublished} onSelect={choose} onSaved={library.saved} onRemoved={removed} uses={uses} />
+        <Single photos={photos} photo={current} unpublished={state.unpublished} onSelect={choose} onSaved={library.saved} onRemoved={removed} uses={uses} series={book} />
       ) : (
         <div className="library">
           <Grid photos={photos} unpublished={state.unpublished} current={shown.current} onSelect={choose} onOpen={open} />
           {current === null
             ? <aside className="edit empty">{tr("匯入照片後在這裡寫標題和說明")}</aside>
-            : <EditPanel key={current.id} photo={current} preview onSaved={library.saved} onRemoved={removed} uses={uses} />}
+            : <EditPanel key={current.id} photo={current} preview onSaved={library.saved} onRemoved={removed} uses={uses} photos={photos} series={book} />}
         </div>
       )}
-      <ImportDialog api={importer} />
+      <ImportDialog api={importer} series={book} photos={photos} />
       <PublishDialog api={publisher} posts={postList} photoIds={photoIds} />
       <UpdateDialog api={updater} />
     </div>

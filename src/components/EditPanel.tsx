@@ -10,6 +10,8 @@ import { useClipboard } from "../hooks/useClipboard";
 import { useFlash } from "../hooks/useFlash";
 import { FocusPicker } from "./FocusPicker";
 import { PhotoImage } from "./PhotoImage";
+import { SeriesPicker } from "./SeriesPicker";
+import type { SeriesBook } from "../series";
 import type { PostUses } from "../postUse";
 
 interface Props {
@@ -18,9 +20,11 @@ interface Props {
   onSaved(record: Photo): void;
   onRemoved(id: string): void;
   uses: PostUses;
+  photos: readonly Photo[];
+  series: SeriesBook;
 }
 
-export function EditPanel({ photo, preview, onSaved, onRemoved, uses }: Props) {
+export function EditPanel({ photo, preview, onSaved, onRemoved, uses, photos, series }: Props) {
   const [text, setText] = useState<Text>({ title: photo.title, caption: photo.caption });
   const save = useCallback(async ({ title, caption }: Text) => {
     onSaved(await commands.updateText(photo.id, title, caption));
@@ -71,6 +75,7 @@ export function EditPanel({ photo, preview, onSaved, onRemoved, uses }: Props) {
       <label htmlFor="edit-caption">{tr("說明")}</label>
       <textarea id="edit-caption" className="caption" placeholder={tr("（選填）")} value={text.caption} onChange={(e) => change({ ...text, caption: e.target.value })} onBlur={autosave.flush} />
       {autosave.error !== null && <p className="error">{tr("沒有存到：{error}", { error: autosave.error })}</p>}
+      {isRender(photo) && <SeriesPicker photo={photo} photos={photos} book={series} onSaved={onSaved} />}
       <FocusPicker photo={photo} onSaved={onSaved} />
       <button className="copy" title={tr("貼進文章就會顯示這張照片")} onClick={onCopy}>
         {copied ? tr("已複製") : tr("複製 {syntax}", { syntax })}

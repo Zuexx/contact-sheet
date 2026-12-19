@@ -15,6 +15,8 @@ export interface FakePhoto {
   caption?: string;
   model?: string;
   published?: boolean;
+  prompt?: string;
+  series?: string;
 }
 
 const FIXTURE_DIR = join(import.meta.dirname, "fixtures", "photos");
@@ -27,7 +29,7 @@ const git = (dir: string, ...args: string[]) => execFileSync("git", args, { cwd:
 
 export const dataFile = (repo: string, id: string) => join(repo, "site", "src", "data", "photos", `${id}.json`);
 
-type StoredRecord = { title: string; caption: string; width: number; height: number; make: string; lens: string | null; focus?: { x: number; y: number } };
+type StoredRecord = { title: string; caption: string; width: number; height: number; make: string; lens: string | null; focus?: { x: number; y: number }; series?: string };
 
 export function readRecord(repo: string, id: string): StoredRecord {
   return JSON.parse(readFileSync(dataFile(repo, id), "utf8")) as StoredRecord;
@@ -61,7 +63,25 @@ function record(p: FakePhoto) {
     placeholder: "", color: "#333333", make: "RICOH", model: p.model ?? "GR III", lens: null,
     focal: 18.3, focal35: 28, aperture: 5.6, shutter: "1/500", iso: 200, ev: null,
     title: p.title ?? "", caption: p.caption ?? "",
+    ...(p.prompt === undefined ? {} : { make: "ComfyUI", model: "", focal: null, focal35: null, aperture: null, shutter: null, iso: null, render: { tool: "ComfyUI", prompt: p.prompt } }),
+    ...(p.series === undefined ? {} : { series: p.series }),
   };
+}
+
+export interface FakeSeries {
+  slug: string;
+  name: string;
+  cover?: string;
+}
+
+export const seriesFile = (repo: string) => join(repo, "site", "src", "data", "series.json");
+
+export function writeSeries(repo: string, list: readonly FakeSeries[]) {
+  writeFileSync(seriesFile(repo), `${JSON.stringify(list, null, 2)}\n`);
+}
+
+export function readSeries(repo: string): FakeSeries[] {
+  return JSON.parse(readFileSync(seriesFile(repo), "utf8")) as FakeSeries[];
 }
 
 export function makeRepo(photos: readonly FakePhoto[]): string {

@@ -3,6 +3,11 @@ import type { Candidate } from "../ipc/bindings";
 import { fileName, importButton, outcomeOf, tallyEvents, type Choice, type Choices } from "../importPlan";
 import type { ImportApi } from "../hooks/useImport";
 import { useImportThumbnail, usePhotoImage } from "../hooks/usePhotoImage";
+import { useState } from "react";
+import type { Photo } from "../library";
+import { batchHasRenders, seriesMenu, type SeriesBook } from "../series";
+import { SeriesForm } from "./SeriesForms";
+import { NEW_SERIES } from "./SeriesPicker";
 
 function Thumb({ url }: { url: string | null }) {
   return <div className="row-thumb">{url !== null && <img src={url} alt="" />}</div>;
@@ -52,7 +57,29 @@ function status(c: Candidate): string {
   }
 }
 
-function Review({ api }: { api: ImportApi }) {
+function BatchSeries({ api, chosen, book, photos }: { api: ImportApi; chosen: string | null; book: SeriesBook; photos: readonly Photo[] }) {
+  const [creating, setCreating] = useState(false);
+  const menu = seriesMenu(book.list, photos, chosen);
+  return (
+    <div className="batch-series">
+      <span className="series">
+        {tr("主題")}
+        <select className="import-series" value={creating ? NEW_SERIES : chosen ?? ""} disabled={book.error !== null} onChange={(e) => {
+          const v = e.target.value;
+          setCreating(v === NEW_SERIES);
+          if (v !== NEW_SERIES) api.chooseSeries(v === "" ? null : v);
+        }}>
+          {menu.map((m) => <option key={m.slug ?? ""} value={m.slug ?? ""}>{m.label}</option>)}
+          <option value={NEW_SERIES}>{tr("＋ 新主題…")}</option>
+        </select>
+      </span>
+      {book.error !== null && <p className="error">{tr("讀不到主題表，先修好 series.json：{error}", { error: book.error })}</p>}
+      {creating && <SeriesForm book={book} onDone={(slug) => { setCreating(false); api.chooseSeries(slug); }} onCancel={() => setCreating(false)} />}
+    </div>
+  );
+}
+
+function Review({ api, series, photos }: { api: ImportApi; series: SeriesBook; photos: readonly Photo[] }) {
   if (api.state.kind !== "review") return null;
   const { candidates, choices, source } = api.state;
   const button = importButton(candidates, choices);
@@ -73,9 +100,12 @@ function Review({ api }: { api: ImportApi }) {
           </div>
         ))}
       </div>
-      <div className="actions">
-        <button onClick={api.close}>{tr("取消")}</button>
-        <button className="primary" disabled={!button.enabled} onClick={() => void api.run()}>{tr("匯入 {n} 張", { n: button.count })}</button>
+      <div className="ifoot">
+        {batchHasRenders(candidates, choices) ? <BatchSeries api={api} chosen={api.state.series} book={series} photos={photos} /> : <span />}
+        <div className="actions">
+          <button onClick={api.close}>{tr("取消")}</button>
+          <button className="primary" disabled={!button.enabled} onClick={() => void api.run()}>{tr("匯入 {n} 張", { n: button.count })}</button>
+        </div>
       </div>
     </>
   );
@@ -127,7 +157,7 @@ function Progress({ api }: { api: ImportApi }) {
   );
 }
 
-export function ImportDialog({ api }: { api: ImportApi }) {
+export function ImportDialog({ api, series, photos }: { api: ImportApi; series: SeriesBook; photos: readonly Photo[] }) {
   const s = api.state;
   if (s.kind === "closed") return null;
   return (
@@ -141,7 +171,7 @@ export function ImportDialog({ api }: { api: ImportApi }) {
             <div className="actions"><button onClick={api.close}>{tr("關閉")}</button></div>
           </>
         )}
-        <Review api={api} />
+        <Review api={api} series={series} photos={photos} />
         <Progress api={api} />
       </div>
     </div>

@@ -204,3 +204,13 @@
   2. `series.json` 壞掉（合併衝突標記等）時 `list_photos` 整個 500、訊息說「照片 JSON 格式不對」。改成：新的 `StoreError::SeriesJson`，訊息寫明 `site/src/data/series.json`；`list_photos` 照樣回照片，`series` 空、新欄位 `Library.series_error` 帶訊息（`unreadable` 的作法）。寫入（`create` 等）還是先讀檔，壞掉就回錯誤、不覆蓋。`series_error` 在畫面上怎麼顯示留給單元 3。測試 `a_broken_series_file_is_named_in_the_error`、bridge `a_broken_series_file_still_lists_the_photos_and_names_the_file`（舊程式 500）。
   3. Replace 匯入換到別的主題時舊主題的封面沒拿掉。`commit_photo_with` 寫完後，原本有主題而且換了，就在同一把鎖裡 `drop_cover`；`series.json` 寫不了只記 log（照片已經寫好，網站封面退回最新一張也建置得過）。測試 `replace_into_another_series_drops_the_old_cover`、`replace_into_the_same_series_keeps_its_cover`。
   4. 不修：改代號當掉後重試回 `Taken`、留下空的新主題。審查建議的「新代號已在、名稱和封面一樣就當續做」會把兩個本來就不同、剛好同名又都沒封面的主題悄悄合併（名稱不唯一、沒封面很常見），比多一個空主題糟。當掉的窗口只有兩次本機寫檔之間；每個中間狀態網站都建置得過；空主題網站不顯示，單元 3 的介面可以改名；沒改到的照片可以 `assign`。
+
+### 3. `series-ui`
+- 前端純函式都在 `src/series.ts`：`seriesSlugProblem`、`seriesMenu`、`isCover`、`batchHasRenders`、`moveSeries`、`SeriesBook`（清單、已發布代號、錯誤、`saved`／`renamed`）。網址輸入整理沿用 `postSlug.ts` 的 `tidySlugInput`，沒有另寫。
+- 新建和改名共用一個表單 `SeriesForms.tsx` 的 `SeriesForm`（編輯欄和匯入視窗都用），錯誤訊息 `seriesErrorText` 照 `SeriesError` 的種類寫人話；已發布時網址欄唯讀、提示「已經發布，網址不能改」。
+- 「改名…」是封面那一列的按鈕（不在選單裡）；「再按一次改回最新一張」的提示放在那一列下面。
+- 選單依名稱 `localeCompare` 排；張數只算生成圖（相機照片不算進 Unknown）。匯入視窗的主題選單只列名稱、不列張數；預設 Unknown（不指定）；批次裡沒有選了新增／取代的生成圖時不顯示，`run` 送 `null`。
+- 改網址後照片 JSON 在後端跟著改，畫面的照片清單原本還是舊代號（e2e 抓到：選單等不到「Posters（1）」）。`useLibrary` 多 `seriesRenamed`，用 `moveSeries` 換掉記憶體裡的代號、那些照片標成待發布。
+- `series_error`（`series.json` 讀不了）：選單下面紅字「讀不到主題表，先修好 series.json：〈錯誤〉」，選單停用；這時主題表是空的，照片已經指的代號照樣顯示在選單（用代號當名稱，不會誤顯示成 Unknown），封面和改名那一列不出現（沒有主題資料可以改）。
+- commit 訊息：`series.json` 有變時多「更新主題」（`Tally.series`）。
+- e2e `series`：fixture 用 `makeRepo` 的假照片，`FakePhoto` 多 `prompt`（變生成圖）和 `series`；`e2e/repo.ts` 多 `writeSeries`／`readSeries`。流程照計畫，另外加 `series.json` 壞掉那一段。8 張截圖 user 看過說可以。
