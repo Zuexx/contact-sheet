@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prompt 捲軸和複製鍵小樣</title>
+<meta name="claude:search" content="三種長 prompt 捲軸樣式並排比較的小樣：片邊齒孔捲軸、細捲軸加百分比、左邊進度線。每一欄上面有複製 prompt 的小圖示，按了會變成打勾。深色底、等寬字，像底片印樣網站的單張照片頁旁欄。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#0d0d0c;--bg-2:#161615;--fg:#e9e6df;--fg-dim:#8c8a84;--accent:#e5532d;--mono:'JetBrains Mono',ui-monospace,Consolas,monospace;--sans:system-ui,'Noto Sans TC',sans-serif}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.55 var(--sans);overflow-x:clip}
+header{max-width:1240px;margin:0 auto;padding:32px 20px 8px}
+h1{font-size:clamp(26px,4vw,40px);line-height:1.1;margin:0 0 8px;font-weight:700}
+header p{margin:0;color:var(--fg-dim);max-width:62ch}
+main{max-width:1240px;margin:0 auto;padding:20px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:28px}
+section{display:grid;grid-template-rows:auto 540px;gap:12px}
+section>h2{margin:0;font-size:17px;font-weight:600}
+section>h2 small{display:block;font-weight:400;color:var(--fg-dim);font-size:14px;margin-top:2px}
+.side{display:flex;flex-direction:column;justify-content:flex-end;height:540px;padding:18px;background:linear-gradient(180deg,#1b1a18,#0d0d0c 70%);border:1px solid #232220}
+.hud{margin:0;font:400 0.7rem/1.8 var(--mono);color:var(--fg-dim);display:flex;gap:.9em;letter-spacing:.04em}
+.hud b{font-weight:600;color:var(--fg)}
+.side h3{margin:1rem 0 0;font-size:1.2rem}
+.side .cap{margin:.5rem 0 0;color:var(--fg-dim);font-size:15px}
+.ph{display:flex;align-items:center;justify-content:space-between;margin-top:1rem;font:400 .68rem/1 var(--mono);color:var(--fg-dim);letter-spacing:.08em}
+.ph .meta{display:flex;gap:.8em}
+.copy{display:inline-flex;align-items:center;gap:.45em;height:30px;padding:0 .55em;margin-right:-.55em;background:none;border:0;color:var(--fg-dim);font:inherit;letter-spacing:inherit;cursor:pointer}
+.copy:hover{color:var(--fg)}
+.copy:focus-visible{outline:1px solid var(--accent);outline-offset:2px}
+.copy svg{width:15px;height:15px}
+.copy .ok{display:none;color:var(--accent)}
+.copy.done .ok{display:block}.copy.done .ic{display:none}
+.copy.done .lbl{color:var(--accent)}
+.box{position:relative;min-height:0;margin-top:.5rem;display:flex}
+pre{margin:0;flex:1;font:.8rem/1.6 var(--mono);color:var(--fg-dim);white-space:pre-wrap;overflow-wrap:anywhere;overflow-y:auto;min-height:0}
+.box:not(.end) pre{-webkit-mask-image:linear-gradient(to bottom,#000 calc(100% - 3.2em),transparent);mask-image:linear-gradient(to bottom,#000 calc(100% - 3.2em),transparent)}
+
+.a pre,.c pre{scrollbar-width:none}
+.a pre::-webkit-scrollbar,.c pre::-webkit-scrollbar{display:none}
+.a pre{padding-right:16px}
+.rail{position:absolute;top:0;bottom:0;right:0;width:9px;cursor:pointer;
+  background:
+    linear-gradient(90deg,transparent 0 3px,color-mix(in srgb,var(--fg) 22%,transparent) 3px 6px,transparent 6px) 0 2px/9px 9px repeat-y}
+.thumb{position:absolute;left:0;right:0;background:var(--accent);border-radius:1px;touch-action:none;cursor:grab}
+.thumb::after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,transparent 0 3px,var(--bg) 3px 6px,transparent 6px) 0 2px/9px 9px repeat-y;opacity:.55}
+.a .ph .pos{color:var(--accent)}
+
+.b pre{padding-right:10px;scrollbar-width:thin;scrollbar-color:var(--accent) color-mix(in srgb,var(--fg) 8%,transparent)}
+.b pre::-webkit-scrollbar{width:4px}
+.b pre::-webkit-scrollbar-track{background:color-mix(in srgb,var(--fg) 8%,transparent)}
+.b pre::-webkit-scrollbar-thumb{background:var(--accent)}
+.b .pos{min-width:4ch;text-align:right;color:var(--accent)}
+
+.c pre{padding-left:14px}
+.c .box::before{content:'';position:absolute;left:0;top:0;bottom:0;width:1px;background:color-mix(in srgb,var(--fg) 18%,transparent)}
+.c .box::after{content:'';position:absolute;left:-1px;top:0;width:3px;height:calc(var(--p,0) * 100%);background:var(--accent);transition:height .08s linear}
+.c .ph .pos{color:var(--accent)}
+
+footer{max-width:1240px;margin:0 auto;padding:4px 20px 40px;color:var(--fg-dim);font-size:14px}
+@media (prefers-reduced-motion:reduce){.c .box::after{transition:none}}
+</style>
+</head>
+<body>
+<header>
+  <h1>長 prompt 的捲軸和複製鍵</h1>
+  <p>寬螢幕直幅照片頁的旁欄，三種捲軸樣式，複製鍵都一樣。滾動、拖拉捲軸、按「複製」試試看，然後告訴我選哪一個。</p>
+</header>
+<main id="cols"></main>
+<footer>prompt 是範例文字。手機版和橫幅照片的 prompt 不捲動，只有複製鍵。</footer>
+
+<script>
+{
+const prompt = `cinematic street photograph of a narrow alley in Jiufen, Taiwan, at blue hour, rain-slick stone steps reflecting rows of red paper lanterns, steam rising from a tea house doorway, an old woman in a navy raincoat climbing the stairs with a bamboo umbrella, shallow depth of field, 35mm film look, Kodak Portra 400 color palette, soft halation around the lantern light, fine grain, slightly lifted blacks, gentle teal shadows and warm highlights,
+
+composition: low angle from the bottom of the stairs, leading lines of the railing pulling the eye up toward the mountain fog, the sea barely visible between rooftops in the far background, layered depth with foreground drops on the lens,
+
+details: hand-painted shop signs in traditional Chinese characters, tin roofs with moss, tangled power lines, a stray cat sheltering under a scooter seat, puddles with ripples, a vending machine glowing pale green, laundry hanging from a second floor window, potted plants lined along the steps,
+
+lighting: mixed practical light from lanterns and shop windows, ambient cool skylight, subtle rim light on the umbrella edge, wet surfaces catching specular highlights, no harsh flash,
+
+mood: quiet, nostalgic, slightly melancholic, the feeling of the last tourists leaving before the shops close, documentary honesty rather than postcard perfection,
+
+camera: Leica M6, Summicron 35mm f/2 wide open, 1/60s, handheld, natural vignetting, slight motion blur on the falling rain,
+
+quality: highly detailed, realistic textures, accurate perspective, natural skin tones, no text artifacts, no watermark, no oversaturation, no HDR look, no plastic skin, no extra limbs, no distorted architecture,
+
+style references: Fan Ho's light and shadow, Saul Leiter's color through wet glass, Wong Kar-wai's neon melancholy, contemporary Taiwanese street photography zines printed on uncoated paper`;
+
+const cols = [
+  { k: 'a', name: 'A　片邊捲軸', note: '捲軸畫成底片的齒孔，拖的那一段是橘紅色。旁邊寫第幾行。' },
+  { k: 'b', name: 'B　細捲軸＋百分比', note: '原生捲軸變細、橘紅色，上面一排寫捲到幾 %。最保守。' },
+  { k: 'c', name: 'C　左邊進度線', note: '沒有捲軸，左邊一條細線跟著捲動長出橘紅色。最安靜。' },
+];
+
+const copyIcon = '<svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M3.5 10.5h-1v-8h8v1"/></svg><svg class="ok" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 8.5l3 3 7-7"/></svg>';
+const esc = (s) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
+document.getElementById('cols').innerHTML = cols.map((c) => `
+<section class="${c.k}">
+  <h2>${c.name}<small>${c.note}</small></h2>
+  <div class="side">
+    <p class="hud"><b>ComfyUI · 1080×1920</b></p>
+    <p class="hud"><span>2026.12.18 21:40</span><span>No.0031</span></p>
+    <h3>九份，雨停之前</h3>
+    <p class="cap">最後一批遊客下山的時候。</p>
+    <div class="ph"><span class="meta"><span>PROMPT</span><span>${prompt.length.toLocaleString()} 字</span>${c.k === 'c' ? '' : '<span class="pos"></span>'}</span>
+      <button class="copy" type="button" aria-label="複製 prompt">${copyIcon}<span class="lbl">複製</span></button></div>
+    <div class="box"><pre tabindex="0">${esc(prompt)}</pre>${c.k === 'a' ? '<div class="rail"><div class="thumb"></div></div>' : ''}</div>
+  </div>
+</section>`).join('');
+
+const lineH = (pre) => parseFloat(getComputedStyle(pre).lineHeight);
+
+for (const sec of document.querySelectorAll('section')) {
+  const k = sec.className;
+  const box = sec.querySelector('.box');
+  const pre = sec.querySelector('pre');
+  const pos = sec.querySelector('.pos');
+  const rail = sec.querySelector('.rail');
+  const thumb = sec.querySelector('.thumb');
+
+  const update = () => {
+    const max = pre.scrollHeight - pre.clientHeight;
+    const p = max > 0 ? pre.scrollTop / max : 1;
+    box.classList.toggle('end', p > 0.995);
+    box.style.setProperty('--p', p.toFixed(4));
+    if (k === 'b' && pos) pos.textContent = `${Math.round(p * 100)}%`;
+    if (k === 'a') {
+      const total = Math.round(pre.scrollHeight / lineH(pre));
+      const first = Math.round(pre.scrollTop / lineH(pre)) + 1;
+      pos.textContent = `L${first}/${total}`;
+      const rh = rail.clientHeight;
+      const th = Math.max(28, rh * pre.clientHeight / pre.scrollHeight);
+      thumb.style.height = `${th}px`;
+      thumb.style.top = `${p * (rh - th)}px`;
+      rail.hidden = max <= 0;
+    }
+  };
+  pre.addEventListener('scroll', update, { passive: true });
+  const ro = new ResizeObserver(update);
+  ro.observe(pre);
+
+  if (rail) {
+    let drag = null;
+    thumb.addEventListener('pointerdown', (e) => {
+      drag = { y: e.clientY, top: pre.scrollTop };
+      thumb.setPointerCapture(e.pointerId);
+      e.preventDefault();
+    });
+    thumb.addEventListener('pointermove', (e) => {
+      if (!drag) return;
+      const ratio = (pre.scrollHeight - pre.clientHeight) / (rail.clientHeight - thumb.offsetHeight);
+      pre.scrollTop = drag.top + (e.clientY - drag.y) * ratio;
+    });
+    thumb.addEventListener('pointerup', () => { drag = null; });
+    rail.addEventListener('pointerdown', (e) => {
+      if (e.target !== rail) return;
+      pre.scrollBy({ top: (e.clientY < thumb.getBoundingClientRect().top ? -1 : 1) * pre.clientHeight * 0.9 });
+    });
+  }
+
+  const btn = sec.querySelector('.copy');
+  const lbl = btn.querySelector('.lbl');
+  btn.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(pre.textContent);
+      btn.classList.add('done');
+      lbl.textContent = '已複製';
+    } catch {
+      lbl.textContent = '複製不了';
+    }
+    setTimeout(() => { btn.classList.remove('done'); lbl.textContent = '複製'; }, 1600);
+  });
+}
+}
+</script>
+</body>
+</html>

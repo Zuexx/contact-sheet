@@ -54,7 +54,22 @@ const usedIn = (await getPosts()).filter((post) => postPhotos(post).some((x) => 
           {p.caption && <p class="caption">{p.caption}</p>}
         </div>
       )}
-      {render && <pre class="prompt">{render.prompt}</pre>}
+      {render && (
+        <div class="prompt-box">
+          <p class="prompt-head hud">
+            <span>Prompt</span>
+            <span>{[...render.prompt].length.toLocaleString('en-US')} 字</span>
+            <button class="copy" type="button" aria-label="複製 prompt">
+              <svg class="copy-icon" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" /><path d="M3.5 10.5h-1v-8h8v1" /></svg>
+              <svg class="copied-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3 3 7-7" /></svg>
+              <span class="copy-label">複製</span>
+            </button>
+          </p>
+          <div class="prompt-track">
+            <pre class="prompt" tabindex="0">{render.prompt}</pre>
+          </div>
+        </div>
+      )}
       {usedIn.length > 0 && (
         <p class="mono used">出現在：{usedIn.map((post, i) => <>{i > 0 && ' / '}<a href={`/posts/${post.id}/`}>{post.data.title}</a></>)}</p>
       )}
@@ -75,6 +90,44 @@ const usedIn = (await getPosts()).filter((post) => postPhotos(post).some((x) => 
     if (a) location.href = a.href;
   }
   document.addEventListener('keydown', goToPagerLinkForArrowKey);
+
+  function trackPromptScroll(track: HTMLElement) {
+    const pre = track.querySelector('pre');
+    if (!pre) return;
+    const update = () => {
+      const room = pre.scrollHeight - pre.clientHeight;
+      const progress = room > 1 ? pre.scrollTop / room : 1;
+      track.classList.toggle('scrolls', room > 1);
+      track.classList.toggle('at-end', progress > 0.995);
+      track.style.setProperty('--progress', progress.toFixed(4));
+    };
+    pre.addEventListener('scroll', update, { passive: true });
+    new ResizeObserver(update).observe(pre);
+  }
+
+  function copyPromptOnClick(button: HTMLButtonElement) {
+    const pre = button.closest('.prompt-box')?.querySelector('pre');
+    const label = button.querySelector('.copy-label');
+    if (!pre || !label) return;
+    let reset = 0;
+    button.addEventListener('click', async () => {
+      clearTimeout(reset);
+      try {
+        await navigator.clipboard.writeText(pre.textContent ?? '');
+        button.classList.add('copied');
+        label.textContent = '已複製';
+      } catch {
+        label.textContent = '複製不了';
+      }
+      reset = window.setTimeout(() => {
+        button.classList.remove('copied');
+        label.textContent = '複製';
+      }, 1600);
+    });
+  }
+
+  document.querySelectorAll<HTMLElement>('.prompt-track').forEach(trackPromptScroll);
+  document.querySelectorAll<HTMLButtonElement>('.prompt-box .copy').forEach(copyPromptOnClick);
 </script>
 
 <style>
@@ -85,13 +138,60 @@ const usedIn = (await getPosts()).filter((post) => postPhotos(post).some((x) => 
   .words h1 { margin: 1rem 0 0; font-size: 1.2rem; font-weight: 700; }
   .caption { margin: 0.5rem 0 0; color: var(--fg-dim); }
   .used { margin-top: 1rem; text-transform: none; }
+  .prompt-box { margin-top: 1rem; display: flex; flex-direction: column; min-height: 0; }
+  .prompt-head { gap: 0.9em; align-items: center; letter-spacing: 0.08em; }
+  .prompt-head > span:first-child { text-transform: uppercase; }
+  .copy {
+    margin: 0 -0.55em 0 auto;
+    height: 30px;
+    padding: 0 0.55em;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45em;
+    border: 0;
+    background: none;
+    color: var(--fg-dim);
+    font: inherit;
+    letter-spacing: inherit;
+    cursor: pointer;
+  }
+  .copy:hover { color: var(--fg); }
+  .copy:focus-visible { outline: 1px solid var(--accent); outline-offset: 2px; }
+  .copy svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.3; }
+  .copied-icon, .copy.copied .copy-icon { display: none; }
+  .copy.copied .copied-icon { display: block; color: var(--accent); stroke-width: 1.6; }
+  .copy.copied .copy-label { color: var(--accent); }
+  .below-right .copy { margin: 0 0 0 0.6em; }
+  .aside-left .copy { margin: 0 0 0 0.6em; }
+
+  .prompt-track { position: relative; display: flex; min-height: 0; margin-top: 0.4rem; }
   .prompt {
-    margin: 1rem 0 0;
+    flex: 1;
+    min-height: 0;
+    margin: 0;
     font: 0.8rem/1.6 var(--mono);
     color: var(--fg-dim);
     white-space: pre-wrap;
     overflow-wrap: anywhere;
     text-align: left;
+  }
+  .prompt:focus-visible { outline: 1px solid color-mix(in srgb, var(--accent) 60%, transparent); outline-offset: 4px; }
+  .prompt-track.scrolls .prompt { padding-left: 14px; scrollbar-width: none; }
+  .prompt-track.scrolls .prompt::-webkit-scrollbar { display: none; }
+  .prompt-track.scrolls:not(.at-end) .prompt {
+    mask-image: linear-gradient(to bottom, #000 calc(100% - 3.2em), transparent);
+  }
+  .prompt-track.scrolls::before, .prompt-track.scrolls::after { content: ''; position: absolute; top: 0; }
+  .prompt-track.scrolls::before { left: 0; bottom: 0; width: 1px; background: color-mix(in srgb, var(--fg) 18%, transparent); }
+  .prompt-track.scrolls::after {
+    left: -1px;
+    width: 3px;
+    height: calc(var(--progress, 0) * 100%);
+    background: var(--accent);
+    transition: height 0.08s linear;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .prompt-track.scrolls::after { transition: none; }
   }
 
   .below-right figcaption { margin-left: auto; text-align: right; }
@@ -117,7 +217,7 @@ const usedIn = (await getPosts()).filter((post) => postPhotos(post).some((x) => 
       flex-direction: column;
       justify-content: flex-end;
     }
-    .single.portrait .prompt { min-height: 0; overflow-y: auto; }
+    .single.portrait .prompt { overflow-y: auto; }
     .aside-right, .portrait.overlay {
       grid-template-columns: min(calc(100% - 20.5rem), calc((100dvh - 12rem) * var(--ratio))) 18rem;
     }
