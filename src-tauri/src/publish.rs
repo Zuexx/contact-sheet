@@ -6,7 +6,8 @@ use serde::Serialize;
 
 use crate::photo::store::PhotoId;
 
-pub const CONTENT_PATHS: [&str; 3] = ["site/src/data/photos", "site/public/photos", "site/src/content/posts"];
+pub const CONTENT_PATHS: [&str; 4] =
+    ["site/src/data/photos", "site/public/photos", "site/src/content/posts", "site/src/data/series.json"];
 
 const DATA_PREFIX: &str = "site/src/data/photos/";
 const IMAGES_PREFIX: &str = "site/public/photos/";
@@ -131,8 +132,8 @@ fn contains(repo: &Path, ancestor: &str, descendant: &str) -> bool {
     git(repo, &["merge-base", "--is-ancestor", ancestor, descendant]).is_ok()
 }
 
-fn is_content(path: &str) -> bool {
-    CONTENT_PATHS.iter().any(|dir| path.strip_prefix(dir).is_some_and(|rest| rest.starts_with('/')))
+pub(crate) fn is_content(path: &str) -> bool {
+    CONTENT_PATHS.iter().any(|content| path.strip_prefix(content).is_some_and(|rest| rest.is_empty() || rest.starts_with('/')))
 }
 
 fn outside(repo: &Path) -> Result<Vec<String>, String> {

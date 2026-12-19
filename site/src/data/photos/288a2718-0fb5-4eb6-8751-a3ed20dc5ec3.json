@@ -26,5 +26,6 @@
   "render": {
     "tool": "ComfyUI",
     "prompt": "Watercolor manga color illustration in the style of Takehiko Inoue's Slam Dunk color artwork: Waiao Beach in Yilan, Taiwan at sunrise: the turtle-shaped Guishan Island on the horizon silhouetted against a golden sky, high school surfers carrying surfboards walking across the dark sand toward rolling waves, one surfer riding a wave, sea spray glittering, a coastal railway line behind the beach with a train passing. Loose confident ink line work with transparent watercolor washes, realistic anatomy and atmosphere, fresh youthful summer feeling, bright natural light, wide cinematic composition."
-  }
+  },
+  "series": "taiwan"
 }

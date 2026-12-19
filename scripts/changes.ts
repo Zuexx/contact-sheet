@@ -10,7 +10,7 @@ export function readContentPaths(text: string): string[] {
 }
 
 export function contentOnly(changed: string[], contentPaths: string[]): boolean {
-  return changed.length > 0 && changed.every((file) => contentPaths.some((dir) => file.startsWith(`${dir}/`)));
+  return changed.length > 0 && changed.every((file) => contentPaths.some((path) => file === path || file.startsWith(`${path}/`)));
 }
 
 export type CiEvent = {

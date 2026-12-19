@@ -58,6 +58,7 @@ fn record(id: &str) -> PhotoRecord {
         caption: String::new(),
         render: None,
         focus: None,
+        series: None,
     }
 }
 
@@ -732,4 +733,46 @@ fn replace_and_title_edits_keep_the_focus() {
     let saved = commit_photo(&r.paths, processed(ID, [0, 0, 200]), Write::Replace).expect("replace");
     assert_eq!(saved.focus, Some(Focus { x: 30, y: 15 }));
     assert_eq!(read_json(&r, ID).focus, Some(Focus { x: 30, y: 15 }));
+}
+
+fn with_series(r: &Repo) -> String {
+    let mut p = processed(ID, [200, 0, 0]);
+    p.record.render = Some(Render { tool: RenderTool::ComfyUI, prompt: "塔".to_string() });
+    commit_photo(&r.paths, p, Write::New).expect("commit");
+    let plain = std::fs::read_to_string(json_path(r, ID)).expect("json");
+    let tagged = format!("{},\n  \"series\": \"taiwan\"\n}}\n", plain.trim_end().trim_end_matches('}').trim_end());
+    std::fs::write(json_path(r, ID), &tagged).expect("write tagged");
+    tagged
+}
+
+#[test]
+fn title_edit_keeps_the_series_and_every_other_byte() {
+    let r = repo();
+    let before = with_series(&r);
+    update_text(&r.paths, ID, "高雄", "").expect("update");
+    let after = std::fs::read_to_string(json_path(&r, ID)).expect("json");
+    let differing: Vec<(&str, &str)> = before.lines().zip(after.lines()).filter(|(a, b)| a != b).collect();
+    assert_eq!(differing, vec![("  \"title\": \"\",", "  \"title\": \"高雄\",")]);
+    assert_eq!(before.lines().count(), after.lines().count());
+}
+
+#[test]
+fn focus_edit_keeps_the_series() {
+    let r = repo();
+    let before = with_series(&r);
+    update_focus(&r.paths, ID, Some(Focus { x: 40, y: 10 })).expect("focus");
+    update_focus(&r.paths, ID, None).expect("clear");
+    assert_eq!(std::fs::read_to_string(json_path(&r, ID)).expect("json"), before);
+    assert_eq!(read_json(&r, ID).series.as_deref(), Some("taiwan"));
+}
+
+#[test]
+fn replace_keeps_the_series() {
+    let r = repo();
+    with_series(&r);
+    let mut p = processed(ID, [0, 0, 200]);
+    p.record.render = Some(Render { tool: RenderTool::ComfyUI, prompt: "塔".to_string() });
+    let saved = commit_photo(&r.paths, p, Write::Replace).expect("replace");
+    assert_eq!(saved.series.as_deref(), Some("taiwan"));
+    assert_eq!(read_json(&r, ID).series.as_deref(), Some("taiwan"));
 }

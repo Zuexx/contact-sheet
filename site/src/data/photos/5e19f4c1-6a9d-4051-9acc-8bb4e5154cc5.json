@@ -26,5 +26,6 @@
   "render": {
     "tool": "ComfyUI",
     "prompt": "Illustration in the style of Akira Toriyama's color artwork: Nanliao Harbor coastline in Hsinchu City, Taiwan on a very windy sunny day: dozens of big colorful kites shaped like fish, octopus and dragons flying high above a long seaside boardwalk and grassy park, a row of white wind turbines along the coast, people riding ordinary bicycles and a few small real-looking cars and scooters parked by the road, families holding kite strings, waves sparkling, blue sky with a few round clouds. Clean precise line work, soft airbrushed watercolor coloring, accurate realistic mechanical design with detailed rivets, panels and wheels; vehicles are ordinary machines with no faces and no eyes. Cheerful bright palette, wide sweeping view."
-  }
+  },
+  "series": "taiwan"
 }

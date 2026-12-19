@@ -67,7 +67,7 @@ fn files_in_head(repo: &Path) -> Vec<String> {
 }
 
 #[test]
-fn commits_only_the_three_content_folders() {
+fn commits_only_the_content_paths() {
     let f = fixture();
     add_photo_b(&f.repo);
     write(&f.repo, "site/src/content/posts/new.md", "new\n");
@@ -384,4 +384,18 @@ fn a_merged_content_branch_that_was_rewritten_upstream_is_safely_replaced() {
     let sha = run(&f.repo, &["rev-parse", "HEAD"]);
     publish::push(&f.repo).expect("merged content can be replaced");
     assert_eq!(run(&f.origin, &["rev-parse", "content"]), sha);
+}
+
+#[test]
+fn a_series_list_change_alone_is_published() {
+    let f = fixture();
+    write(&f.repo, "site/src/data/series.json", "[]\n");
+    write(&f.repo, "HANDOFF.md", "notes\n");
+    let before = publish::state(&f.repo).expect("state");
+    assert_eq!(before.outside, vec!["HANDOFF.md".to_string()]);
+    publish::commit(&f.repo, "更新主題").expect("commit");
+    assert_eq!(files_in_head(&f.repo), vec!["site/src/data/series.json".to_string()]);
+    let after = publish::state(&f.repo).expect("state");
+    assert_eq!(after.changes, vec![]);
+    assert_eq!(after.outside, vec!["HANDOFF.md".to_string()]);
 }

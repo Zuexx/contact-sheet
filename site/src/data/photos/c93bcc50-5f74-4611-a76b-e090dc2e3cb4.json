@@ -26,5 +26,6 @@
   "render": {
     "tool": "ComfyUI",
     "prompt": "Anime background art in the style of Makoto Shinkai: the Taipei city skyline at blue-hour dusk seen from the rocky summit of Elephant Mountain, with the tall bamboo-segmented Taipei 101 skyscraper rising in the center, its tiers glowing softly. A vast gradient sky shifts from deep ultramarine overhead to burning orange and pink at the horizon, filled with towering luminous cumulus clouds edged with golden light, a thin crescent moon and the first stars. Below, an ocean of city lights sparkles in thousands of tiny warm and cool points, streets drawn as glowing veins of light. Foreground: dark green subtropical foliage and large boulders catching rim light, a lone silhouetted figure sitting on a rock looking at the city. Hyper-detailed painted clouds, lens flare, soft bloom, light particles drifting in the air, cinematic wide shot, emotional, nostalgic, crisp high-contrast anime lighting."
-  }
+  },
+  "series": "taiwan"
 }

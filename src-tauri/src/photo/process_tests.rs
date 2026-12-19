@@ -317,6 +317,7 @@ fn record_fields_match_site_photo_type() {
     assert_eq!(json_keys(&run(&jpeg(&solid(16, 8, [1, 2, 3]), &[], None)).record), required);
     let mut full = run(&comfy_png("tower")).record;
     full.focus = Some(super::record::Focus { x: 50, y: 20 });
+    full.series = Some("taiwan".to_string());
     assert_eq!(json_keys(&full), every);
 }
 

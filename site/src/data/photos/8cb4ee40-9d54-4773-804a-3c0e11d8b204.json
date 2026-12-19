@@ -26,5 +26,6 @@
   "render": {
     "tool": "ComfyUI",
     "prompt": "Illustration in the style of Hirohiko Araki (JoJo's Bizarre Adventure color artwork): a traditional Kinmen Wind Lion God (fengshiye) stone statue at the entrance of a village in Kinmen, Taiwan, drawn realistically: a stocky upright standing lion figure about two meters tall carved from grey granite, on a low stone pedestal, oversized head with bulging round eyes, flat nose and a wide toothy grin, short body and short legs, both front paws held against its chest, a faded red cloth cape tied around its neck fluttering in the strong northeast wind, incense burner at its feet, behind it a village of traditional Minnan red-brick houses with curved swallowtail roofs, windswept grass and sand. Bold surreal unnatural palette, heavy black cross-hatched shading, thick confident ink outlines, sharp shadows, dramatic low angle, intense mysterious atmosphere."
-  }
+  },
+  "series": "taiwan"
 }

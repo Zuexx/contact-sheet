@@ -72,6 +72,20 @@ describe("pre-commit", { timeout: SUBPROCESS_TIMEOUT_MS }, () => {
     expect(result.status).toBe(0);
   });
 
+  it("只改主題清單的 commit 不跑 pnpm check，名稱像它的別的檔照舊跑", () => {
+    const { git, write } = repoWithHook();
+    write("site/src/data/series.json", "[]\n");
+    git("add", "-A");
+    const only = git("commit", "-m", "更新主題");
+    expect(only.stderr).not.toContain("pnpm check 跑了");
+    expect(only.status).toBe(0);
+    write("site/src/data/series.jsonx", "[]\n");
+    git("add", "-A");
+    const lookalike = git("commit", "-m", "像主題清單");
+    expect(lookalike.stderr).toContain("pnpm check 跑了");
+    expect(lookalike.status).not.toBe(0);
+  });
+
   it("content-paths 是 CRLF（Windows 的 autocrlf 取出來會這樣）也認得", () => {
     const { git, write } = repoWithHook();
     write(".github/content-paths", "site/src/data/photos\r\nsite/public/photos\r\nsite/src/content/posts\r\n");

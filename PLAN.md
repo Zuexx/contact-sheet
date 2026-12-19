@@ -81,6 +81,7 @@ zuexx 的照片與文字。一個 repo 兩個部分：
 - 2026-12-19 直幅單張頁的長 prompt 不再撐高版面（分支 `fix/prompt-overflow`）：寬螢幕（≥ 900px）直幅的旁欄高度跟著圖，prompt 在欄內捲動。實測直幅生成圖 `85f277d5`（4,010 字的 prompt）：旁欄 1,079 px＝圖高，prompt 2,519 px 在 1,023 px 的框內捲動
 - 2026-12-19 生成圖依主題分組 grill-me 定案（規格 `docs/specs/2026-12-19-render-series-design.md`，小樣 `design/series.html` user 選 A 下拉選單）：`series.json` 主題表＋照片 JSON 選填 `series`；`/renders/` 一個主題一格封面、主題頁 `/series/<slug>/`、單張頁 ← → 在主題內；app 生成圖編輯欄選主題／新主題／改名／設封面，匯入視窗整批套用；現有 25 張標 `taiwan`
 - 2026-12-19 生成圖依主題分組實作計畫 `docs/plans/2026-12-19-render-series.md`：3 個單元（1 `series-site` 網站分組、主題頁、`series.json`、25 張標 `taiwan`、發布範圍；2 `series-store` 後端（審查）；3 `series-ui` app 編輯欄和匯入視窗）。查到 `is_content`、`scripts/changes.ts`、pre-commit 只認資料夾，`series.json` 要加完全相同的比對；`PhotoRecord.series` 提前到單元 1，免得 app 改標題弄丟主題
+- 2026-12-19 主題單元 1 `series-site`（分支 `feat/series-site`）：網站 `/renders/` 一個主題一格封面（Unknown 最後）、主題頁 `/series/<slug>/`（名稱、張數、日期範圍）、單張頁 ← → 在主題內、中間連回主題頁；`site/src/data/series.json`（`taiwan`／台灣各縣市）、25 張標 `taiwan`；`photo-audit` 檢查 `series.json` 和照片 `series`；Rust `PhotoRecord.series`（改標題、焦點、取代都保留）；`series.json` 進發布範圍（`is_content`、`content-paths`、`test.yml`、`changes.ts`、pre-commit 認得單一檔案）。實測 `/photos/`、`/cameras/` 建置結果和 main 完全一樣、27 個 `/renders/<id>/` 都在
 
 ## 待辦
 - app 文章編輯器也能改關於頁 `site/src/pages/about.md`（user 2026-12-10：先不做，不在發布的三個資料夾內、不能放照片）

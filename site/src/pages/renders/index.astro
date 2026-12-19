@@ -1,22 +1,22 @@
 ---
 import Base from '../../layouts/Base.astro';
 import Cell from '../../components/Cell.astro';
-import { renders, fmtDate } from '../../lib/photos';
-import { pageOf } from '../../lib/render';
+import { renders, seriesList } from '../../lib/photos';
 ---
 
 <Base title="Renders">
   <header class="page-head">
     <h1>Renders</h1>
-    <p class="mono">{renders.length} renders · ComfyUI · 新到舊</p>
+    <p class="mono">{seriesList.length} series · {renders.length} renders · ComfyUI</p>
   </header>
-  <section class="sheet dense">
-    {renders.map((p, i) => (
+  <section class="sheet">
+    {seriesList.map((g, i) => (
       <Cell
-        href={pageOf(p)}
-        photo={p}
-        frame={String(renders.length - i).padStart(4, '0')}
-        meta={`${fmtDate(p.taken)} · ${p.width}×${p.height}`}
+        href={`/series/${g.slug}/`}
+        photo={g.cover}
+        frame={String(i + 1).padStart(2, '0')}
+        meta={`${g.list.length} renders`}
+        title={g.name}
         eager={i < 12}
       />
     ))}

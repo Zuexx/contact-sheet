@@ -1,15 +1,17 @@
 ---
 import SingleFrame from '../../components/SingleFrame.astro';
-import { renders, type Photo } from '../../lib/photos';
+import { seriesList, type Photo } from '../../lib/photos';
 
 export async function getStaticPaths() {
-  return renders.map((photo, i) => ({
-    params: { id: photo.id },
-    props: { photo, newer: renders[i - 1], older: renders[i + 1], index: renders.length - i },
-  }));
+  return seriesList.flatMap(({ slug, name, list }) =>
+    list.map((photo, i) => ({
+      params: { id: photo.id },
+      props: { photo, newer: list[i - 1], older: list[i + 1], index: list.length - i, home: { href: `/series/${slug}/`, label: name } },
+    })),
+  );
 }
 
-interface Props { photo: Photo; newer?: Photo; older?: Photo; index: number }
+interface Props { photo: Photo; newer?: Photo; older?: Photo; index: number; home: { href: string; label: string } }
 ---
 
 <SingleFrame {...Astro.props} />

@@ -35,6 +35,9 @@ pub struct PhotoRecord {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[specta(optional)]
     pub focus: Option<Focus>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[specta(optional)]
+    pub series: Option<String>,
 }
 
 #[derive(Serialize, Deserialize, specta::Type, Clone, Copy, Debug, PartialEq, Eq)]

@@ -32,6 +32,7 @@ function library(over: Partial<PhotoFiles> = {}): PhotoFiles {
   return {
     records: { [`${ID}.json`]: record(ID) },
     images: { [ID]: { "640.webp": CLEAN, "960.webp": CLEAN, "1280.webp": CLEAN } },
+    series: null,
     ...over,
   };
 }
@@ -62,7 +63,7 @@ describe("auditPhotos", () => {
   });
 
   it("passes an empty library", () => {
-    assert.deepEqual(auditPhotos({ records: {}, images: {} }), []);
+    assert.deepEqual(auditPhotos({ records: {}, images: {}, series: null }), []);
   });
 
   it("flags an image carrying metadata", () => {
@@ -144,5 +145,46 @@ describe("auditPhotos", () => {
       const records = { [`${ID}.json`]: record(ID, { focus }) };
       assert.deepEqual(auditPhotos(library({ records })), [`${ID}.json: ${problem}`], JSON.stringify(focus));
     }
+  });
+});
+
+describe("auditPhotos series", () => {
+  const RENDER = { make: "ComfyUI", model: "", render: { tool: "ComfyUI", prompt: "a tower" } };
+  const TAIWAN = JSON.stringify([{ slug: "taiwan", name: "台灣各縣市" }]);
+  const withSeries = (extra: Record<string, unknown>, series: string | null = TAIWAN) =>
+    auditPhotos(library({ records: { [`${ID}.json`]: record(ID, extra) }, series }));
+
+  it("passes a render in a listed series and a list with a cover", () => {
+    assert.deepEqual(withSeries({ ...RENDER, series: "taiwan" }), []);
+    assert.deepEqual(withSeries(RENDER, JSON.stringify([{ slug: "taiwan", name: "台灣", cover: ID }, { slug: "tokyo-2", name: "Tokyo" }])), []);
+    assert.deepEqual(withSeries(RENDER, "[]"), []);
+  });
+
+  it("flags a series on something that is not a render", () => {
+    assert.deepEqual(withSeries({ series: "taiwan" }), [`${ID}.json: series on a photo that is not a render`]);
+  });
+
+  it("flags a series that is missing or not a string", () => {
+    assert.deepEqual(withSeries({ ...RENDER, series: "tokyo" }), [`${ID}.json: series tokyo is not in series.json`]);
+    assert.deepEqual(withSeries({ ...RENDER, series: 3 }), [`${ID}.json: series is not a string`]);
+    assert.deepEqual(withSeries({ ...RENDER, series: "taiwan" }, null), [`${ID}.json: series taiwan is not in series.json`]);
+  });
+
+  it("flags a series list in the wrong shape", () => {
+    const cases: [string, string][] = [
+      ["{", "series.json: not JSON"],
+      [JSON.stringify({ slug: "taiwan", name: "x" }), "series.json: not an array"],
+      [JSON.stringify(["taiwan"]), "series.json: entry 0 is not an object"],
+      [JSON.stringify([{ slug: "taiwan", name: "x", note: "y" }]), "series.json: taiwan has unknown field note"],
+      [JSON.stringify([{ slug: "Taiwan", name: "x" }]), "series.json: slug Taiwan is not a-z0-9-"],
+      [JSON.stringify([{ slug: "a--b", name: "x" }]), "series.json: slug a--b is not a-z0-9-"],
+      [JSON.stringify([{ slug: 7, name: "x" }]), "series.json: slug 7 is not a-z0-9-"],
+      [JSON.stringify([{ slug: "unknown", name: "x" }]), "series.json: slug unknown is reserved"],
+      [JSON.stringify([{ slug: "taiwan", name: "x" }, { slug: "taiwan", name: "y" }]), "series.json: slug taiwan is listed twice"],
+      [JSON.stringify([{ slug: "taiwan", name: "  " }]), "series.json: taiwan has an empty name"],
+      [JSON.stringify([{ slug: "taiwan" }]), "series.json: taiwan has an empty name"],
+      [JSON.stringify([{ slug: "taiwan", name: "x", cover: 12 }]), "series.json: taiwan cover is not a string"],
+    ];
+    for (const [text, problem] of cases) assert.deepEqual(withSeries(RENDER, text), [problem], text);
   });
 });
