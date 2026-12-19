@@ -50,7 +50,7 @@ export function useImport(onImported: () => Promise<void>): ImportApi {
       setState((s) => (s.kind === "running" ? { ...s, events: [...s.events, payload] } : s));
     });
     try {
-      const summary = await commands.runImport(jobs);
+      const summary = await commands.runImport(jobs, null);
       setState((s) => (s.kind === "running" ? { kind: "finished", source, candidates, jobs, events: s.events, summary } : s));
     } catch (e) {
       setState({ kind: "failed", error: message(e) });

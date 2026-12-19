@@ -82,6 +82,7 @@ zuexx 的照片與文字。一個 repo 兩個部分：
 - 2026-12-19 生成圖依主題分組 grill-me 定案（規格 `docs/specs/2026-12-19-render-series-design.md`，小樣 `design/series.html` user 選 A 下拉選單）：`series.json` 主題表＋照片 JSON 選填 `series`；`/renders/` 一個主題一格封面、主題頁 `/series/<slug>/`、單張頁 ← → 在主題內；app 生成圖編輯欄選主題／新主題／改名／設封面，匯入視窗整批套用；現有 25 張標 `taiwan`
 - 2026-12-19 生成圖依主題分組實作計畫 `docs/plans/2026-12-19-render-series.md`：3 個單元（1 `series-site` 網站分組、主題頁、`series.json`、25 張標 `taiwan`、發布範圍；2 `series-store` 後端（審查）；3 `series-ui` app 編輯欄和匯入視窗）。查到 `is_content`、`scripts/changes.ts`、pre-commit 只認資料夾，`series.json` 要加完全相同的比對；`PhotoRecord.series` 提前到單元 1，免得 app 改標題弄丟主題
 - 2026-12-19 主題單元 1 `series-site`（分支 `feat/series-site`）：網站 `/renders/` 一個主題一格封面（Unknown 最後）、主題頁 `/series/<slug>/`（名稱、張數、日期範圍）、單張頁 ← → 在主題內、中間連回主題頁；`site/src/data/series.json`（`taiwan`／台灣各縣市）、25 張標 `taiwan`；`photo-audit` 檢查 `series.json` 和照片 `series`；Rust `PhotoRecord.series`（改標題、焦點、取代都保留）；`series.json` 進發布範圍（`is_content`、`content-paths`、`test.yml`、`changes.ts`、pre-commit 認得單一檔案）。實測 `/photos/`、`/cameras/` 建置結果和 main 完全一樣、27 個 `/renders/<id>/` 都在
+- 2026-12-19 主題單元 2 `series-store` 實作完（分支 `feat/series-store`，等審查）：`photo/series.rs` 建立／改名（沒發布才能改代號，三步、照片跟著改）／設封面／指定主題，`published` 看 `origin/main` 的 `series.json`；`commit_photo` 多 `series`（只寫生成圖、鎖裡檢查代號）、移除照片拿掉封面、Replace 保留主題；`scan` 回 `render`、`run_import` 多 `series`；`Library` 多 `series`／`published_series`，指令 `create_series`／`rename_series`／`set_series_cover`／`set_series`。series 20、import 多 2、bridge 多 1 個測試
 
 ## 待辦
 - app 文章編輯器也能改關於頁 `site/src/pages/about.md`（user 2026-12-10：先不做，不在發布的三個資料夾內、不能放照片）

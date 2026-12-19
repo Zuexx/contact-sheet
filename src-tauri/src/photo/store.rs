@@ -51,6 +51,14 @@ impl RepoPaths {
         self.root.join("site/src/data/cameras.json")
     }
 
+    pub fn series_json(&self) -> PathBuf {
+        self.root.join("site/src/data/series.json")
+    }
+
+    pub(crate) fn series_tmp(&self) -> PathBuf {
+        self.root.join("site/src/data/.tmp-series.json")
+    }
+
     fn json(&self, id: &PhotoId) -> PathBuf {
         self.data_dir().join(format!("{}.json", id.0))
     }
@@ -92,7 +100,7 @@ impl PhotoId {
         &self.0
     }
 
-    fn checked(s: &str) -> Result<Self, StoreError> {
+    pub(crate) fn checked(s: &str) -> Result<Self, StoreError> {
         Self::parse(s).ok_or_else(|| StoreError::BadId(s.to_string()))
     }
 }
@@ -119,6 +127,7 @@ pub enum StoreError {
     NotFound(String),
     BadFocus { x: u8, y: u8 },
     Metadata(u32),
+    NoSeries(String),
     Io(io::Error),
     Json(serde_json::Error),
 }
@@ -133,6 +142,7 @@ impl fmt::Display for StoreError {
             Self::Metadata(size) => {
                 trf!("{size} px 的輸出檔帶有 metadata，已取消", "The {size} px output still has metadata; cancelled")
             }
+            Self::NoSeries(slug) => trf!("找不到主題：{slug}", "Series not found: {slug}"),
             Self::Io(e) => trf!("讀寫檔案失敗：{e}", "File error: {e}"),
             Self::Json(e) => trf!("照片 JSON 格式不對：{e}", "Invalid photo JSON: {e}"),
         };
@@ -152,18 +162,25 @@ impl From<serde_json::Error> for StoreError {
     }
 }
 
-pub fn commit_photo(paths: &RepoPaths, p: Processed, mode: Write) -> Result<PhotoRecord, StoreError> {
-    commit_photo_with(paths, p, mode, &mut |_| Ok(()))
+pub fn commit_photo(paths: &RepoPaths, p: Processed, mode: Write, series: Option<&str>) -> Result<PhotoRecord, StoreError> {
+    commit_photo_with(paths, p, mode, series, &mut |_| Ok(()))
 }
 
 pub(crate) fn commit_photo_with(
     paths: &RepoPaths,
     p: Processed,
     mode: Write,
+    series: Option<&str>,
     hook: &mut impl FnMut(Step) -> io::Result<()>,
 ) -> Result<PhotoRecord, StoreError> {
     let id = PhotoId::checked(&p.record.id)?;
     let _writing = one_writer();
+    let series = series.filter(|_| p.record.render.is_some());
+    if let Some(slug) = series
+        && !super::series::read(paths)?.iter().any(|s| s.slug == slug)
+    {
+        return Err(StoreError::NoSeries(slug.to_string()));
+    }
     recover(paths, &id)?;
     let exists = paths.json(&id).exists() || paths.image_dir(&id).exists();
     let mut record = p.record;
@@ -178,6 +195,9 @@ pub(crate) fn commit_photo_with(
                 record.series = old.series;
             }
         }
+    }
+    if let Some(slug) = series {
+        record.series = Some(slug.to_string());
     }
 
     let mut swapped = false;
@@ -223,7 +243,7 @@ fn stage(
     }
     hook(Step::Verified)?;
 
-    fs::write(paths.staged_json(id), to_json(record)?)?;
+    fs::write(paths.staged_json(id), to_json(record, false)?)?;
     hook(Step::JsonStaged)?;
 
     let current = paths.image_dir(id);
@@ -310,6 +330,10 @@ pub fn clean_leftovers(paths: &RepoPaths) -> io::Result<u32> {
             cleaned += 1;
         }
     }
+    if paths.series_tmp().exists() {
+        remove_file_if_exists(&paths.series_tmp())?;
+        cleaned += 1;
+    }
     Ok(cleaned)
 }
 
@@ -330,16 +354,41 @@ pub fn update_focus(paths: &RepoPaths, id: &str, focus: Option<Focus>) -> Result
 
 fn edit_record(paths: &RepoPaths, id: &str, change: impl FnOnce(&mut PhotoRecord)) -> Result<PhotoRecord, StoreError> {
     let id = PhotoId::checked(id)?;
-    let _writing = one_writer();
-    let mut record = read_existing(paths, &id)?.ok_or_else(|| StoreError::NotFound(id.0.clone()))?;
-    change(&mut record);
-    let edit = paths.edit_json(&id);
-    fs::write(&edit, to_json(&record)?)?;
-    if let Err(e) = fs::rename(&edit, paths.json(&id)) {
+    let writing = one_writer();
+    edit_while_writing(&writing, paths, &id, |record| {
+        change(record);
+        Ok(())
+    })
+}
+
+pub(crate) fn edit_while_writing<E: From<StoreError>>(
+    _writing: &MutexGuard<'static, ()>,
+    paths: &RepoPaths,
+    id: &PhotoId,
+    change: impl FnOnce(&mut PhotoRecord) -> Result<(), E>,
+) -> Result<PhotoRecord, E> {
+    let text = match fs::read_to_string(paths.json(id)) {
+        Ok(text) => text,
+        Err(e) if e.kind() == io::ErrorKind::NotFound => return Err(StoreError::NotFound(id.0.clone()).into()),
+        Err(e) => return Err(StoreError::from(e).into()),
+    };
+    let mut record: PhotoRecord = serde_json::from_str(&text).map_err(StoreError::from)?;
+    change(&mut record)?;
+    let edit = paths.edit_json(id);
+    let write = || -> Result<(), StoreError> {
+        fs::write(&edit, to_json(&record, text.contains("\r\n"))?)?;
+        fs::rename(&edit, paths.json(id))?;
+        Ok(())
+    };
+    if let Err(e) = write() {
         let _ = fs::remove_file(&edit);
         return Err(e.into());
     }
     Ok(record)
+}
+
+pub(crate) fn read_record(paths: &RepoPaths, id: &PhotoId) -> Result<Option<PhotoRecord>, StoreError> {
+    read_existing(paths, id)
 }
 
 #[derive(Debug)]
@@ -350,7 +399,7 @@ pub enum RemoveError {
 
 pub fn remove_photo(paths: &RepoPaths, id: &str) -> Result<(), RemoveError> {
     let id = PhotoId::checked(id).map_err(RemoveError::Failed)?;
-    let _writing = one_writer();
+    let writing = one_writer();
     let json = paths.json(&id);
     let images = paths.image_dir(&id);
     if !json.exists() && !images.exists() {
@@ -360,6 +409,7 @@ pub fn remove_photo(paths: &RepoPaths, id: &str) -> Result<(), RemoveError> {
     if !posts.is_empty() {
         return Err(RemoveError::Blocked { posts });
     }
+    super::series::drop_cover(&writing, paths, &id).map_err(RemoveError::Failed)?;
     remove_file_if_exists(&json).and_then(|()| remove_dir_if_exists(&images)).map_err(|e| RemoveError::Failed(e.into()))
 }
 
@@ -465,8 +515,12 @@ fn read_existing(paths: &RepoPaths, id: &PhotoId) -> Result<Option<PhotoRecord>,
     }
 }
 
-fn to_json(record: &PhotoRecord) -> Result<String, serde_json::Error> {
-    Ok(serde_json::to_string_pretty(record)? + "\n")
+fn to_json(record: &PhotoRecord, crlf: bool) -> Result<String, serde_json::Error> {
+    Ok(with_line_ends(serde_json::to_string_pretty(record)? + "\n", crlf))
+}
+
+pub(crate) fn with_line_ends(text: String, crlf: bool) -> String {
+    if crlf { text.replace('\n', "\r\n") } else { text }
 }
 
 fn read_dir_or_empty(dir: &Path) -> io::Result<Vec<io::Result<fs::DirEntry>>> {

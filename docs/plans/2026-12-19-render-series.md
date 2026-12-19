@@ -188,3 +188,14 @@
 - `SingleFrame.astro` 多一個選填 `home`（中間那個連結），照片頁不傳就照舊連 `/photos/`。
 - 25 張照片 JSON 原本是 CRLF，標主題時照原檔換行寫（`git diff --numstat` 每檔 `2 1`）。
 - 網站實測多做一步：在暫存複本分別建置 `origin/main` 和這個分支，`dist/photos`、`dist/cameras`、`dist/index.html` 完全一樣，`dist/renders/` 底下 27 個 id 資料夾清單一樣，多出來的只有 `dist/series/`。
+
+### 2. `series-store`
+- `rename` 的簽名是 `rename(paths, slug, name, new_slug)`，不另傳 `root`（`RepoPaths::root()` 已經有）。失敗注入用 `rename_with(…, hook)`，在「新代號加進去」和「照片改完」兩個點各注入一次。
+- 改代號時新代號插在舊代號的下一格（不是放最後），封面一起帶過去；拿掉舊代號後清單順序和改之前一樣。當掉後兩個代號都在、照片全部合法；這時再按一次同樣的改名會回 `Taken`（新代號已經在了），要改回舊的名稱或手動處理。這是已知限制，交給審查判斷。
+- 鎖重入寫不出來：`store::edit_while_writing(&writing, …)` 要傳鎖的 guard 進去，`series.rs` 和 `remove_photo` 都在同一把鎖裡呼叫它和 `series::drop_cover(&writing, …)`，沒有會自己拿鎖的版本可以誤用。
+- `commit_photo` 在鎖裡檢查代號存在（不存在回新的 `StoreError::NoSeries`），所以匯入途中主題被改名也不會寫出指到不存在代號的照片；`import::run` 開始前也先查一次，整批不跑。`run` 改成回 `Result<ImportSummary, StoreError>`。相機照片給了 `series` 一律忽略。
+- `scan` 要知道是不是生成圖，`process.rs` 多 `identify_kind`（回 `(Origin, bool)`），`identify` 包它。
+- 照片 JSON 和 `series.json` 都照原檔換行寫（原本是 CRLF 就寫 CRLF；新檔 LF），和單元 1 標 25 張一樣，免得 Windows 上改一個欄位整檔都變。
+- `published` 先 `git rev-parse --verify -q refs/remotes/origin/main`，再 `git show refs/remotes/origin/main:site/src/data/series.json`，兩個參數都是常數，代號不會進 git 參數；任何失敗（沒有 remote、shallow 沒抓到、檔案壞掉）都當空的。
+- `PhotoId::checked` 改 `pub(crate)`，給 `series.rs` 驗 `assign`／`set_cover` 傳進來的 id。
+- 測試放在新的 `series_tests.rs`（20 條，含 `remove_photo`、Replace、`clean_leftovers`、同時 `assign`＋`create` 20 輪），`store_tests.rs` 只跟著改簽名；import 多兩條（生成圖才寫 `series`、代號不存在整批不跑），bridge 多一條（四個指令＋`Library.series`／`published_series`）。

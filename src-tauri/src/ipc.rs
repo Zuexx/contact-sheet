@@ -58,6 +58,10 @@ macro_rules! specta_runtime {
                             crate::commands::rename_post,
                             crate::commands::delete_post,
                             crate::commands::site_info,
+                            crate::commands::create_series,
+                            crate::commands::rename_series,
+                            crate::commands::set_series_cover,
+                            crate::commands::set_series,
                             crate::app_update::update_check::<$runtime>,
                             crate::app_update::update_install::<$runtime>,
                         ])

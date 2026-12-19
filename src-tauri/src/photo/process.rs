@@ -115,7 +115,15 @@ pub fn process(bytes: &[u8], file_name: &str, fallback_time: SystemTime, id: &Ph
     Ok(Processed { record, images })
 }
 
-pub fn identify<R: BufRead + Seek>(mut source: R, file_name: &str, fallback_time: SystemTime) -> Result<Origin, ProcessError> {
+pub fn identify<R: BufRead + Seek>(source: R, file_name: &str, fallback_time: SystemTime) -> Result<Origin, ProcessError> {
+    identify_kind(source, file_name, fallback_time).map(|(origin, _)| origin)
+}
+
+pub fn identify_kind<R: BufRead + Seek>(
+    mut source: R,
+    file_name: &str,
+    fallback_time: SystemTime,
+) -> Result<(Origin, bool), ProcessError> {
     let io_err = |e: std::io::Error| ProcessError::Decode(e.to_string());
     if is_heif(&mut source).map_err(io_err)? {
         let mut bytes = Vec::new();
@@ -123,7 +131,7 @@ pub fn identify<R: BufRead + Seek>(mut source: R, file_name: &str, fallback_time
         heic::dimensions(&bytes)?;
         let exif = exif::Reader::new().read_from_container(&mut Cursor::new(&bytes)).ok();
         let shot = Shot::read(exif.as_ref());
-        return Ok(Origin::new(&taken(exif.as_ref(), fallback_time), file_name, &shot.make, &shot.model));
+        return Ok((Origin::new(&taken(exif.as_ref(), fallback_time), file_name, &shot.make, &shot.model), false));
     }
     let reader = ImageReader::new(&mut source).with_guessed_format().map_err(io_err)?;
     let format = reader.format();
@@ -136,7 +144,7 @@ pub fn identify<R: BufRead + Seek>(mut source: R, file_name: &str, fallback_time
         source.seek(SeekFrom::Start(0)).map_err(io_err)?;
         if let Some(render) = render {
             let shot = Shot::of(Some(&render), None);
-            return Ok(Origin::new(&taken(None, fallback_time), file_name, &shot.make, &shot.model));
+            return Ok((Origin::new(&taken(None, fallback_time), file_name, &shot.make, &shot.model), true));
         }
     }
     let exif = match exif::Reader::new().read_from_container(&mut source) {
@@ -149,7 +157,7 @@ pub fn identify<R: BufRead + Seek>(mut source: R, file_name: &str, fallback_time
         }
     };
     let shot = Shot::read(exif.as_ref());
-    Ok(Origin::new(&taken(exif.as_ref(), fallback_time), file_name, &shot.make, &shot.model))
+    Ok((Origin::new(&taken(exif.as_ref(), fallback_time), file_name, &shot.make, &shot.model), false))
 }
 
 pub fn embedded_thumbnail<R: BufRead + Seek>(mut source: R) -> Option<Vec<u8>> {

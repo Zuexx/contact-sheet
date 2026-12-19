@@ -21,7 +21,7 @@ export const commands = {
 	photoImage: (id: string, size: number, options?: InvokeOptions) => __TAURI_INVOKE<ArrayBuffer>("photo_image", { id, size }, options),
 	importThumbnail: (source: string, options?: InvokeOptions) => __TAURI_INVOKE<ArrayBuffer>("import_thumbnail", { source }, options),
 	scanImport: (paths: string[], options?: InvokeOptions) => __TAURI_INVOKE<Candidate[]>("scan_import", { paths }, options),
-	runImport: (jobs: ImportJob[], options?: InvokeOptions) => __TAURI_INVOKE<ImportSummary>("run_import", { jobs }, options),
+	runImport: (jobs: ImportJob[], series: string | null, options?: InvokeOptions) => __TAURI_INVOKE<ImportSummary>("run_import", { jobs, series }, options),
 	cancelImport: (options?: InvokeOptions) => __TAURI_INVOKE<boolean>("cancel_import", undefined, options),
 	pendingChanges: (options?: InvokeOptions) => __TAURI_INVOKE<Change[]>("pending_changes", undefined, options),
 	publishState: (options?: InvokeOptions) => __TAURI_INVOKE<PublishState>("publish_state", undefined, options),
@@ -35,6 +35,10 @@ export const commands = {
 	renamePost: (from: string, to: string, base: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("rename_post", { from, to, base }, options),
 	deletePost: (name: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_post", { name }, options),
 	siteInfo: (options?: InvokeOptions) => __TAURI_INVOKE<SiteInfo>("site_info", undefined, options),
+	createSeries: (slug: string, name: string, options?: InvokeOptions) => __TAURI_INVOKE<Series_Serialize[]>("create_series", { slug, name }, options),
+	renameSeries: (slug: string, name: string, to: string, options?: InvokeOptions) => __TAURI_INVOKE<Series_Serialize[]>("rename_series", { slug, name, to }, options),
+	setSeriesCover: (slug: string, id: string | null, options?: InvokeOptions) => __TAURI_INVOKE<Series_Serialize[]>("set_series_cover", { slug, id }, options),
+	setSeries: (id: string, series: string | null, options?: InvokeOptions) => __TAURI_INVOKE<Assigned_Serialize>("set_series", { id, series }, options),
 	updateCheck: (options?: InvokeOptions) => __TAURI_INVOKE<UpdateInfo_Serialize | null>("update_check", undefined, options),
 	updateInstall: (options?: InvokeOptions) => __TAURI_INVOKE<null>("update_install", undefined, options),
 };
@@ -47,12 +51,24 @@ export const events = {
 };
 
 /* Types */
+export type Assigned = Assigned_Serialize | Assigned_Deserialize;
+
+export type Assigned_Deserialize = {
+	record: PhotoRecord_Deserialize,
+	series: Series_Deserialize[],
+};
+
+export type Assigned_Serialize = {
+	record: PhotoRecord_Serialize,
+	series: Series_Serialize[],
+};
+
 export type Camera = {
 	make: string,
 	model: string,
 };
 
-export type Candidate = { kind: "New"; source: string } | { kind: "Duplicate"; source: string; id: string; imported: string } | { kind: "DuplicateInBatch"; source: string } | { kind: "Unsupported"; source: string; reason: string };
+export type Candidate = { kind: "New"; source: string; render: boolean } | { kind: "Duplicate"; source: string; id: string; imported: string; render: boolean } | { kind: "DuplicateInBatch"; source: string } | { kind: "Unsupported"; source: string; reason: string };
 
 export type Change = {
 	path: string,
@@ -92,6 +108,8 @@ export type Library_Deserialize = {
 	total_bytes: number,
 	unpublished: string[],
 	pending: Change[],
+	series: Series_Deserialize[],
+	published_series: string[],
 };
 
 export type Library_Serialize = {
@@ -100,6 +118,8 @@ export type Library_Serialize = {
 	total_bytes: number,
 	unpublished: string[],
 	pending: Change[],
+	series: Series_Serialize[],
+	published_series: string[],
 };
 
 export type PhotoRecord = PhotoRecord_Serialize | PhotoRecord_Deserialize;
@@ -212,6 +232,22 @@ export type Render = {
 };
 
 export type RenderTool = "ComfyUI";
+
+export type Series = Series_Serialize | Series_Deserialize;
+
+export type SeriesError = { kind: "BadSlug" } | { kind: "Reserved" } | { kind: "Taken" } | { kind: "EmptyName" } | { kind: "Locked" } | { kind: "NotFound"; slug: string } | { kind: "NotRender" } | { kind: "NotInSeries" } | { kind: "Store"; message: string };
+
+export type Series_Deserialize = {
+	slug: string,
+	name: string,
+	cover?: string | null,
+};
+
+export type Series_Serialize = {
+	slug: string,
+	name: string,
+	cover?: string,
+};
 
 export type Settings = Settings_Serialize | Settings_Deserialize;
 
