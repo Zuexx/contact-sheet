@@ -97,7 +97,7 @@ fn existing(r: &Repo) {
     let mut p = processed(ID, [200, 0, 0]);
     p.record.title = "舊標題".to_string();
     p.record.caption = "舊說明".to_string();
-    commit_photo(&r.paths, p, Write::New).expect("first commit");
+    commit_photo(&r.paths, p, Write::New, None).expect("first commit");
 }
 
 const STEPS: [Step; 4] = [Step::ImagesWritten, Step::Verified, Step::JsonStaged, Step::Swapped];
@@ -109,7 +109,7 @@ fn fail_at(step: Step) -> impl FnMut(Step) -> io::Result<()> {
 fn crash_at(r: &Repo, mode: Write, step: Step) {
     let paths = r.paths.clone();
     let crashed = std::panic::catch_unwind(move || {
-        let _ = commit_photo_with(&paths, processed(ID, [0, 0, 200]), mode, &mut |s| {
+        let _ = commit_photo_with(&paths, processed(ID, [0, 0, 200]), mode, None, &mut |s| {
             assert!(s != step, "simulated crash");
             Ok(())
         });
@@ -120,7 +120,7 @@ fn crash_at(r: &Repo, mode: Write, step: Step) {
 #[test]
 fn new_photo_writes_images_and_json() {
     let r = repo();
-    let saved = commit_photo(&r.paths, processed(ID, [200, 0, 0]), Write::New).expect("commit");
+    let saved = commit_photo(&r.paths, processed(ID, [200, 0, 0]), Write::New, None).expect("commit");
     assert_eq!(saved.id, ID);
     assert_eq!(std::fs::read(image_dir(&r, ID).join("640.webp")).expect("image"), webp([200, 0, 0]));
     assert_eq!(read_json(&r, ID), record(ID));
@@ -131,7 +131,7 @@ fn new_photo_writes_images_and_json() {
 #[test]
 fn json_is_pretty_with_trailing_newline_like_photos_mjs() {
     let r = repo();
-    commit_photo(&r.paths, processed(ID, [200, 0, 0]), Write::New).expect("commit");
+    commit_photo(&r.paths, processed(ID, [200, 0, 0]), Write::New, None).expect("commit");
     let text = std::fs::read_to_string(json_path(&r, ID)).expect("json");
     assert!(text.starts_with(&format!("{{\n  \"id\": \"{ID}\",\n  \"file\"")), "{text}");
     assert!(text.ends_with("}\n"));
@@ -142,7 +142,7 @@ fn new_refuses_to_overwrite_existing_photo() {
     let r = repo();
     existing(&r);
     let before = snapshot(&r);
-    let err = commit_photo(&r.paths, processed(ID, [0, 0, 200]), Write::New).expect_err("must refuse");
+    let err = commit_photo(&r.paths, processed(ID, [0, 0, 200]), Write::New, None).expect_err("must refuse");
     assert!(matches!(err, StoreError::Exists(_)), "{err:?}");
     assert_eq!(snapshot(&r), before);
 }
@@ -151,7 +151,7 @@ fn new_refuses_to_overwrite_existing_photo() {
 fn replace_keeps_title_and_caption() {
     let r = repo();
     existing(&r);
-    let saved = commit_photo(&r.paths, processed(ID, [0, 0, 200]), Write::Replace).expect("replace");
+    let saved = commit_photo(&r.paths, processed(ID, [0, 0, 200]), Write::Replace, None).expect("replace");
     assert_eq!(saved.title, "舊標題");
     assert_eq!(saved.caption, "舊說明");
     assert_eq!(read_json(&r, ID).title, "舊標題");
@@ -165,7 +165,7 @@ fn imported_photos_are_found_by_time_name_and_camera() {
     existing(&r);
     let mut other = processed(OTHER, [1, 2, 3]);
     other.record.file = "貓.jpg".to_string();
-    commit_photo(&r.paths, other, Write::New).expect("other");
+    commit_photo(&r.paths, other, Write::New, None).expect("other");
     std::fs::write(json_path(&r, BROKEN), "{ not json").expect("broken");
     std::fs::write(r.paths.data_dir().join(".gitkeep"), "").expect("gitkeep");
 
@@ -194,8 +194,8 @@ fn replace_drops_sizes_the_new_photo_does_not_have() {
     let r = repo();
     let mut big = processed(ID, [200, 0, 0]);
     big.images.push((1280, webp([200, 0, 0])));
-    commit_photo(&r.paths, big, Write::New).expect("commit");
-    commit_photo(&r.paths, processed(ID, [0, 0, 200]), Write::Replace).expect("replace");
+    commit_photo(&r.paths, big, Write::New, None).expect("commit");
+    commit_photo(&r.paths, processed(ID, [0, 0, 200]), Write::Replace, None).expect("replace");
     assert_eq!(entries(&image_dir(&r, ID)), vec!["640.webp".to_string()]);
 }
 
@@ -208,7 +208,7 @@ fn image_with_metadata_is_rejected_and_nothing_is_left() {
     let riff_len = u32::try_from(tagged.len() - 8).expect("len");
     tagged[4..8].copy_from_slice(&riff_len.to_le_bytes());
     p.images[0].1 = tagged;
-    let err = commit_photo(&r.paths, p, Write::New).expect_err("must reject");
+    let err = commit_photo(&r.paths, p, Write::New, None).expect_err("must reject");
     assert!(matches!(err, StoreError::Metadata(640)), "{err:?}");
     assert!(entries(&r.paths.images_dir()).is_empty());
     assert!(entries(&r.paths.data_dir()).is_empty());
@@ -218,7 +218,7 @@ fn image_with_metadata_is_rejected_and_nothing_is_left() {
 fn failure_at_any_step_of_new_leaves_nothing() {
     for step in STEPS {
         let r = repo();
-        let err = commit_photo_with(&r.paths, processed(ID, [200, 0, 0]), Write::New, &mut fail_at(step));
+        let err = commit_photo_with(&r.paths, processed(ID, [200, 0, 0]), Write::New, None, &mut fail_at(step));
         assert!(err.is_err(), "{step:?}");
         assert!(entries(&r.paths.images_dir()).is_empty(), "{step:?}");
         assert!(entries(&r.paths.data_dir()).is_empty(), "{step:?}");
@@ -231,7 +231,7 @@ fn failure_at_any_step_of_replace_keeps_the_old_photo() {
         let r = repo();
         existing(&r);
         let before = snapshot(&r);
-        let err = commit_photo_with(&r.paths, processed(ID, [0, 0, 200]), Write::Replace, &mut fail_at(step));
+        let err = commit_photo_with(&r.paths, processed(ID, [0, 0, 200]), Write::Replace, None, &mut fail_at(step));
         assert!(err.is_err(), "{step:?}");
         assert_eq!(snapshot(&r), before, "{step:?}");
     }
@@ -241,7 +241,7 @@ fn failure_at_any_step_of_replace_keeps_the_old_photo() {
 fn failing_to_delete_the_old_copy_still_counts_as_replaced() {
     let r = repo();
     existing(&r);
-    let saved = commit_photo_with(&r.paths, processed(ID, [0, 0, 200]), Write::Replace, &mut fail_at(Step::Committed))
+    let saved = commit_photo_with(&r.paths, processed(ID, [0, 0, 200]), Write::Replace, None, &mut fail_at(Step::Committed))
         .expect("replace");
     assert_eq!(saved.title, "舊標題");
     assert_eq!(std::fs::read(image_dir(&r, ID).join("640.webp")).expect("image"), webp([0, 0, 200]));
@@ -300,7 +300,7 @@ fn commit_recovers_its_own_leftovers_first() {
     let r = repo();
     existing(&r);
     crash_at(&r, Write::Replace, Step::Swapped);
-    let saved = commit_photo(&r.paths, processed(ID, [0, 200, 0]), Write::Replace).expect("replace after crash");
+    let saved = commit_photo(&r.paths, processed(ID, [0, 200, 0]), Write::Replace, None).expect("replace after crash");
     assert_eq!(saved.title, "舊標題");
     assert_eq!(entries(&r.paths.images_dir()), vec![ID.to_string()]);
     assert_eq!(entries(&r.paths.data_dir()), vec![format!("{ID}.json")]);
@@ -343,7 +343,7 @@ fn random_ids_are_valid_and_different() {
 #[test]
 fn commit_rejects_a_record_with_a_bad_id() {
     let r = repo();
-    let err = commit_photo(&r.paths, processed("../evil", [1, 2, 3]), Write::New).expect_err("bad id");
+    let err = commit_photo(&r.paths, processed("../evil", [1, 2, 3]), Write::New, None).expect_err("bad id");
     assert!(matches!(err, StoreError::BadId(_)), "{err:?}");
     assert!(entries(&r.paths.images_dir()).is_empty());
 }
@@ -354,7 +354,7 @@ fn update_text_changes_only_title_and_caption() {
     let mut p = processed(ID, [200, 0, 0]);
     p.record.focal = Some(0.1 + 0.2);
     p.record.ev = Some(-1.0 / 3.0);
-    commit_photo(&r.paths, p, Write::New).expect("commit");
+    commit_photo(&r.paths, p, Write::New, None).expect("commit");
     let before = std::fs::read_to_string(json_path(&r, ID)).expect("json");
 
     let saved = update_text(&r.paths, ID, "夜裡的 \"街\"", "第一行\n第二行").expect("update");
@@ -482,7 +482,7 @@ fn album_lists_photos_newest_first_with_total_size() {
     let older = OLDER;
     let mut p = processed(older, [1, 2, 3]);
     p.record.taken = "2023-01-01T00:00:00".to_string();
-    commit_photo(&r.paths, p, Write::New).expect("older");
+    commit_photo(&r.paths, p, Write::New, None).expect("older");
     existing(&r);
 
     let a = album(&r.paths).expect("album");
@@ -553,7 +553,7 @@ fn title_edit_during_a_replace_waits_and_is_kept() {
     existing(&r);
     let paths = r.paths.clone();
     let mut editor = None;
-    commit_photo_with(&r.paths, processed(ID, [0, 200, 0]), Write::Replace, &mut |s| {
+    commit_photo_with(&r.paths, processed(ID, [0, 200, 0]), Write::Replace, None, &mut |s| {
         if s == Step::Verified {
             let paths = paths.clone();
             editor = Some(std::thread::spawn(move || update_text(&paths, ID, "剛打的標題", "")));
@@ -573,7 +573,7 @@ fn failed_replace_of_a_photo_missing_its_images_leaves_no_new_images() {
     existing(&r);
     std::fs::remove_dir_all(image_dir(&r, ID)).expect("rm images");
     let before = snapshot(&r);
-    commit_photo_with(&r.paths, processed(ID, [0, 0, 200]), Write::Replace, &mut fail_at(Step::Swapped)).expect_err("fails");
+    commit_photo_with(&r.paths, processed(ID, [0, 0, 200]), Write::Replace, None, &mut fail_at(Step::Swapped)).expect_err("fails");
     assert_eq!(snapshot(&r), before);
 }
 
@@ -595,7 +595,7 @@ fn whole_numbers_are_written_like_javascript() {
     p.record.focal = Some(28.0);
     p.record.aperture = Some(4.0);
     p.record.ev = Some(0.0);
-    commit_photo(&r.paths, p, Write::New).expect("commit");
+    commit_photo(&r.paths, p, Write::New, None).expect("commit");
     let text = std::fs::read_to_string(json_path(&r, ID)).expect("json");
     for line in ["\"focal\": 28,", "\"aperture\": 4,", "\"ev\": 0,"] {
         assert!(text.contains(line), "{line} in {text}");
@@ -654,7 +654,7 @@ fn update_text_keeps_the_render_prompt() {
     let r = repo();
     let mut p = processed(ID, [200, 0, 0]);
     p.record.render = Some(Render { tool: RenderTool::ComfyUI, prompt: "a \"quoted\" lighthouse\nin fog".to_string() });
-    commit_photo(&r.paths, p, Write::New).expect("commit");
+    commit_photo(&r.paths, p, Write::New, None).expect("commit");
     let before = std::fs::read_to_string(json_path(&r, ID)).expect("json");
     assert!(before.contains("\"render\": {\n    \"tool\": \"ComfyUI\",\n    \"prompt\": "), "{before}");
 
@@ -669,7 +669,7 @@ fn update_text_keeps_the_render_prompt() {
 #[test]
 fn json_written_before_renders_existed_reads_and_writes_back_unchanged() {
     let r = repo();
-    commit_photo(&r.paths, processed(ID, [200, 0, 0]), Write::New).expect("commit");
+    commit_photo(&r.paths, processed(ID, [200, 0, 0]), Write::New, None).expect("commit");
     let before = std::fs::read_to_string(json_path(&r, ID)).expect("json");
     assert!(!before.contains("render"), "{before}");
     let saved = update_text(&r.paths, ID, "", "").expect("update");
@@ -680,7 +680,7 @@ fn json_written_before_renders_existed_reads_and_writes_back_unchanged() {
 #[test]
 fn update_focus_adds_only_a_focus_field() {
     let r = repo();
-    commit_photo(&r.paths, processed(ID, [200, 0, 0]), Write::New).expect("commit");
+    commit_photo(&r.paths, processed(ID, [200, 0, 0]), Write::New, None).expect("commit");
     let before = std::fs::read_to_string(json_path(&r, ID)).expect("json");
     assert!(!before.contains("focus"), "{before}");
 
@@ -697,7 +697,7 @@ fn update_focus_adds_only_a_focus_field() {
 #[test]
 fn clearing_focus_writes_back_the_original_json() {
     let r = repo();
-    commit_photo(&r.paths, processed(ID, [200, 0, 0]), Write::New).expect("commit");
+    commit_photo(&r.paths, processed(ID, [200, 0, 0]), Write::New, None).expect("commit");
     let before = std::fs::read_to_string(json_path(&r, ID)).expect("json");
     update_focus(&r.paths, ID, Some(Focus { x: 0, y: 100 })).expect("focus");
     update_focus(&r.paths, ID, None).expect("clear");
@@ -707,7 +707,7 @@ fn clearing_focus_writes_back_the_original_json() {
 #[test]
 fn update_focus_rejects_points_outside_the_photo() {
     let r = repo();
-    commit_photo(&r.paths, processed(ID, [200, 0, 0]), Write::New).expect("commit");
+    commit_photo(&r.paths, processed(ID, [200, 0, 0]), Write::New, None).expect("commit");
     let before = std::fs::read_to_string(json_path(&r, ID)).expect("json");
     for focus in [Focus { x: 101, y: 50 }, Focus { x: 50, y: 255 }] {
         let err = update_focus(&r.paths, ID, Some(focus)).expect_err("outside");
@@ -730,7 +730,7 @@ fn replace_and_title_edits_keep_the_focus() {
     update_focus(&r.paths, ID, Some(Focus { x: 30, y: 15 })).expect("focus");
     update_text(&r.paths, ID, "新", "").expect("text");
     assert_eq!(read_json(&r, ID).focus, Some(Focus { x: 30, y: 15 }));
-    let saved = commit_photo(&r.paths, processed(ID, [0, 0, 200]), Write::Replace).expect("replace");
+    let saved = commit_photo(&r.paths, processed(ID, [0, 0, 200]), Write::Replace, None).expect("replace");
     assert_eq!(saved.focus, Some(Focus { x: 30, y: 15 }));
     assert_eq!(read_json(&r, ID).focus, Some(Focus { x: 30, y: 15 }));
 }
@@ -738,7 +738,7 @@ fn replace_and_title_edits_keep_the_focus() {
 fn with_series(r: &Repo) -> String {
     let mut p = processed(ID, [200, 0, 0]);
     p.record.render = Some(Render { tool: RenderTool::ComfyUI, prompt: "塔".to_string() });
-    commit_photo(&r.paths, p, Write::New).expect("commit");
+    commit_photo(&r.paths, p, Write::New, None).expect("commit");
     let plain = std::fs::read_to_string(json_path(r, ID)).expect("json");
     let tagged = format!("{},\n  \"series\": \"taiwan\"\n}}\n", plain.trim_end().trim_end_matches('}').trim_end());
     std::fs::write(json_path(r, ID), &tagged).expect("write tagged");
@@ -772,7 +772,7 @@ fn replace_keeps_the_series() {
     with_series(&r);
     let mut p = processed(ID, [0, 0, 200]);
     p.record.render = Some(Render { tool: RenderTool::ComfyUI, prompt: "塔".to_string() });
-    let saved = commit_photo(&r.paths, p, Write::Replace).expect("replace");
+    let saved = commit_photo(&r.paths, p, Write::Replace, None).expect("replace");
     assert_eq!(saved.series.as_deref(), Some("taiwan"));
     assert_eq!(read_json(&r, ID).series.as_deref(), Some("taiwan"));
 }

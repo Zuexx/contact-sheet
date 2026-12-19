@@ -9,7 +9,7 @@ use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 
 use super::original::Original;
-use super::process::{self, identify, process};
+use super::process::{self, identify_kind, process};
 use super::record::{Origin, PhotoRecord};
 use super::store::{self, Imported, PhotoId, RepoPaths, StoreError, Write};
 
@@ -18,8 +18,8 @@ const MAX_PIXELS_IN_FLIGHT: u64 = 120_000_000;
 #[derive(Serialize, specta::Type, Debug, Clone, PartialEq, Eq)]
 #[serde(tag = "kind")]
 pub enum Candidate {
-    New { source: String },
-    Duplicate { source: String, id: String, imported: String },
+    New { source: String, render: bool },
+    Duplicate { source: String, id: String, imported: String, render: bool },
     DuplicateInBatch { source: String },
     Unsupported { source: String, reason: String },
 }
@@ -95,23 +95,27 @@ fn photos_in(dir: &Path) -> std::io::Result<Vec<PathBuf>> {
 
 fn candidate(imported: &HashMap<Origin, Imported>, path: &Path, seen_origins: &mut HashSet<Origin>) -> Candidate {
     let source = shown(path);
-    let origin = match origin_of(&Original::new(path.to_path_buf())) {
-        Ok(origin) => origin,
+    let (origin, render) = match kind_of(&Original::new(path.to_path_buf())) {
+        Ok(found) => found,
         Err(reason) => return Candidate::Unsupported { source, reason },
     };
     if !seen_origins.insert(origin.clone()) {
         return Candidate::DuplicateInBatch { source };
     }
     match imported.get(&origin) {
-        None => Candidate::New { source },
-        Some(found) => Candidate::Duplicate { source, id: found.id.as_str().to_string(), imported: local_date(found.at) },
+        None => Candidate::New { source, render },
+        Some(found) => Candidate::Duplicate { source, id: found.id.as_str().to_string(), imported: local_date(found.at), render },
     }
 }
 
 fn origin_of(original: &Original) -> Result<Origin, String> {
+    kind_of(original).map(|(origin, _)| origin)
+}
+
+fn kind_of(original: &Original) -> Result<(Origin, bool), String> {
     let file = original.open().map_err(|e| e.to_string())?;
     let modified = original.modified().map_err(|e| e.to_string())?;
-    identify(file, original.file_name(), modified).map_err(|e| e.to_string())
+    identify_kind(file, original.file_name(), modified).map_err(|e| e.to_string())
 }
 
 fn local_date(at: SystemTime) -> String {
@@ -142,19 +146,26 @@ enum Outcome {
 pub fn run(
     paths: &RepoPaths,
     jobs: Vec<ImportJob>,
+    series: Option<&str>,
     cancel: &AtomicBool,
     emit: impl Fn(ImportEvent) + Sync,
-) -> ImportSummary {
-    run_with_budget(paths, jobs, cancel, &Budget::new(MAX_PIXELS_IN_FLIGHT), emit)
+) -> Result<ImportSummary, StoreError> {
+    run_with_budget(paths, jobs, series, cancel, &Budget::new(MAX_PIXELS_IN_FLIGHT), emit)
 }
 
 pub(crate) fn run_with_budget(
     paths: &RepoPaths,
     jobs: Vec<ImportJob>,
+    series: Option<&str>,
     cancel: &AtomicBool,
     budget: &Budget,
     emit: impl Fn(ImportEvent) + Sync,
-) -> ImportSummary {
+) -> Result<ImportSummary, StoreError> {
+    if let Some(slug) = series
+        && !super::series::read(paths)?.iter().any(|s| s.slug == slug)
+    {
+        return Err(StoreError::NoSeries(slug.to_string()));
+    }
     let claims = store::imported(paths)
         .map(|found| Claims(Mutex::new(found.into_iter().map(|(origin, imported)| (origin, imported.id)).collect())))
         .map_err(|e| StoreError::Io(e).to_string());
@@ -171,7 +182,7 @@ pub(crate) fn run_with_budget(
                     return Outcome::Failed;
                 }
             };
-            match import_one(paths, &job, claims, budget, cancel, &emit) {
+            match import_one(paths, &job, series, claims, budget, cancel, &emit) {
                 Ok(None) => Outcome::Cancelled,
                 Ok(Some(record)) => {
                     emit(ImportEvent::Done { source: job.source, id: record.id });
@@ -204,7 +215,7 @@ pub(crate) fn run_with_budget(
         }
     }
     summary.unknown_cameras = unknown.into_iter().collect();
-    summary
+    Ok(summary)
 }
 
 struct Claims(Mutex<HashMap<Origin, PhotoId>>);
@@ -227,6 +238,7 @@ impl Claims {
 fn import_one(
     paths: &RepoPaths,
     job: &ImportJob,
+    series: Option<&str>,
     claims: &Claims,
     budget: &Budget,
     cancel: &AtomicBool,
@@ -245,7 +257,7 @@ fn import_one(
         let modified = original.modified().map_err(|e| e.to_string())?;
         process(&bytes, original.file_name(), modified, &id).map_err(|e| e.to_string())?
     };
-    store::commit_photo(paths, processed, mode).map(Some).map_err(|e| e.to_string())
+    store::commit_photo(paths, processed, mode, series).map(Some).map_err(|e| e.to_string())
 }
 
 fn known_cameras(paths: &RepoPaths) -> Option<HashSet<String>> {

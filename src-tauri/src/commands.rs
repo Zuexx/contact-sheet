@@ -9,6 +9,7 @@ use crate::events;
 use crate::ipc::RawBytes;
 use crate::photo::import::{self, Candidate, ImportJob, ImportSummary, Importing};
 use crate::photo::record::{Focus, PhotoRecord};
+use crate::photo::series::{self, Assigned, Series, SeriesError};
 use crate::photo::store::{self, RemoveError, RepoPaths};
 use crate::posts::{self, PostError, Posts};
 use crate::publish::{self, Change, PublishState};
@@ -128,6 +129,9 @@ pub struct Library {
     total_bytes: u64,
     unpublished: Vec<String>,
     pending: Vec<Change>,
+    series: Vec<Series>,
+    series_error: Option<String>,
+    published_series: Vec<String>,
 }
 
 #[tauri::command]
@@ -136,12 +140,19 @@ pub async fn list_photos(active: State<'_, ActiveRepo>) -> Result<Library, Strin
     let repo = active.get()?;
     let album = store::album(&repo).map_err(|e| e.to_string())?;
     let pending = publish::pending(repo.root())?;
+    let (series, series_error) = match series::read(&repo) {
+        Ok(list) => (list, None),
+        Err(e) => (Vec::new(), Some(e.to_string())),
+    };
     Ok(Library {
         photos: album.photos,
         unreadable: album.unreadable,
         total_bytes: album.total_bytes,
         unpublished: publish::unpublished_ids(&pending),
         pending,
+        series,
+        series_error,
+        published_series: series::published(repo.root()),
     })
 }
 
@@ -210,12 +221,13 @@ pub async fn run_import<R: Runtime>(
     active: State<'_, ActiveRepo>,
     importing: State<'_, Importing>,
     jobs: Vec<ImportJob>,
+    series: Option<String>,
 ) -> Result<ImportSummary, String> {
     let repo = active.get()?;
     let running = importing.start()?;
     let cancel = std::sync::Arc::clone(&running.cancel);
     let summary = tauri::async_runtime::spawn_blocking(move || {
-        import::run(&repo, jobs, &cancel, |event| {
+        import::run(&repo, jobs, series.as_deref(), &cancel, |event| {
             if let Err(e) = event.emit(&app) {
                 log::warn!("import event: {e}");
             }
@@ -224,7 +236,7 @@ pub async fn run_import<R: Runtime>(
     .await
     .map_err(|e| e.to_string())?;
     drop(running);
-    Ok(summary)
+    summary.map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -289,6 +301,40 @@ async fn with_posts<T: Send + 'static>(
     tauri::async_runtime::spawn_blocking(move || work(&repo))
         .await
         .map_err(|e| PostError::Failed { message: e.to_string() })?
+}
+
+async fn with_series<T: Send + 'static>(
+    active: State<'_, ActiveRepo>,
+    work: impl FnOnce(&RepoPaths) -> Result<T, SeriesError> + Send + 'static,
+) -> Result<T, SeriesError> {
+    let repo = active.get().map_err(|message| SeriesError::Store { message })?;
+    tauri::async_runtime::spawn_blocking(move || work(&repo))
+        .await
+        .map_err(|e| SeriesError::Store { message: e.to_string() })?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn create_series(active: State<'_, ActiveRepo>, slug: String, name: String) -> Result<Vec<Series>, SeriesError> {
+    with_series(active, move |repo| series::create(repo, &slug, &name)).await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn rename_series(active: State<'_, ActiveRepo>, slug: String, name: String, to: String) -> Result<Vec<Series>, SeriesError> {
+    with_series(active, move |repo| series::rename(repo, &slug, &name, &to)).await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn set_series_cover(active: State<'_, ActiveRepo>, slug: String, id: Option<String>) -> Result<Vec<Series>, SeriesError> {
+    with_series(active, move |repo| series::set_cover(repo, &slug, id.as_deref())).await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn set_series(active: State<'_, ActiveRepo>, id: String, series: Option<String>) -> Result<Assigned, SeriesError> {
+    with_series(active, move |repo| series::assign(repo, &id, series.as_deref())).await
 }
 
 #[tauri::command]

@@ -182,6 +182,10 @@ fn every_registered_command_is_reachable_through_the_bridge() {
             "rename_post",
             "delete_post",
             "site_info",
+            "create_series",
+            "rename_series",
+            "set_series_cover",
+            "set_series",
             "update_check",
             "update_install"
         ]
@@ -414,7 +418,7 @@ fn import_commands_scan_run_and_report_progress_through_the_bridge() {
 
     assert_eq!(b.invoke("cancel_import", serde_json::json!({})).json(), serde_json::json!(false));
     let rx = b.events();
-    let jobs = serde_json::json!({ "jobs": [{ "source": photo.to_string_lossy(), "mode": "New" }] });
+    let jobs = serde_json::json!({ "jobs": [{ "source": photo.to_string_lossy(), "mode": "New" }], "series": null });
     let summary = b.invoke("run_import", jobs);
     assert_eq!(summary.code, 200, "{}", summary.body);
     assert_eq!(
@@ -434,6 +438,62 @@ fn import_commands_scan_run_and_report_progress_through_the_bridge() {
     let again = b.invoke("scan_import", serde_json::json!({ "paths": [photo.to_string_lossy()] })).json();
     assert_eq!(again[0]["kind"], "Duplicate", "{again}");
     assert_eq!(again[0]["id"], id);
+}
+
+#[test]
+fn series_commands_create_rename_assign_and_set_the_cover_through_the_bridge() {
+    let id = "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d";
+    let repo = contact_sheet_repo(id, b"webp");
+    let json = repo.0.join("site/src/data/photos").join(format!("{id}.json"));
+    let mut record: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&json).unwrap()).unwrap();
+    record["render"] = serde_json::json!({ "tool": "ComfyUI", "prompt": "塔" });
+    std::fs::write(&json, serde_json::to_string_pretty(&record).unwrap() + "\n").unwrap();
+    let b = Bridge::start();
+    let path = repo.0.to_string_lossy().into_owned();
+    assert_eq!(b.invoke("choose_repo", serde_json::json!({ "path": path })).code, 200);
+
+    let library = b.invoke("list_photos", serde_json::json!({})).json();
+    assert_eq!((&library["series"], &library["published_series"]), (&serde_json::json!([]), &serde_json::json!([])), "{library}");
+
+    let created = b.invoke("create_series", serde_json::json!({ "slug": "taiwan", "name": "台灣" }));
+    assert_eq!(created.json(), serde_json::json!([{ "slug": "taiwan", "name": "台灣" }]), "{}", created.body);
+    let reserved = b.invoke("create_series", serde_json::json!({ "slug": "unknown", "name": "x" }));
+    assert_eq!((reserved.code, reserved.json()), (500, serde_json::json!({ "kind": "Reserved" })));
+
+    let assigned = b.invoke("set_series", serde_json::json!({ "id": id, "series": "taiwan" })).json();
+    assert_eq!(assigned["record"]["series"], "taiwan", "{assigned}");
+    let cover = b.invoke("set_series_cover", serde_json::json!({ "slug": "taiwan", "id": id })).json();
+    assert_eq!(cover, serde_json::json!([{ "slug": "taiwan", "name": "台灣", "cover": id }]));
+
+    let renamed = b.invoke("rename_series", serde_json::json!({ "slug": "taiwan", "name": "台灣各縣市", "to": "formosa" })).json();
+    assert_eq!(renamed, serde_json::json!([{ "slug": "formosa", "name": "台灣各縣市", "cover": id }]));
+    let library = b.invoke("list_photos", serde_json::json!({})).json();
+    assert_eq!(library["photos"][0]["series"], "formosa", "{library}");
+    assert_eq!(library["series"], renamed);
+
+    let missing = b.invoke("set_series", serde_json::json!({ "id": id, "series": "nope" }));
+    assert_eq!(missing.json(), serde_json::json!({ "kind": "NotFound", "slug": "nope" }));
+}
+
+#[test]
+fn a_broken_series_file_still_lists_the_photos_and_names_the_file() {
+    let id = "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d";
+    let repo = contact_sheet_repo(id, b"webp");
+    std::fs::write(repo.0.join("site/src/data/series.json"), "<<<<<<< HEAD\n[]\n=======\n[]\n>>>>>>> x\n").unwrap();
+    let b = Bridge::start();
+    let path = repo.0.to_string_lossy().into_owned();
+    assert_eq!(b.invoke("choose_repo", serde_json::json!({ "path": path })).code, 200);
+
+    let listed = b.invoke("list_photos", serde_json::json!({}));
+    assert_eq!(listed.code, 200, "{}", listed.body);
+    let library = listed.json();
+    assert_eq!(library["photos"][0]["id"], id, "{library}");
+    assert_eq!(library["series"], serde_json::json!([]), "{library}");
+    let error = library["series_error"].as_str().unwrap_or_default();
+    assert!(error.contains("series.json"), "{library}");
+
+    let created = b.invoke("create_series", serde_json::json!({ "slug": "taiwan", "name": "台灣" })).json();
+    assert!(created["message"].as_str().unwrap_or_default().contains("series.json"), "{created}");
 }
 
 #[test]
