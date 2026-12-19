@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>生成圖的主題：編輯欄三種樣式</title>
+<style>
+:root {
+  --bg: #0d0d0c; --bg-2: #161615; --bg-3: #1e1e1c; --line: #2a2a28;
+  --fg: #e9e6df; --dim: #8c8a84; --accent: #e5532d; --warn: #d9a441; --ok: #7fae6a;
+  --mono: "SF Mono", ui-monospace, Menlo, monospace;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 14px/1.5 -apple-system, "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif; padding: 28px 32px 60px; }
+h1 { font-size: 18px; margin: 0 0 4px; }
+.lead { color: var(--dim); margin: 0 0 28px; max-width: 820px; }
+section { border: 1px solid var(--line); border-radius: 10px; background: var(--bg-2); padding: 18px 20px 22px; margin-bottom: 22px; }
+section h2 { font-size: 15px; margin: 0 0 2px; }
+section h2 b { color: var(--warn); font-family: var(--mono); margin-right: 8px; }
+section p.note { color: var(--dim); font-size: 12px; margin: 0 0 14px; max-width: 820px; }
+.where { color: var(--dim); font: 11px var(--mono); margin: 0 0 6px; text-transform: uppercase; letter-spacing: .06em; }
+.row { display: flex; gap: 22px; align-items: flex-start; flex-wrap: wrap; }
+
+.edit { width: 300px; padding: 16px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg-2); }
+.preview { aspect-ratio: 16 / 9; border-radius: 2px; background: conic-gradient(from 210deg at 60% 40%, #24406b, #4b8fb0, #e3c27a, #24406b); }
+.lcd { font: 11px/1.8 var(--mono); color: var(--dim); margin-top: 10px; }
+.edit label, .lbl { display: block; color: var(--dim); font-size: 12px; margin: 12px 0 4px; }
+input, select { width: 100%; background: var(--bg); color: var(--fg); border: 1px solid var(--line); border-radius: 4px; padding: 6px 8px; font: inherit; }
+input.mono { font-family: var(--mono); font-size: 12px; }
+input:focus, select:focus { outline: none; border-color: var(--accent); }
+button { background: var(--bg-3); color: var(--fg); border: 1px solid var(--line); border-radius: 4px; padding: 5px 10px; font: inherit; font-size: 12px; cursor: pointer; }
+button.primary { border-color: var(--accent); color: var(--accent); }
+button.on { border-color: var(--ok); color: var(--ok); }
+.hint { color: var(--dim); font-size: 11px; margin-top: 4px; }
+.dim { color: var(--dim); }
+.mono { font-family: var(--mono); }
+.cover-row { margin-top: 8px; display: flex; gap: 8px; align-items: center; }
+.new-series { margin-top: 8px; padding: 10px; border: 1px dashed var(--line); border-radius: 4px; }
+.new-series .actions { display: flex; gap: 6px; justify-content: flex-end; margin-top: 8px; }
+
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { border-radius: 999px; padding: 3px 10px; font-size: 12px; background: var(--bg); border: 1px solid var(--line); color: var(--fg); }
+.chip .n { color: var(--dim); font-family: var(--mono); font-size: 10px; margin-left: 4px; }
+.chip.sel { border-color: var(--warn); color: var(--warn); }
+.chip.add { border-style: dashed; color: var(--dim); }
+
+.combo { position: relative; }
+.combo-list { position: absolute; left: 0; right: 0; top: 100%; margin-top: 2px; background: var(--bg-3); border: 1px solid var(--line); border-radius: 4px; z-index: 3; }
+.combo-list div { padding: 5px 8px; font-size: 13px; display: flex; justify-content: space-between; }
+.combo-list div.hl { background: rgb(229 83 45 / .15); }
+.combo-list .n { color: var(--dim); font: 10px var(--mono); }
+.combo-list .create { color: var(--accent); border-top: 1px solid var(--line); }
+
+.dialog { width: 440px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg-2); }
+.dialog h3 { font-size: 14px; margin: 0 0 10px; }
+.irow { display: flex; gap: 8px; align-items: center; padding: 4px 0; border-bottom: 1px solid var(--line); font-size: 12px; }
+.ithumb { width: 48px; height: 27px; border-radius: 2px; flex: 0 0 auto; }
+.t1 { background: linear-gradient(160deg, #6c7a86, #1d2226); }
+.t2 { background: linear-gradient(200deg, #c9a46a, #2e2215); }
+.t3 { background: radial-gradient(circle at 70% 30%, #9be3ff 0 8%, #3c6dbd 35%, #0d1630); }
+.ifoot { display: flex; justify-content: space-between; align-items: center; margin-top: 12px; gap: 10px; }
+.ifoot .series { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--dim); }
+.ifoot select { width: 170px; }
+
+.compare { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; color: var(--dim); font-size: 12px; }
+.compare b { color: var(--fg); font-weight: 600; }
+</style>
+</head>
+<body>
+<h1>生成圖的主題：編輯欄三種樣式</h1>
+<p class="lead">生成圖的編輯欄多一個「主題」欄位（相機照片沒有）。每種樣式都畫了三種狀態：選好主題、正在建立新主題、設為封面。最下面是匯入視窗的整批套用。資料是現在網站上的 27 張生成圖。</p>
+
+<section>
+  <h2><b>A</b>下拉選單</h2>
+  <p class="note">和其他欄位一樣是一個選單。選「＋ 新主題…」時，下面展開名稱和網址兩個欄位。最省空間，但要點開才看得到有哪些主題。</p>
+  <div class="row">
+    <div>
+      <div class="where">已選主題</div>
+      <div class="edit">
+        <div class="preview"></div>
+        <div class="lcd">ComfyUI · 3840×2160<br>2026-12-16 21:04</div>
+        <label>標題</label><input value="南投縣·日月潭">
+        <label>主題</label>
+        <select><option>台灣各縣市（25）</option><option>Unknown</option><option>＋ 新主題…</option></select>
+        <div class="cover-row"><button>設為主題封面</button></div>
+      </div>
+    </div>
+    <div>
+      <div class="where">建立新主題</div>
+      <div class="edit">
+        <label>標題</label><input value="紅凜">
+        <label>主題</label>
+        <select><option>＋ 新主題…</option></select>
+        <div class="new-series">
+          <span class="lbl" style="margin-top:0">名稱</span><input value="角色海報">
+          <span class="lbl">網址</span><input class="mono" value="posters">
+          <div class="hint mono">/series/posters/ · 發布後不能改</div>
+          <div class="actions"><button>取消</button><button class="primary">建立</button></div>
+        </div>
+      </div>
+    </div>
+    <div>
+      <div class="where">已是封面</div>
+      <div class="edit">
+        <label>標題</label><input value="台北市·台北101象山夜景">
+        <label>主題</label>
+        <select><option>台灣各縣市（25）</option></select>
+        <div class="cover-row"><button class="on">主題封面 ✓</button><span class="hint">再按一次改回最新一張</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2><b>B</b>標籤一排</h2>
+  <p class="note">每個主題是一顆標籤，括號是張數，點一下就換主題，所有主題一眼就看得到。主題多到十幾個時會佔好幾行。</p>
+  <div class="row">
+    <div>
+      <div class="where">已選主題</div>
+      <div class="edit">
+        <div class="preview"></div>
+        <div class="lcd">ComfyUI · 3840×2160<br>2026-12-16 21:04</div>
+        <label>標題</label><input value="南投縣·日月潭">
+        <span class="lbl">主題</span>
+        <div class="chips">
+          <span class="chip sel">台灣各縣市<span class="n">25</span></span>
+          <span class="chip">Unknown<span class="n">2</span></span>
+          <span class="chip add">＋ 新主題</span>
+        </div>
+        <div class="cover-row"><button>設為主題封面</button></div>
+      </div>
+    </div>
+    <div>
+      <div class="where">建立新主題</div>
+      <div class="edit">
+        <label>標題</label><input value="紅凜">
+        <span class="lbl">主題</span>
+        <div class="chips">
+          <span class="chip">台灣各縣市<span class="n">25</span></span>
+          <span class="chip">Unknown<span class="n">2</span></span>
+          <span class="chip add sel">＋ 新主題</span>
+        </div>
+        <div class="new-series">
+          <span class="lbl" style="margin-top:0">名稱</span><input value="角色海報">
+          <span class="lbl">網址</span><input class="mono" value="posters">
+          <div class="hint mono">/series/posters/ · 發布後不能改</div>
+          <div class="actions"><button>取消</button><button class="primary">建立</button></div>
+        </div>
+      </div>
+    </div>
+    <div>
+      <div class="where">已是封面</div>
+      <div class="edit">
+        <label>標題</label><input value="台北市·台北101象山夜景">
+        <span class="lbl">主題</span>
+        <div class="chips">
+          <span class="chip sel">台灣各縣市<span class="n">25</span></span>
+          <span class="chip">Unknown<span class="n">2</span></span>
+          <span class="chip add">＋ 新主題</span>
+        </div>
+        <div class="cover-row"><button class="on">主題封面 ✓</button><span class="hint">再按一次改回最新一張</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2><b>C</b>打字搜尋</h2>
+  <p class="note">在輸入框打字，下面列出符合的主題。打的名稱還沒有對應的主題時，最後一行是「建立〈…〉」，按下去只要再補網址。主題很多時最快，但要先打字才看得到選項。</p>
+  <div class="row">
+    <div>
+      <div class="where">打字中</div>
+      <div class="edit" style="padding-bottom:110px">
+        <label>標題</label><input value="南投縣·日月潭">
+        <label>主題</label>
+        <div class="combo">
+          <input value="台灣">
+          <div class="combo-list">
+            <div class="hl">台灣各縣市 <span class="n">25</span></div>
+            <div class="create">＋ 建立〈台灣〉</div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div>
+      <div class="where">建立新主題</div>
+      <div class="edit">
+        <label>標題</label><input value="紅凜">
+        <label>主題</label>
+        <input value="角色海報">
+        <div class="new-series">
+          <span class="lbl" style="margin-top:0">「角色海報」的網址</span><input class="mono" value="posters">
+          <div class="hint mono">/series/posters/ · 發布後不能改</div>
+          <div class="actions"><button>取消</button><button class="primary">建立</button></div>
+        </div>
+      </div>
+    </div>
+    <div>
+      <div class="where">已是封面</div>
+      <div class="edit">
+        <label>標題</label><input value="台北市·台北101象山夜景">
+        <label>主題</label>
+        <input value="台灣各縣市">
+        <div class="cover-row"><button class="on">主題封面 ✓</button><span class="hint">再按一次改回最新一張</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2><b>匯入</b>視窗：整批套用（三種樣式共用）</h2>
+  <p class="note">只有批次裡有生成圖時才出現。只套用在生成圖上，相機照片不受影響。這裡用選單（A），選了 B 或 C 也會改成同一種樣式。</p>
+  <div class="dialog">
+    <h3>匯入 3 張</h3>
+    <div class="irow"><span class="ithumb t1"></span><span>ComfyUI_00412_.png</span><span class="dim" style="margin-left:auto">新增</span></div>
+    <div class="irow"><span class="ithumb t2"></span><span>ComfyUI_00413_.png</span><span class="dim" style="margin-left:auto">新增</span></div>
+    <div class="irow"><span class="ithumb t3"></span><span>ComfyUI_00414_.png</span><span class="dim" style="margin-left:auto">新增</span></div>
+    <div class="ifoot">
+      <span class="series">主題 <select><option>台灣各縣市</option><option>Unknown</option><option>＋ 新主題…</option></select></span>
+      <span><button>取消</button> <button class="primary">匯入 3 張</button></span>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>比較</h2>
+  <div class="compare">
+    <div><b>A 下拉選單</b><br>最省空間，和其他欄位一致。看有哪些主題要點一下。</div>
+    <div><b>B 標籤一排</b><br>主題一眼看完，點一下就換。主題多了會佔很多行。</div>
+    <div><b>C 打字搜尋</b><br>主題多時最快，建新主題最順。看不到全部選項。</div>
+  </div>
+</section>
+</body>
+</html>
