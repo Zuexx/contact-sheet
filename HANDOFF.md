@@ -1,6 +1,12 @@
 # Contact Sheet 交接
 
-## 下一個 session（2026-12-19，模型：opus）
+## 下一個 session（2026-12-19）
+- 目標：沒有排定的功能。「生成圖依主題分組」三個單元都合了（#76、#77、#78），v0.1.4 已發版（#79）；改主題網址當掉後接著做完（`fix/series-rename-resume`）也合了。等 user 用一陣子再說要改什麼。
+- 等 user：`post-conflict` e2e 在這台 Windows 上一直失敗（CI 的 e2e-app 過；截圖像點開文章後的重讀和外面寫檔有競爭），要不要查由 user 決定。
+- 注意：這台是 Windows，cargo 要 `VCPKG_ROOT=C:/vcpkg VCPKGRS_DYNAMIC=1 CARGO_TARGET_DIR=D:/Labs/ai-projects/contact-sheet/src-tauri/target`、`PATH` 加 `/c/vcpkg/installed/x64-windows/bin`。在 worktree 用共用的 target 編過之後，回 main 編（例如 `pnpm release`）前先 `cargo clean -p contact-sheet --manifest-path src-tauri/Cargo.toml`，不然 build script 的舊輸出還指著已刪的 worktree，連結時 LNK1327 找不到 `windows-test-manifest.xml`（v0.1.4 踩過）。清 worktree、e2e junction 的做法見下面單元 3 那段。
+
+## 2026-12-19 主題單元 3 `series-ui` 實作時的紀錄（已合：#78；v0.1.4：#79）
+- 結果：做完、截圖 user 看過，合併 `10d6478`；之後發 v0.1.4。細節見計畫「### 3」和 PLAN.md。user 問「改主題網址當掉後重試說網址已被使用、多一個刪不掉的空主題怎麼辦」，選 A（記事檔＋開 repo 時做完），在 `fix/series-rename-resume` 做（計畫「### 2」最後一條）。下面是這個 session 開始時拿到的交接的重點。
 - 目標：實作「生成圖依主題分組」單元 3 `series-ui`（app 生成圖編輯欄的主題選單／新主題／改名／設封面、匯入視窗整批套用主題、commit 訊息「更新主題」），截圖給 user 看觀感，合進 main。這個單元不審查。
 - 現況：main `b069c78`（PR #77 單元 2 `series-store`＋修審查已合，CI 全過）。沒有開著的 worktree、PR 或分支。main 工作目錄只有這份 `contact-sheet/HANDOFF.md` 沒提交；開 worktree 後把 HANDOFF 複製進去一起提交，main 再 `git checkout HANDOFF.md`。上次本機（PR #77）：vitest 518、cargo lib 285（1 ignored 是 `--release`）、bridge 18；build、lint、clippy 過；`pnpm e2e:browser` 26 個流程 25 個過，`post-conflict` 在這台 Windows 上一直失敗（換回修之前的後端也一樣，CI 的 e2e-app 過；截圖顯示外面寫的檔被 app 版本蓋掉、狀態「已存」，像是點開文章後的重讀和外面寫檔有競爭），不是單元 2 造成的。
 - 下一步：讀計畫 `contact-sheet/docs/plans/2026-12-19-render-series.md`「資料形狀／前端」、「### 3. `series-ui`」、「實作完和上面寫的不一樣的地方 ### 2」（後端實際介面），規格 `contact-sheet/docs/specs/2026-12-19-render-series-design.md`，小樣 `contact-sheet/design/series.html`（user 選 A 下拉選單）；程式 `src/ipc/bindings.ts`（`Library.series`／`series_error`／`published_series`、`createSeries`／`renameSeries`／`setSeriesCover`／`setSeries`、`runImport(…, series)`、`ImportCandidate.render`）、`src/components/EditPanel.tsx`、`FocusPicker.tsx`（存檔寫法照它）、`ImportDialog.tsx`、`src/hooks/useImport.ts`、`useLibrary.ts`、`src/commitMessage.ts`、`src/postSlug.ts`（`tidySlugInput`）→ 開 worktree `contact-sheet/.claude/worktrees/series-ui`（分支 `feat/series-ui`）→ 先寫會紅的 vitest（`series.test.ts`、`commitMessage.test.ts`）→ 實作 → e2e 新流程 `series`（截圖）→ `pnpm build && pnpm test && pnpm test:rust && pnpm lint && pnpm lint:rust`、`pnpm e2e:browser` 全過 → 截圖給 user（等 user 看過觀感再開 PR）→ 計畫補「### 3」、PLAN.md「目前進度」加一行 → commit（`git commit -F <檔>`，`run_in_background`）→ PR（`gh pr create --body-file`，附測試數字）→ CI 全過 → `gh pr merge <n> --merge --repo Zuexx/contact-sheet`（單獨一行）→ 清 worktree。

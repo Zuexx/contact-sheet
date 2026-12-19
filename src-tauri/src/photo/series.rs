@@ -55,8 +55,24 @@ pub struct Assigned {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RenameStep {
+    Marked,
     Added,
     PhotosMoved,
+    Removed,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Move {
+    from: String,
+    to: String,
+    name: String,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum Finished {
+    Nothing,
+    Dropped,
+    Done(Move),
 }
 
 struct SeriesFile {
@@ -127,7 +143,8 @@ fn not_found(slug: &str) -> SeriesError {
 pub fn create(paths: &RepoPaths, slug: &str, name: &str) -> Result<Vec<Series>, SeriesError> {
     let slug = new_slug(slug)?;
     let name = shown_name(name)?;
-    let _writing = store::one_writer();
+    let writing = store::one_writer();
+    finish_rename(&writing, paths)?;
     let mut file = load(paths)?;
     if file.find(slug).is_some() {
         return Err(SeriesError::Taken);
@@ -153,6 +170,10 @@ pub(crate) fn rename_with(
         new_slug(new)?;
     }
     let writing = store::one_writer();
+    let slug = match finish_rename(&writing, paths)? {
+        Finished::Done(m) if m.from == slug && m.to == new => new,
+        _ => slug,
+    };
     let mut file = load(paths)?;
     let at = file.find(slug).ok_or_else(|| not_found(slug))?;
     if new == slug {
@@ -166,19 +187,64 @@ pub(crate) fn rename_with(
     if published(paths.root()).iter().any(|s| s == slug) {
         return Err(SeriesError::Locked);
     }
-    let moved = Series { slug: new.to_string(), name, cover: file.list[at].cover.clone() };
-    file.list.insert(at + 1, moved);
-    save(paths, &file)?;
+    let pending = Move { from: slug.to_string(), to: new.to_string(), name };
+    fs::write(paths.series_move(), serde_json::to_string(&pending).map_err(StoreError::from)?)?;
+    hook(RenameStep::Marked)?;
+    let list = carry_out(&writing, paths, &pending, hook)?;
+    fs::remove_file(paths.series_move())?;
+    Ok(list)
+}
+
+pub(crate) fn finish_rename(writing: &MutexGuard<'static, ()>, paths: &RepoPaths) -> Result<Finished, StoreError> {
+    let note = paths.series_move();
+    let text = match fs::read_to_string(&note) {
+        Ok(text) => text,
+        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(Finished::Nothing),
+        Err(e) => return Err(e.into()),
+    };
+    let pending = serde_json::from_str::<Move>(&text)
+        .ok()
+        .filter(|m| !m.from.is_empty() && m.from != m.to && new_slug(&m.to).is_ok() && shown_name(&m.name).is_ok());
+    let finished = match pending {
+        Some(m) => {
+            carry_out(writing, paths, &m, &mut |_| Ok(()))?;
+            Finished::Done(m)
+        }
+        None => {
+            log::warn!("dropping unreadable {}", note.display());
+            Finished::Dropped
+        }
+    };
+    fs::remove_file(&note)?;
+    Ok(finished)
+}
+
+fn carry_out(
+    writing: &MutexGuard<'static, ()>,
+    paths: &RepoPaths,
+    pending: &Move,
+    hook: &mut impl FnMut(RenameStep) -> io::Result<()>,
+) -> Result<Vec<Series>, StoreError> {
+    let mut file = load(paths)?;
+    if file.find(&pending.to).is_none() {
+        let Some(at) = file.find(&pending.from) else { return Ok(file.list) };
+        let moved = Series { slug: pending.to.clone(), name: pending.name.clone(), cover: file.list[at].cover.clone() };
+        file.list.insert(at + 1, moved);
+        save(paths, &file)?;
+    }
     hook(RenameStep::Added)?;
-    for id in photos_in(paths, slug)? {
-        store::edit_while_writing(&writing, paths, &id, |record| -> Result<(), SeriesError> {
-            record.series = Some(new.to_string());
+    for id in photos_in(paths, &pending.from)? {
+        store::edit_while_writing(writing, paths, &id, |record| -> Result<(), StoreError> {
+            record.series = Some(pending.to.clone());
             Ok(())
         })?;
     }
     hook(RenameStep::PhotosMoved)?;
-    file.list.remove(at);
-    save(paths, &file)?;
+    if let Some(at) = file.find(&pending.from) {
+        file.list.remove(at);
+        save(paths, &file)?;
+    }
+    hook(RenameStep::Removed)?;
     Ok(file.list)
 }
 
@@ -192,7 +258,8 @@ fn photos_in(paths: &RepoPaths, slug: &str) -> Result<Vec<PhotoId>, StoreError> 
 }
 
 pub fn set_cover(paths: &RepoPaths, slug: &str, id: Option<&str>) -> Result<Vec<Series>, SeriesError> {
-    let _writing = store::one_writer();
+    let writing = store::one_writer();
+    finish_rename(&writing, paths)?;
     let mut file = load(paths)?;
     let at = file.find(slug).filter(|_| slug != UNKNOWN).ok_or_else(|| not_found(slug))?;
     if let Some(id) = id {
@@ -210,6 +277,7 @@ pub fn set_cover(paths: &RepoPaths, slug: &str, id: Option<&str>) -> Result<Vec<
 pub fn assign(paths: &RepoPaths, id: &str, series: Option<&str>) -> Result<Assigned, SeriesError> {
     let id = PhotoId::checked(id)?;
     let writing = store::one_writer();
+    finish_rename(&writing, paths)?;
     let mut file = load(paths)?;
     if let Some(slug) = series
         && file.find(slug).is_none()

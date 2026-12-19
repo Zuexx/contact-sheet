@@ -1,4 +1,5 @@
-# 生成圖依主題分組 Implementation Plan
+
+- 之後補修（user 2026-12-19 選 A，分支 `fix/series-rename-resume`）：第 4 條原本不修，結果是當掉後重試回 `Taken`、多一個刪不掉的空主題。改成改代號前先寫一張記事 `site/src/data/.tmp-series-rename.json`（`{from, to, name}`，`.gitignore` 的 `site/src/data/.tmp-*` 已經擋掉，不會發布），三步做完才刪。記事還在就代表有一次改代號沒做完，`series::finish_rename` 照記事把它做完：新代號不在就插在舊代號下一格（名稱用記事的、封面跟舊的）→ 還在舊代號的照片改成新代號 → 拿掉舊代號 → 刪記事；每一步都可以重跑。誰來做完：開 repo 時的 `clean_leftovers`（算一件收拾），還有 `create`／`rename`／`set_cover`／`assign` 拿到鎖後先做（app 沒當掉、只是寫檔失敗時，下一次操作就收乾淨）。重試同一次改名（舊→新）時先做完、再當成新代號的改名稱，不回 `Taken`、也不回 `NotFound`。記事讀不了（寫到一半當掉）或內容不合法就刪掉、什麼都不改：記事寫完前還沒動任何東西。不靠「同名就當續做」，兩個剛好同名的不同主題不會被合併。`RenameStep` 多 `Marked`（寫完記事）和 `Removed`（拿掉舊代號、還沒刪記事）。測試：`opening_the_repo_finishes_a_rename_cut_off_at_any_step`、`trying_the_same_rename_again_finishes_it_instead_of_saying_taken`、`another_rename_first_finishes_the_cut_off_one`、`a_torn_rename_note_is_dropped_and_changes_nothing`（四個步驟各當掉一次）。# 生成圖依主題分組 Implementation Plan
 
 **Goal:** `/renders/` 從 27 張平鋪改成「一個主題一格封面」（像 Bodies），點進去是主題頁 `/series/<slug>/`；單張頁網址不變，← → 和格號在主題內。app 的生成圖編輯欄可以選主題、建新主題、改名、設主題封面，匯入視窗整批套用。
 
@@ -191,7 +192,7 @@
 
 ### 2. `series-store`
 - `rename` 的簽名是 `rename(paths, slug, name, new_slug)`，不另傳 `root`（`RepoPaths::root()` 已經有）。失敗注入用 `rename_with(…, hook)`，在「新代號加進去」和「照片改完」兩個點各注入一次。
-- 改代號時新代號插在舊代號的下一格（不是放最後），封面一起帶過去；拿掉舊代號後清單順序和改之前一樣。當掉後兩個代號都在、照片全部合法；這時再按一次同樣的改名會回 `Taken`（新代號已經在了），要改回舊的名稱或手動處理。這是已知限制，交給審查判斷。
+- 改代號時新代號插在舊代號的下一格（不是放最後），封面一起帶過去；拿掉舊代號後清單順序和改之前一樣。當掉後兩個代號都在、照片全部合法；（當掉後重試回 `Taken` 的問題後來修了，見下面「修審查」第 4 條後的「之後補修」。）
 - 鎖重入寫不出來：`store::edit_while_writing(&writing, …)` 要傳鎖的 guard 進去，`series.rs` 和 `remove_photo` 都在同一把鎖裡呼叫它和 `series::drop_cover(&writing, …)`，沒有會自己拿鎖的版本可以誤用。
 - `commit_photo` 在鎖裡檢查代號存在（不存在回新的 `StoreError::NoSeries`），所以匯入途中主題被改名也不會寫出指到不存在代號的照片；`import::run` 開始前也先查一次，整批不跑。`run` 改成回 `Result<ImportSummary, StoreError>`。相機照片給了 `series` 一律忽略。
 - `scan` 要知道是不是生成圖，`process.rs` 多 `identify_kind`（回 `(Origin, bool)`），`identify` 包它。
