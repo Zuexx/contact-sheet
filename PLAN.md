@@ -78,6 +78,7 @@ zuexx 的照片與文字。一個 repo 兩個部分：
 - 2026-12-16 認得 Qwen Image 2.1 的文字編碼節點 `TextEncodeQwenImage21`（分支 `feat/qwen-text-encoder`）：user 第一張 ComfyUI 真圖原本被拒絕，現在讀得到正向 prompt、不含反向 prompt
 - 2026-12-18 網站縮圖的焦點（分支 `feat/photo-focus`）：user 的 9:16 生成圖在 `/renders/` 的 3:2 格子只剩腰部。網站格子預設 `object-position: 50% 20%`（偏上，直幅留住臉）；照片 JSON 多選填的 `focus: { x, y }`（0–100 的整數百分比），app 編輯欄點照片設定、「改回自動」拿掉欄位（指令 `update_focus`，取代照片保留焦點）；3:2 的照片不顯示這一欄。`photo-audit` 檢查 `focus` 形狀。e2e `focus`
 - 2026-12-19 匯入視窗的小圖不再只有 EXIF 內嵌縮圖（分支 `feat/import-thumbs`）：ComfyUI 的 PNG、HEIC 等沒有內嵌縮圖時解碼原圖、縮到長邊 320（Bilinear）、轉 sRGB、照方向轉正，輸出 JPEG；同時解碼的像素總數和匯入一樣限 1.2 億。實測 dev 版 4K ComfyUI PNG 一張約 70 ms
+- 2026-12-19 直幅單張頁的長 prompt 不再撐高版面（分支 `fix/prompt-overflow`）：寬螢幕（≥ 900px）直幅的旁欄高度跟著圖，prompt 在欄內捲動。實測直幅生成圖 `85f277d5`（4,010 字的 prompt）：旁欄 1,079 px＝圖高，prompt 2,519 px 在 1,023 px 的框內捲動
 
 ## 待辦
 - app 文章編輯器也能改關於頁 `site/src/pages/about.md`（user 2026-12-10：先不做，不在發布的三個資料夾內、不能放照片）
