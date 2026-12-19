@@ -1,16 +1,19 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { commands, type Change, type PhotoRecord_Serialize } from "../ipc/bindings";
+import { commands, type Change, type PhotoRecord_Serialize, type Series_Serialize } from "../ipc/bindings";
 import type { Photo } from "../library";
+import { moveSeries } from "../series";
 
 export type LibraryState =
   | { kind: "loading" }
   | { kind: "choose"; error: string | null }
-  | { kind: "ready"; repo: string; photos: Photo[]; unpublished: ReadonlySet<string>; pending: Change[]; totalBytes: number; unreadable: string[] };
+  | { kind: "ready"; repo: string; photos: Photo[]; unpublished: ReadonlySet<string>; pending: Change[]; totalBytes: number; unreadable: string[]; series: Series_Serialize[]; publishedSeries: string[]; seriesError: string | null };
 
 export interface LibraryApi {
   state: LibraryState;
   pick(): Promise<string | null>;
   saved(record: PhotoRecord_Serialize): void;
+  seriesSaved(series: Series_Serialize[]): void;
+  seriesRenamed(series: Series_Serialize[], from: string, to: string): void;
   reload(): Promise<void>;
   refreshPending(): Promise<void>;
 }
@@ -19,7 +22,7 @@ const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 async function open(repo: string): Promise<LibraryState> {
   const lib = await commands.listPhotos();
-  return { kind: "ready", repo, photos: lib.photos, unpublished: new Set(lib.unpublished), pending: lib.pending, totalBytes: lib.total_bytes, unreadable: lib.unreadable };
+  return { kind: "ready", repo, photos: lib.photos, unpublished: new Set(lib.unpublished), pending: lib.pending, totalBytes: lib.total_bytes, unreadable: lib.unreadable, series: lib.series, publishedSeries: lib.published_series, seriesError: lib.series_error };
 }
 
 async function start(): Promise<LibraryState> {
@@ -66,6 +69,29 @@ export function useLibrary(): LibraryApi {
     });
   }, []);
 
+  const refreshPending = useCallback(async () => {
+    try {
+      const pending = await commands.pendingChanges();
+      setState((s) => (s.kind === "ready" ? { ...s, pending } : s));
+    } catch (e) {
+      console.warn(message(e));
+    }
+  }, []);
+
+  const seriesSaved = useCallback((series: Series_Serialize[]) => {
+    setState((s) => (s.kind === "ready" ? { ...s, series } : s));
+    void refreshPending();
+  }, [refreshPending]);
+
+  const seriesRenamed = useCallback((series: Series_Serialize[], from: string, to: string) => {
+    setState((s) => {
+      if (s.kind !== "ready") return s;
+      const moved = moveSeries(s.photos, from, to);
+      return { ...s, series, photos: moved.photos, unpublished: new Set([...s.unpublished, ...moved.ids]) };
+    });
+    void refreshPending();
+  }, [refreshPending]);
+
   const reload = useCallback(async () => {
     const current = repo.current;
     if (current === null) return;
@@ -76,14 +102,5 @@ export function useLibrary(): LibraryApi {
     }
   }, []);
 
-  const refreshPending = useCallback(async () => {
-    try {
-      const pending = await commands.pendingChanges();
-      setState((s) => (s.kind === "ready" ? { ...s, pending } : s));
-    } catch (e) {
-      console.warn(message(e));
-    }
-  }, []);
-
-  return { state, pick, saved, reload, refreshPending };
+  return { state, pick, saved, seriesSaved, seriesRenamed, reload, refreshPending };
 }

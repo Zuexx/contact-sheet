@@ -5,6 +5,7 @@ import { EditPanel } from "./EditPanel";
 import type { PostUses } from "../postUse";
 import { PhotoImage } from "./PhotoImage";
 import { RenderMark } from "./RenderMark";
+import type { SeriesBook } from "../series";
 
 const STRIP_REACH = 20;
 
@@ -16,9 +17,10 @@ interface Props {
   onSaved(record: Photo): void;
   onRemoved(id: string): void;
   uses: PostUses;
+  series: SeriesBook;
 }
 
-export function Single({ photos, photo, unpublished, onSelect, onSaved, onRemoved, uses }: Props) {
+export function Single({ photos, photo, unpublished, onSelect, onSaved, onRemoved, uses, series }: Props) {
   const width = useWindowWidth();
   const at = photos.findIndex((p) => p.id === photo.id);
   const strip = photos.slice(Math.max(0, at - STRIP_REACH), at + STRIP_REACH + 1);
@@ -31,7 +33,7 @@ export function Single({ photos, photo, unpublished, onSelect, onSaved, onRemove
           </div>
         </div>
         <div className="single-side">
-          <EditPanel key={photo.id} photo={photo} preview={false} onSaved={onSaved} onRemoved={onRemoved} uses={uses} />
+          <EditPanel key={photo.id} photo={photo} preview={false} onSaved={onSaved} onRemoved={onRemoved} uses={uses} photos={photos} series={series} />
           <p className="hint">{tr("← → 換張 · Esc 回格狀")}</p>
         </div>
       </div>

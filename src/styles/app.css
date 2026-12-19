@@ -114,6 +114,22 @@ button.primary { background: var(--accent); border-color: var(--accent); color: 
 }
 .edit input:focus, .edit textarea:focus { outline: none; border-color: var(--dim); }
 .edit textarea { resize: none; height: 96px; }
+.edit select, .ifoot select { width: 100%; background: var(--bg); color: var(--fg); border: 1px solid var(--line); border-radius: 4px; padding: 6px 8px; font: inherit; }
+input.mono { font-family: var(--mono); font-size: 12px; }
+.cover-row { margin-top: 8px; display: flex; gap: 8px; align-items: center; }
+.cover-row button { font-size: 12px; padding: 4px 10px; }
+.cover-row button.on { border-color: var(--ok); color: var(--ok); }
+.hint { color: var(--dim); font-size: 11px; margin-top: 4px; }
+.new-series { margin-top: 8px; padding: 10px; border: 1px dashed var(--line); border-radius: 4px; }
+.new-series label.first { margin-top: 0; }
+.new-series input { width: 100%; background: var(--bg); border: 1px solid var(--line); border-radius: 5px; padding: 6px 8px; }
+.new-series .actions { display: flex; gap: 6px; justify-content: flex-end; margin-top: 8px; }
+.new-series label { display: block; color: var(--dim); font-size: 12px; margin: 10px 0 4px; }
+.ifoot { display: flex; justify-content: space-between; align-items: flex-start; margin-top: 12px; gap: 10px; }
+.ifoot .actions { margin-top: 0; }
+.batch-series { flex: 0 1 320px; }
+.ifoot .series { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--dim); }
+.ifoot select { width: 170px; }
 .used-in { margin-top: 10px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 6px; font-size: 12px; }
 .used-in-post { background: none; border: 0; padding: 0; color: var(--fg); text-decoration: underline; text-underline-offset: 2px; font-size: 12px; cursor: pointer; text-align: left; }
 .used-in-post:hover { color: var(--accent); }
