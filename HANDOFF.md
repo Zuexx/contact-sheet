@@ -1,20 +1,17 @@
 # Contact Sheet 交接
 
-## 下一個 session（2026-12-17，模型：opus）
-- 目標：沒有排定的功能。先問 user 要做什麼（只問這一題）；user 帶來新的 ComfyUI 圖就照「注意」第 1 條加節點。
-- 現況：v0.1.1 已發版（tag 在 `b02b76b`，Mac universal dmg、Windows x64 setup、`latest.json` 齊全）。main 含 #59（user 發布的 4K 圖「Ronin, Lo-fi」）、#61（lint 忽略 `.decisions/`）和這份交接。沒有開著的 worktree、PR。
-- 等 user：
-  1. 在 Windows 裝 v0.1.1，確認 app 開得起來、HEIC 匯入得了（這版第一次帶 HEIC 的 DLL）。
-  2. 用 ComfyUI 其他工作流程生成的圖匯入試（PNG）。
-  3. 回覆下面「agent 決定」的項目；有異議就照 user 的改。
-- 已定案（user，不要再問）：規格全部；小標記用 A「GEN」右上角字牌。
-- 已定案（user 2026-12-16，不要再問）：ComfyUI 放大的圖，user 以後一律用「放大時把原本的 `prompt` 區塊一起存進 PNG」的方式（實測 3840×2160 的 VOSR2 放大圖，目前的程式就讀得到 prompt）。「放大圖沒有 prompt 時照 LoadImage 的原圖檔名去接 prompt」**先不做**。
-- agent 決定、user 沒逐項確認：計畫 `docs/plans/2026-12-16-heic-comfyui.md`「不一樣的地方 ### 2」全部，特別是修審查改的兩件：**讀不了的 PNG 不再當一般照片**（自己掃區塊找 `prompt`，CRC 錯、截斷、後面接超大 `workflow` 也算生成圖或拒絕）、**上限 prompt 區塊 16 MiB、組出的 prompt 64 KiB**；計畫「和規格不一樣、agent 決定的地方」；單元 1 修審查的決定（`ispe` 壞檔不修、nclx-only 兩平台顏色不同、AVIF 不支援、有 alpha 的 HEIC 保留透明）。
+## 下一個 session（2026-12-19，模型：opus）
+- 目標：照規格 `contact-sheet/docs/specs/2026-12-19-render-series-design.md` 寫「生成圖依主題分組」的實作計畫 `contact-sheet/docs/plans/2026-12-19-render-series.md`（Home `docs/workflow.md` 步驟 2），計畫 PR 合進 main 後交給實作 session。
+- 現況：規格、小樣 `design/series.html`、PLAN.md 一行在分支 `docs/render-series-spec`（worktree `contact-sheet/.claude/worktrees/render-series-spec`），已 commit，**還沒 push、沒開 PR**。main 在 `8c97965`（#73）。main 工作目錄有兩個 user 的照片 JSON 沒提交（`site/src/data/photos/2cd87921-….json`、`c0bbd797-….json`），不要動。之前的 #72（直幅長 prompt）已合。
+- 下一步：
+  1. 在 spec worktree push、`gh pr create --body-file`（規格 PR），CI 過 → `gh pr merge <n> --merge --repo Zuexx/contact-sheet`（單獨一行）→ 清 worktree（Windows 上 `git worktree remove` 會因路徑太長失敗，先 `git worktree remove`，再用 PowerShell `Remove-Item -LiteralPath "\\?\D:\…" -Recurse -Force` 刪殘留；有 dev server 開著會鎖檔）。
+  2. 讀規格、PLAN.md、計畫格式範例 `contact-sheet/docs/plans/2026-12-16-heic-comfyui.md`；讀程式：`site/src/lib/render.ts`（`isRender`、`pageOf`、`splitRenders`）、`site/src/lib/photos.ts`、`site/src/lib/photo-audit.ts`（`OPTIONAL_FIELDS`）、`site/src/pages/renders/index.astro`、`renders/[id].astro`、`cameras/index.astro`、`cameras/[slug].astro`、`site/src/components/SingleFrame.astro`、`Cell`；app `src/components/EditPanel.tsx`（`update_focus`／FocusPicker 是新指令的範本）、`ImportDialog.tsx`、`src/commitMessage.ts`、`src/postSlug.ts`（`tidySlugInput`）、`src-tauri/src/photo/store.rs`（`one_writer`、原子寫入、`remove_photo`）、`src-tauri/src/publish.rs`（`CONTENT_PATHS` 3 個資料夾、`.github/content-paths`、`test.yml` `paths-ignore` 要加 `site/src/data/series.json`）、`src-tauri/src/posts.rs`（「已發布＝`origin/main` 有」的判斷）。
+  3. 寫計畫（資料形狀、拆單元、哪些要審查），開 worktree `docs/render-series-plan` → PR → 合 → `/next-session --repo contact-sheet --task impl`。
+- 已定案（user 2026-12-19，不要再問）：規格全部。要點：一張生成圖最多一個主題、不按畫風分；沒主題＝Unknown（`/series/unknown/`，永遠最後，代號 `unknown` 保留）；`series.json` `{slug,name,cover?}`＋照片 JSON 選填 `series`；`/renders/` 一個主題一格封面（像 Bodies），依最近一張排序；主題頁 `/series/<slug>/`（名稱、張數、日期範圍，沒有說明欄）；單張頁網址不變、← → 和格號在主題內、中間連結回主題頁；封面預設最新、可手動設（再按一次取消）；只有生成圖有主題；app 生成圖編輯欄用小樣 A 下拉選單（含「＋ 新主題…」名稱＋網址、「改名…」、設為主題封面），網址 `a-z0-9-` 不自動產生、發布後鎖、名稱隨時可改；匯入視窗整批套用（只在批次有生成圖時出現）；空主題在網站和選單隱藏但保留在 `series.json`；不做刪除主題、不做格狀多選；現有 25 張「縣市·地點」同一個 PR 標 `taiwan`（台灣各縣市），紅凜、Ronin, Lo-fi 留 Unknown；不做瀑布流。
+- agent 決定、user 看過規格說 ok（2026-12-19）：`series.json` 加進發布範圍（`CONTENT_PATHS`、`.github/content-paths`、`test.yml`）；封面那張改主題或移除時一起拿掉 `cover`；`cover` 指到不在主題的圖時網站改用最新一張不擋建置；`photo-audit` 擋相機照片帶 `series`、找不到的代號、`series.json` 形狀錯；選主題立刻存；「已發布」＝`origin/main` 的 `series.json` 有這個代號；Unknown 不能設封面、不能改名。
 - 注意：
-  1. ComfyUI 圖被拒絕時錯誤會寫出節點名稱，把那個節點加進 `src-tauri/src/photo/render.rs` 的 `TEXT_ENCODERS`／`PASS_THROUGH`，先寫會紅的 `render_tests.rs`。user 的真圖不能提交（repo 是 public）。
-  2. GitHub 的 macOS runner 常排不到機器：job 排隊剛好 15 分鐘、0 個步驟就被取消。這不是程式的錯，`gh run rerun <id> --failed` 重跑。發版時 Mac 打包也會這樣，重跑到成功，確認 `latest.json` 有 darwin 平台。
-  3. **user 要知道**：在 Windows 上從原始碼編 app 要先裝夠新的 vcpkg 和 `libheif[core,libde265]`（README 有寫）；Releases 的安裝檔不受影響。
-  4. 跑 cargo 前 `export CARGO_TARGET_DIR=/Users/zuexx/Documents/labs/ai-projects/contact-sheet/src-tauri/target`。`e2e/run.ts` 是 Home 產生的檔，不要改。不要推 `content`。`cargo fmt --check` 本來就不過。`site/` 用 npm。iPhone 真檔 `/Users/zuexx/Downloads/IMG_7187.heic` 不能提交、不能貼內容。發版（`pnpm release`）一定先問 user。
+  - 這台是 Windows：cargo 要 `VCPKG_ROOT=C:/vcpkg VCPKGRS_DYNAMIC=1 CARGO_TARGET_DIR=D:/Labs/ai-projects/contact-sheet/src-tauri/target`；worktree 先 `pnpm install --frozen-lockfile`；commit 用 `git commit -F <檔>`、`run_in_background`（pre-commit 跑 `pnpm check`）。
+  - 網站測試資料在暫存 `site/` 複本做，不要在 repo 的 `site/src/data/photos/` 放測試資料。`site/` 用 npm。不要推 `content`。repo 是 public。
 
 ## 2026-12-17 發版 v0.1.1 和 lint 修正（保留背景，已完成）
 - Qwen 文字編碼節點 `TextEncodeQwenImage21`（讀 `prompt`，不讀 `negative_prompt`）#57；user 的 4K 圖用 app 發布 #59；`pnpm release patch` 出 v0.1.1（#60）。Mac 打包兩次因 runner 排不到被取消，第三次成功。
