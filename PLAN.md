@@ -85,6 +85,7 @@ zuexx 的照片與文字。一個 repo 兩個部分：
 - 2026-12-19 主題單元 2 `series-store`（分支 `feat/series-store`）：`photo/series.rs` 建立／改名（沒發布才能改代號，三步、照片跟著改）／設封面／指定主題，`published` 看 `origin/main` 的 `series.json`；`commit_photo` 多 `series`（只寫生成圖、鎖裡檢查代號）、移除照片拿掉封面、Replace 保留主題；`scan` 回 `render`、`run_import` 多 `series`；`Library` 多 `series`／`published_series`，指令 `create_series`／`rename_series`／`set_series_cover`／`set_series`。series 20、import 多 2、bridge 多 1 個測試。獨立審查 4 條（`.decisions/audit-series-store.md`），修 3 條並補測試：名稱只有 U+FEFF 時和網站一樣當空的；`series.json` 壞掉時照片清單照樣回、錯誤寫明是 `series.json`（`Library.series_error`）；Replace 換主題時拿掉舊主題的封面。改代號當掉後重試回 `Taken` 不修（理由見計畫「### 2」）。series 24、bridge 18
 - 2026-12-19 主題單元 3 `series-ui`（分支 `feat/series-ui`）：生成圖編輯欄「主題」下拉選單（名稱（張數）、Unknown、＋ 新主題…）、新主題／改名（已發布網址唯讀，`unknown`、重複、格式擋下並說明）、設為主題封面（再按一次拿掉）；匯入視窗整批套用（批次有生成圖才出現，可以當場建主題）；`series.json` 讀不了時選單旁寫明錯誤、主題操作停用；commit 訊息「更新主題」。改網址後畫面上的照片跟著換代號。vitest 541、e2e 加 `series`（27 個流程）
 - 2026-12-19 改主題網址當掉後能接著做完（分支 `fix/series-rename-resume`，user 選 A）：改代號前寫記事 `site/src/data/.tmp-series-rename.json`，做完才刪；開 repo 或下一次主題操作時照記事做完，重試同一次改名不再回「網址已被使用」、不再多一個空主題。series 多 4 個測試
+- 2026-12-19 單張頁 prompt 的捲動和複製（分支 `feat/prompt-style`，小樣 `design/prompt.html`，user 選 C）：prompt 上面一行「PROMPT · N 字」＋複製鍵（已複製／複製不了）；寬螢幕直幅 prompt 在欄內捲動時不顯示捲軸，左邊一條細線、捲到哪裡橘紅色長到哪裡，底部淡出到捲到底為止；不捲動的版面（手機、橫幅）沒有細線和淡出。只改網站，app 的唯讀 prompt 沒加複製鍵
 
 ## 待辦
 - app 文章編輯器也能改關於頁 `site/src/pages/about.md`（user 2026-12-10：先不做，不在發布的三個資料夾內、不能放照片）
