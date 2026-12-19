@@ -1,17 +1,28 @@
 # Contact Sheet 交接
 
 ## 下一個 session（2026-12-19，模型：opus）
-- 目標：照計畫 `contact-sheet/docs/plans/2026-12-19-render-series.md` 實作「生成圖依主題分組」單元 2 `series-store`（後端：`photo/series.rs` 建立／改名／指定／設封面、`published`、`store.rs` 的 `commit_photo` 帶 `series`、`remove_photo` 拿掉封面、`clean_leftovers`、`import.rs` 的 `Candidate.render` 和 `run` 的 `series`、指令＋bindings）。計畫標「審查」：做完 commit、**不開 PR**，交給獨立審查 session。
-- 現況：單元 1 `series-site` 已合（PR #76，main `b5786b7`），沒有開著的 worktree、PR 或分支。main 工作目錄只有這份 `contact-sheet/HANDOFF.md` 沒提交（開 worktree 時帶過去一起提交，main 再 `git checkout HANDOFF.md`）。單元 1 本機：vitest 518（32 檔）、cargo lib 259（1 ignored 是 `--release`）、bridge 16；build、lint、clippy 過；`pnpm e2e:browser` 全過；`site/` `npm run check`（node:test 50、verify-photos 36 筆）過；CI 全過（含 deny、Windows test、e2e-app）。
-- 下一步：讀計畫「已查過的前提」「做法比較」「資料形狀／後端」「### 2. `series-store`」「和規格不一樣、agent 決定的地方」「實作完和上面寫的不一樣的地方 ### 1」和規格 `contact-sheet/docs/specs/2026-12-19-render-series-design.md` → 開 worktree `contact-sheet/.claude/worktrees/series-store`（分支 `feat/series-store`）、`pnpm install --frozen-lockfile` → 先寫會紅的 Rust 測試（計畫單元 2 列的每一條）→ 實作 → `pnpm bindings` → 前端只改到能編過（`run_import` 先傳 `null`）→ `pnpm build && pnpm test && pnpm test:rust && pnpm lint && pnpm lint:rust`、`pnpm e2e:browser` 全過（`pnpm deny` 本機沒裝 cargo-deny，沒改依賴就交給 CI；有改依賴要想辦法跑）→ 計畫補「實作完和上面寫的不一樣的地方 ### 2」、PLAN.md 加一行 → commit（`git commit -F <檔>`，`run_in_background`；不 push、不開 PR）→ `/next-session --repo contact-sheet --task review --name "主題 單元2 審查"`（報告寫 `contact-sheet/.decisions/audit-series-store.md`，審查重點見計畫單元 2）。
+- 目標：獨立審查「生成圖依主題分組」單元 2 `series-store`（後端），只報不改。你沒看過實作過程，照 Home `.claude/skills/pstack/SKILL.md`「拷問改動」做：試著弄壞、每個發現用實際執行證明。報告寫 `contact-sheet/.decisions/audit-series-store.md`（目標、發現附重現方式、捨棄的懷疑）。
+- 現況：worktree `contact-sheet/.claude/worktrees/series-store`，分支 `feat/series-store`（沒 push、沒開 PR），實作 `9b11194`＋這份交接的 commit，從 main `b5786b7` 長出來。沒有沒提交的改動。worktree 已 `pnpm install`；`src-tauri/target` junction 已拿掉（要跑 e2e 再照下面「注意」建）。本機：vitest 518、cargo lib 281（1 ignored 是 `--release`）、bridge 17；build、lint、clippy 過；`pnpm e2e:browser` 26 個流程過（`post-conflict` 偶爾等不到衝突提示，重跑 3 次過 1 次、整套重跑過；這個分支沒動文章程式，判斷是既有的不穩，審查可以順便看）；commit 時 pre-commit `pnpm check` 過。`pnpm deny` 本機沒裝，沒改依賴。
+- 範圍：`git diff b5786b7..feat/series-store`。新檔 `src-tauri/src/photo/series.rs`、`series_tests.rs`（20 條）；改 `store.rs`（`series_json`／`series_tmp`、`StoreError::NoSeries`、`commit_photo(…, series)`、`remove_photo` 呼叫 `series::drop_cover`、`clean_leftovers`、`edit_while_writing` 收鎖的 guard、照原檔換行寫）、`import.rs`（`Candidate.render`、`run` 回 `Result` 並先查代號）、`process.rs`（`identify_kind`）、`commands.rs`（`Library.series`／`published_series`、`create_series`／`rename_series`／`set_series_cover`／`set_series`、`run_import` 的 `series`）、`ipc.rs`、`tests/bridge.rs`、`src/ipc/bindings.ts`。計畫 `contact-sheet/docs/plans/2026-12-19-render-series.md`「資料形狀／後端」「### 2. `series-store`」和「實作完和上面寫的不一樣的地方 ### 2」；規格 `contact-sheet/docs/specs/2026-12-19-render-series-design.md`。
+- 審查重點：
+  - 每一步之間當掉的狀態網站是不是建置得過（反目標「其他 JSON bytes 變了」「舊網址失效」）：改代號三步（加新代號 → 改照片 → 拿掉舊代號）、`assign`（先寫照片再拿掉舊封面）、`remove_photo` 拿掉封面。已知限制：改代號當掉後再按一次同樣的改名回 `Taken`（兩個代號都在），判斷可不可以接受。
+  - 改代號時照片 JSON 有沒有漏改、有沒有改到別的欄位（CRLF、浮點數、欄位順序）。
+  - 鎖重入：`remove_photo` 裡再拿鎖會卡死；看有沒有任何路徑在拿著 `one_writer()` 時又呼叫會拿鎖的函式。
+  - `git show` 的參數：代號來自檔案內容，不能變成 git 參數（`published` 現在只用常數 `refs/remotes/origin/main` 和固定路徑）。
+  - `published` 在 shallow clone、沒有 remote、`origin/main` 沒有 `series.json`、Windows 換行、檔案壞掉時。
+  - Replace 匯入和 `assign`／`create`／`rename` 同時跑（同一把鎖）；匯入途中主題被改名（`commit_photo` 在鎖裡查代號）。
+  - 輸入：`slug`、`name`、`id` 的邊界（長度 200、`unknown`、空白名稱、id 路徑逃逸）。
+- 下一步：審查 → 報告 → `/next-session --repo contact-sheet --task fix --name "主題 單元2 修審查"`。修審查的 session：成立的先寫會紅的測試再修 → 全測 → 計畫「### 2」補修審查、PLAN.md 單元 2 那行補審查結果 → commit → merge main → push → PR（`gh pr create --body-file`，附測試數字）→ CI 全過 → `gh pr merge <n> --merge --repo Zuexx/contact-sheet`（單獨一行）→ 清 worktree → `/next-session --repo contact-sheet --task impl --name "主題 單元3 實作"`。
 - 已定案（user 2026-12-19，不要再問）：規格全部。要點：一張生成圖最多一個主題；沒主題＝Unknown（`/series/unknown/`，永遠最後，代號 `unknown` 保留）；`series.json` `{slug,name,cover?}`＋照片 JSON 選填 `series`；封面預設最新、可手動設（再按一次取消）；只有生成圖有主題；網址 `a-z0-9-` 不自動產生、發布後鎖、名稱隨時可改；匯入視窗整批套用；空主題隱藏但保留；不做刪除主題、格狀多選、瀑布流。
-- agent 決定、user 沒逐項確認（收尾時列給 user）：計畫「和規格不一樣、agent 決定的地方」全部（匯入取代時保留原主題、改網址三步、`series` 欄位提前到單元 1、commit 訊息、主題清單放 `Library`、`/renders/` 格號兩碼）；單元 1「實作完和上面寫的不一樣的地方 ### 1」（比對規則「等於或在底下」、Replace 帶 `series` 提前到單元 1、主題頁格號四碼、`SingleFrame` 的 `home`、CRLF 照原檔）。
+- agent 決定、user 沒逐項確認（收尾時列給 user）：計畫「和規格不一樣、agent 決定的地方」全部；「實作完和上面寫的不一樣的地方」### 1 和 ### 2 全部（### 2：`rename` 不另傳 `root`、新代號插在舊代號下一格、當掉後重試回 `Taken`、`commit_photo` 鎖裡查代號＋`NoSeries`、`run` 回 `Result`、相機照片的 `series` 忽略、`identify_kind`、照原檔換行寫、`published` 失敗一律當空、`PhotoId::checked` pub(crate)）。
 - 注意：
-  - Replace 保留 `series` 單元 1 已經做了（`store.rs` 在 Replace 裡 `record.series = old.series;`，測試 `store_tests::replace_keeps_the_series`）；單元 2 的 `commit_photo(…, series)`：`Some` 換成新的、`None` 保留舊的。
-  - 照片 JSON 很多是 CRLF：改 `series` 時其他 bytes 不能變（測試要涵蓋 CRLF）。`series.json` 本身現在是 LF、兩格縮排的多行 JSON；寫出格式照計畫「資料形狀／內容檔」。
-  - 這台是 Windows：cargo 要 `VCPKG_ROOT=C:/vcpkg VCPKGRS_DYNAMIC=1 CARGO_TARGET_DIR=D:/Labs/ai-projects/contact-sheet/src-tauri/target`。**e2e:browser 在 worktree 要**：(1) 把 worktree 的 `src-tauri/target` 做成指到 main `src-tauri/target` 的 junction（PowerShell `New-Item -ItemType Junction`），不然它在 worktree 裡冷編、還找不到 vcpkg；(2) `PATH` 加 `/c/vcpkg/installed/x64-windows/bin`（不然 bridge exit 3221225781＝找不到 `heif.dll`）；(3) 同時 export `VCPKG_ROOT`、`VCPKGRS_DYNAMIC`。清 worktree 前先 `(Get-Item <worktree>\src-tauri\target).Delete()` 拿掉 junction（不要遞迴刪，會刪到 main 的 target）。
-  - commit 用 `git commit -F <檔>`、`run_in_background`（pre-commit 跑 `pnpm check`，也要上面的 env）。清 worktree：`git worktree remove --force` 常因路徑太長失敗，再用 PowerShell `Remove-Item -LiteralPath "\\?\D:\…" -Recurse -Force`（第一次可能「被別的程序使用」，再跑一次就好）。
-  - 網站測試資料在暫存 `site/` 複本做，不要在 repo 的 `site/src/data/photos/` 放測試資料。`site/` 用 npm。不要推 `content`。repo 是 public。不要跑 `tsc -b`。`e2e/run.ts` 不要改。只在 unix 才跑的測試，輔助函式也要 `#[cfg(unix)]`。
+  - 這台是 Windows：cargo 要 `VCPKG_ROOT=C:/vcpkg VCPKGRS_DYNAMIC=1 CARGO_TARGET_DIR=D:/Labs/ai-projects/contact-sheet/src-tauri/target`，`PATH` 加 `/c/vcpkg/installed/x64-windows/bin`（不然 bridge exit 3221225781＝找不到 `heif.dll`）。改了 Rust 要重編 bridge：`cargo build --manifest-path src-tauri/Cargo.toml --features bridge`。e2e 在 worktree 要先把 `src-tauri/target` 做成指到 main `src-tauri/target` 的 junction（PowerShell `New-Item -ItemType Junction`），用完 `(Get-Item <worktree>\src-tauri\target).Delete()`（不要遞迴刪）。只跑一個 e2e：`pnpm exec vite build --logLevel warn` 後 `node e2e/run-browser.ts --no-build <名字>`。
+  - 暫時的探測程式放 `src-tauri/examples/` 或測試檔，用完刪；審查不改程式。
+  - 網站測試資料在暫存 `site/` 複本做，不要在 repo 的 `site/src/data/photos/` 放測試資料。`site/` 用 npm。不要推 `content`。repo 是 public。不要跑 `tsc -b`。`e2e/run.ts` 不要改。`cargo fmt --check` 本來就不過。
+  - main 工作目錄的 `contact-sheet/HANDOFF.md` 是這份交接的未提交副本；main 還有兩個 user 的照片 JSON 沒提交（`2cd87921-…`、`c0bbd797-…`），不要動。
+
+## 2026-12-19 主題單元 2 `series-store` 實作時的紀錄（已 commit：`feat/series-store` `9b11194`，交給審查）
+- 結果：做完、本機全過（數字見上面），和計畫不一樣的地方寫在計畫「### 2」。下面是這個 session 開始時拿到的交接的重點：目標是實作單元 2，commit 不開 PR，交審查；注意 Replace 保留 `series` 單元 1 已做、照片 JSON 很多是 CRLF。
 
 ## 2026-12-19 主題單元 1 `series-site` 實作時的紀錄（已合：#76）
 - 結果：網站主題頁、`series.json`、25 張標 `taiwan`、`PhotoRecord.series`、發布範圍認單一檔案，本機和 CI 全過，合併 `b5786b7`。和計畫不一樣的地方寫在計畫「### 1」。踩到：worktree 跑 e2e 要 junction＋vcpkg PATH（見上面「注意」）；本機沒有 cargo-deny。下面是這個 session 開始時拿到的交接的重點：目標是單元 1 開 PR 合進 main（不審查）。
