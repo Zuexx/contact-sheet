@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>照片回饋記號小樣</title>
+<meta name="claude:search" content="三種印樣風格的照片回饋記號並排比較：紅色油性筆圈起格號、正字記號累積、紅色圓點貼紙。每一欄有一格假照片、可以點的記號和次數顯示，深色底、等寬字，像底片印樣網站的單張照片頁。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#0d0d0c;--bg-2:#161615;--fg:#e9e6df;--fg-dim:#8c8a84;--accent:#e5532d;--mono:'JetBrains Mono',ui-monospace,Consolas,monospace;--sans:system-ui,'Noto Sans TC',sans-serif}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.55 var(--sans);overflow-x:clip}
+header{max-width:1240px;margin:0 auto;padding:32px 20px 8px}
+h1{font-size:clamp(26px,4vw,40px);line-height:1.1;margin:0 0 8px;font-weight:700}
+header p{margin:0;color:var(--fg-dim);max-width:64ch}
+main{max-width:1240px;margin:0 auto;padding:20px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:28px}
+section{display:flex;flex-direction:column;gap:12px}
+section>h2{margin:0;font-size:17px;font-weight:600}
+section>h2 small{display:block;font-weight:400;color:var(--fg-dim);font-size:14px;margin-top:2px}
+.card{background:var(--bg-2);border:1px solid #232220;padding:18px}
+.frame{position:relative;aspect-ratio:3/4;background:radial-gradient(120% 80% at 30% 25%,#7a3a2a,#2a1712 55%,#0f0b0a);border:6px solid #050505}
+.frame::after{content:'';position:absolute;inset:0;background:linear-gradient(180deg,transparent 55%,rgba(0,0,0,.55))}
+.hud{margin:12px 0 0;font:400 .7rem/1.8 var(--mono);color:var(--fg-dim);display:flex;align-items:center;gap:.9em;letter-spacing:.06em;flex-wrap:wrap}
+.hud b{font-weight:600;color:var(--fg)}
+.title{margin:.4rem 0 0;font-size:1.15rem;font-weight:600}
+.mark{position:relative;display:inline-flex;align-items:center;gap:.5em;min-height:36px;padding:0 .4em;margin-left:-.4em;background:none;border:0;color:var(--fg-dim);font:inherit;letter-spacing:inherit;cursor:pointer}
+.mark:hover{color:var(--fg)}
+.mark:focus-visible{outline:1px solid var(--accent);outline-offset:2px}
+.note{margin:0;color:var(--fg-dim);font-size:14px}
+
+.a .no{position:relative;font:600 .95rem/1 var(--mono);color:var(--fg);padding:.55em .7em}
+.a svg{position:absolute;inset:-6px -10px;width:calc(100% + 20px);height:calc(100% + 12px);overflow:visible;pointer-events:none}
+.a path{fill:none;stroke:var(--accent);stroke-width:2.4;stroke-linecap:round;stroke-dasharray:260;stroke-dashoffset:260;transition:stroke-dashoffset .45s cubic-bezier(.6,.1,.3,1);opacity:.92}
+.a .mark:hover path{stroke-dashoffset:200;opacity:.5}
+.a .mark.on path{stroke-dashoffset:0;opacity:.92}
+.a .count{font:400 .7rem/1 var(--mono)}
+.a .mark.on .count{color:var(--accent)}
+
+.b .tally{font:400 1.05rem/1 var(--sans);color:var(--fg);letter-spacing:.1em}
+.b .tally i{font-style:normal;color:var(--accent)}
+.b .mark .hint{font:400 .7rem/1 var(--mono)}
+.b .mark.on .hint{color:var(--accent)}
+
+.c .frame .dot{position:absolute;right:14px;top:14px;width:26px;height:26px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ff7a55,var(--accent) 60%,#b23c1d);box-shadow:0 1px 2px rgba(0,0,0,.6);transform:scale(0) rotate(-20deg);transition:transform .25s cubic-bezier(.3,1.6,.5,1);z-index:1}
+.c .frame.on .dot{transform:scale(1) rotate(8deg)}
+.c .mark .ring{width:14px;height:14px;border-radius:50%;border:1.5px dashed var(--fg-dim)}
+.c .mark:hover .ring{border-color:var(--fg)}
+.c .mark.on .ring{border:0;background:var(--accent)}
+.c .mark.on .lbl{color:var(--accent)}
+@media (prefers-reduced-motion:reduce){.a path,.c .frame .dot{transition:none}}
+footer{max-width:1240px;margin:0 auto;padding:8px 20px 40px;color:var(--fg-dim);font-size:14px}
+</style>
+</head>
+<body>
+<header>
+<h1>照片回饋記號：三個方向</h1>
+<p>都從印樣的習慣來，不用愛心、讚、星星。點一下留下記號，再點一次拿掉；同一個瀏覽器每張只算一次。數字放在單張頁的資訊列，點點看。</p>
+</header>
+<main>
+<section class="a">
+<h2>A　紅筆圈格號<small>編輯看印樣時拿油性筆把喜歡的那格圈起來。點格號，紅圈一筆畫上去。</small></h2>
+<div class="card">
+<div class="frame"></div>
+<p class="hud"><span>ComfyUI · 2176×3840</span><span>2026.12.19</span></p>
+<p class="title">紅凜</p>
+<p class="hud">
+<button class="mark" type="button" aria-pressed="false" aria-label="圈起來">
+<span class="no">No.0002<svg viewBox="0 0 120 50" preserveAspectRatio="none" aria-hidden="true"><path d="M14 30 C 8 12, 52 4, 92 9 C 118 13, 116 38, 86 44 C 52 50, 10 44, 9 26 C 8 18, 22 10, 34 9"/></svg></span>
+<span class="count">被圈 <b data-n="23">23</b> 次</span>
+</button>
+</p>
+</div>
+<p class="note">最像「印樣網站」本身。數字小、不搶畫面。</p>
+</section>
+
+<section class="b">
+<h2>B　正字記號<small>點一下，自己那一筆用紅色加在後面；累積的次數用「正」字顯示。</small></h2>
+<div class="card">
+<div class="frame"></div>
+<p class="hud"><span>ComfyUI · 2176×3840</span><span>2026.12.19</span><span>No.0002</span></p>
+<p class="title">紅凜</p>
+<p class="hud">
+<button class="mark" type="button" aria-pressed="false" aria-label="記一筆">
+<span class="tally" data-n="13"></span>
+<span class="hint">記一筆</span>
+</button>
+</p>
+</div>
+<p class="note">很有手感；次數大時「正」字會很長，超過 25 次改成「正 ×5」這種寫法。</p>
+</section>
+
+<section class="c">
+<h2>C　紅色圓點貼紙<small>挑片時在幻燈片框角貼圓點貼紙。點了，照片右上角貼上一枚紅點。</small></h2>
+<div class="card">
+<div class="frame"><span class="dot"></span></div>
+<p class="hud"><span>ComfyUI · 2176×3840</span><span>2026.12.19</span><span>No.0002</span></p>
+<p class="title">紅凜</p>
+<p class="hud">
+<button class="mark" type="button" aria-pressed="false" aria-label="貼一枚">
+<span class="ring"></span><span class="lbl">貼一枚</span><span class="count">· <b data-n="23">23</b></span>
+</button>
+</p>
+</div>
+<p class="note">最顯眼，記號直接落在照片上；只有自己貼過的會看到圓點。</p>
+</section>
+</main>
+<footer>次數是 0 時只顯示記號，不顯示「0」。瀏覽次數不在網站上顯示，只在 app 裡看。</footer>
+<script>
+const TALLY = ['','一','丅','下','正'];
+function tallyHtml(total, mine){
+  const base = mine ? total - 1 : total;
+  const full = Math.floor(base / 5), rest = base % 5;
+  let out = full > 5 ? '正 ×' + full + ' ' : '正'.repeat(full);
+  if (!mine) return out + TALLY[rest];
+  return out + TALLY[rest] + '<i>丨</i>';
+}
+document.querySelectorAll('.mark').forEach(btn => {
+  const section = btn.closest('section');
+  const counter = btn.querySelector('[data-n]');
+  const base = Number(counter.dataset.n);
+  const render = on => {
+    btn.classList.toggle('on', on);
+    btn.setAttribute('aria-pressed', String(on));
+    section.querySelector('.frame').classList.toggle('on', on);
+    if (counter.classList.contains('tally')) {
+      counter.innerHTML = tallyHtml(base + (on ? 1 : 0), on);
+      btn.querySelector('.hint').textContent = on ? '記了一筆' : '記一筆';
+    } else {
+      counter.textContent = base + (on ? 1 : 0);
+    }
+    const lbl = btn.querySelector('.lbl');
+    if (lbl) lbl.textContent = on ? '貼上了' : '貼一枚';
+  };
+  render(false);
+  btn.addEventListener('click', () => render(!btn.classList.contains('on')));
+});
+</script>
+</body>
+</html>
