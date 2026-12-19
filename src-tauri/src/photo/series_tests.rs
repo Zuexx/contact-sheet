@@ -456,3 +456,85 @@ fn replace_into_the_same_series_keeps_its_cover() {
         assert_eq!(series::read(&r.paths).expect("read")[0].cover.as_deref(), Some(RENDER), "{series:?}");
     }
 }
+
+fn crash_at(step: RenameStep) -> impl FnMut(RenameStep) -> io::Result<()> {
+    move |s| if s == step { Err(io::Error::other("crash")) } else { Ok(()) }
+}
+
+fn two_in_taiwan_with_cover(r: &Repo) {
+    taiwan(r);
+    series::create(&r.paths, "tokyo", "東京").expect("tokyo");
+    add(r, RENDER, true, Some("taiwan"));
+    add(r, OTHER, true, Some("taiwan"));
+    set_cover_raw(r, "taiwan", RENDER);
+}
+
+fn assert_fully_renamed(r: &Repo, step: RenameStep) {
+    let list = series::read(&r.paths).expect("read");
+    assert_eq!(
+        list,
+        [
+            Series { slug: "formosa".into(), name: "福爾摩沙".into(), cover: Some(RENDER.into()) },
+            Series { slug: "tokyo".into(), name: "東京".into(), cover: None },
+        ],
+        "{step:?}"
+    );
+    for id in [RENDER, OTHER] {
+        assert_eq!(parsed(r, id).series.as_deref(), Some("formosa"), "{step:?}");
+    }
+    assert!(!r.paths.series_move().exists(), "{step:?}");
+}
+
+const EVERY_STEP: [RenameStep; 4] = [RenameStep::Marked, RenameStep::Added, RenameStep::PhotosMoved, RenameStep::Removed];
+
+#[test]
+fn opening_the_repo_finishes_a_rename_cut_off_at_any_step() {
+    for step in EVERY_STEP {
+        let r = repo();
+        two_in_taiwan_with_cover(&r);
+        assert!(series::rename_with(&r.paths, "taiwan", "福爾摩沙", "formosa", &mut crash_at(step)).is_err());
+        assert_eq!(clean_leftovers(&r.paths).expect("clean"), 1, "{step:?}");
+        assert_fully_renamed(&r, step);
+        assert_eq!(clean_leftovers(&r.paths).expect("again"), 0, "{step:?}");
+    }
+}
+
+#[test]
+fn trying_the_same_rename_again_finishes_it_instead_of_saying_taken() {
+    for step in EVERY_STEP {
+        let r = repo();
+        two_in_taiwan_with_cover(&r);
+        assert!(series::rename_with(&r.paths, "taiwan", "舊名", "formosa", &mut crash_at(step)).is_err());
+        let list = series::rename(&r.paths, "taiwan", "福爾摩沙", "formosa").expect("retry");
+        assert_eq!(slugs(&list), ["formosa", "tokyo"], "{step:?}");
+        assert_fully_renamed(&r, step);
+    }
+}
+
+#[test]
+fn another_rename_first_finishes_the_cut_off_one() {
+    let r = repo();
+    two_in_taiwan_with_cover(&r);
+    assert!(series::rename_with(&r.paths, "taiwan", "福爾摩沙", "formosa", &mut crash_at(RenameStep::Added)).is_err());
+    let list = series::rename(&r.paths, "tokyo", "江戶", "edo").expect("edo");
+    assert_eq!(slugs(&list), ["formosa", "edo"]);
+    for id in [RENDER, OTHER] {
+        assert_eq!(parsed(&r, id).series.as_deref(), Some("formosa"));
+    }
+    assert!(!r.paths.series_move().exists());
+}
+
+#[test]
+fn a_torn_rename_note_is_dropped_and_changes_nothing() {
+    let r = repo();
+    two_in_taiwan_with_cover(&r);
+    let before = list_bytes(&r);
+    let photo = json(&r, RENDER);
+    for torn in ["{\"from\":\"tai", "{\"from\":\"taiwan\",\"to\":\"Bad Slug\",\"name\":\"x\"}"] {
+        fs::write(r.paths.series_move(), torn).expect("note");
+        assert_eq!(clean_leftovers(&r.paths).expect("clean"), 1, "{torn}");
+        assert!(!r.paths.series_move().exists());
+        assert_eq!(list_bytes(&r), before);
+        assert_eq!(json(&r, RENDER), photo);
+    }
+}

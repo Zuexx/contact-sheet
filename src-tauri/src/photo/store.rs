@@ -59,6 +59,10 @@ impl RepoPaths {
         self.root.join("site/src/data/.tmp-series.json")
     }
 
+    pub(crate) fn series_move(&self) -> PathBuf {
+        self.root.join("site/src/data/.tmp-series-rename.json")
+    }
+
     fn json(&self, id: &PhotoId) -> PathBuf {
         self.data_dir().join(format!("{}.json", id.0))
     }
@@ -313,7 +317,7 @@ fn recover(paths: &RepoPaths, id: &PhotoId) -> io::Result<bool> {
 }
 
 pub fn clean_leftovers(paths: &RepoPaths) -> io::Result<u32> {
-    let _writing = one_writer();
+    let writing = one_writer();
     let mut ids = BTreeSet::new();
     for (dir, suffix) in [(paths.data_dir(), ".json"), (paths.images_dir(), "")] {
         for name in names_in(&dir)? {
@@ -342,6 +346,10 @@ pub fn clean_leftovers(paths: &RepoPaths) -> io::Result<u32> {
     if paths.series_tmp().exists() {
         remove_file_if_exists(&paths.series_tmp())?;
         cleaned += 1;
+    }
+    match super::series::finish_rename(&writing, paths).map_err(|e| io::Error::other(e.to_string()))? {
+        super::series::Finished::Nothing => {}
+        super::series::Finished::Dropped | super::series::Finished::Done(_) => cleaned += 1,
     }
     Ok(cleaned)
 }
