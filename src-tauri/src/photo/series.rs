@@ -76,7 +76,7 @@ pub fn read(paths: &RepoPaths) -> Result<Vec<Series>, StoreError> {
 
 fn load(paths: &RepoPaths) -> Result<SeriesFile, StoreError> {
     match fs::read_to_string(paths.series_json()) {
-        Ok(text) => Ok(SeriesFile { list: serde_json::from_str(&text)?, crlf: text.contains("\r\n") }),
+        Ok(text) => Ok(SeriesFile { list: serde_json::from_str(&text).map_err(StoreError::SeriesJson)?, crlf: text.contains("\r\n") }),
         Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(SeriesFile { list: Vec::new(), crlf: false }),
         Err(e) => Err(e.into()),
     }
@@ -116,7 +116,7 @@ fn new_slug(slug: &str) -> Result<&str, SeriesError> {
 }
 
 fn shown_name(name: &str) -> Result<String, SeriesError> {
-    let name = name.trim();
+    let name = name.trim_matches(|c: char| c.is_whitespace() || c == '\u{FEFF}');
     if name.is_empty() { Err(SeriesError::EmptyName) } else { Ok(name.to_string()) }
 }
 

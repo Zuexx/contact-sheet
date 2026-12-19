@@ -406,3 +406,53 @@ fn assign_and_create_from_two_threads_both_land() {
         assert_eq!(parsed(&r, RENDER).series.as_deref(), Some("taiwan"));
     }
 }
+
+#[test]
+fn names_are_trimmed_like_the_site_so_a_byte_order_mark_alone_is_empty() {
+    let r = repo();
+    taiwan(&r);
+    let before = list_bytes(&r);
+    assert_eq!(series::create(&r.paths, "bom", "\u{FEFF}"), Err(SeriesError::EmptyName));
+    assert_eq!(series::create(&r.paths, "bom", " \u{FEFF}\u{3000}"), Err(SeriesError::EmptyName));
+    assert_eq!(series::rename(&r.paths, "taiwan", "\u{FEFF}\u{FEFF}", "taiwan"), Err(SeriesError::EmptyName));
+    assert_eq!(list_bytes(&r), before);
+    let list = series::create(&r.paths, "tokyo", "\u{FEFF} 東京\u{FEFF}").expect("create");
+    assert_eq!(list[1].name, "東京");
+}
+
+#[test]
+fn a_broken_series_file_is_named_in_the_error() {
+    let r = repo();
+    fs::write(r.paths.series_json(), "<<<<<<< HEAD\n[]\n=======\n[]\n>>>>>>> x\n").expect("write");
+    let message = series::read(&r.paths).expect_err("broken").to_string();
+    assert!(message.contains("series.json"), "{message}");
+    assert!(!message.contains("照片 JSON"), "{message}");
+    let Err(SeriesError::Store { message }) = series::create(&r.paths, "tokyo", "東京") else { panic!("create") };
+    assert!(message.contains("series.json"), "{message}");
+}
+
+#[test]
+fn replace_into_another_series_drops_the_old_cover() {
+    let r = repo();
+    taiwan(&r);
+    series::create(&r.paths, "tokyo", "東京").expect("tokyo");
+    add(&r, RENDER, true, Some("taiwan"));
+    set_cover_raw(&r, "taiwan", RENDER);
+    let again = Processed { record: record(RENDER, true), images: vec![(640, webp())] };
+    commit_photo(&r.paths, again, Write::Replace, Some("tokyo")).expect("replace");
+    let list = series::read(&r.paths).expect("read");
+    assert_eq!((list[0].cover.as_deref(), list[1].cover.as_deref()), (None, None));
+}
+
+#[test]
+fn replace_into_the_same_series_keeps_its_cover() {
+    let r = repo();
+    taiwan(&r);
+    add(&r, RENDER, true, Some("taiwan"));
+    set_cover_raw(&r, "taiwan", RENDER);
+    for series in [None, Some("taiwan")] {
+        let again = Processed { record: record(RENDER, true), images: vec![(640, webp())] };
+        commit_photo(&r.paths, again, Write::Replace, series).expect("replace");
+        assert_eq!(series::read(&r.paths).expect("read")[0].cover.as_deref(), Some(RENDER), "{series:?}");
+    }
+}

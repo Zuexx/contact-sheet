@@ -476,6 +476,27 @@ fn series_commands_create_rename_assign_and_set_the_cover_through_the_bridge() {
 }
 
 #[test]
+fn a_broken_series_file_still_lists_the_photos_and_names_the_file() {
+    let id = "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d";
+    let repo = contact_sheet_repo(id, b"webp");
+    std::fs::write(repo.0.join("site/src/data/series.json"), "<<<<<<< HEAD\n[]\n=======\n[]\n>>>>>>> x\n").unwrap();
+    let b = Bridge::start();
+    let path = repo.0.to_string_lossy().into_owned();
+    assert_eq!(b.invoke("choose_repo", serde_json::json!({ "path": path })).code, 200);
+
+    let listed = b.invoke("list_photos", serde_json::json!({}));
+    assert_eq!(listed.code, 200, "{}", listed.body);
+    let library = listed.json();
+    assert_eq!(library["photos"][0]["id"], id, "{library}");
+    assert_eq!(library["series"], serde_json::json!([]), "{library}");
+    let error = library["series_error"].as_str().unwrap_or_default();
+    assert!(error.contains("series.json"), "{library}");
+
+    let created = b.invoke("create_series", serde_json::json!({ "slug": "taiwan", "name": "台灣" })).json();
+    assert!(created["message"].as_str().unwrap_or_default().contains("series.json"), "{created}");
+}
+
+#[test]
 fn choose_repo_refuses_a_folder_without_photos() {
     let b = Bridge::start();
     let empty = Tmp::new("empty");

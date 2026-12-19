@@ -130,6 +130,7 @@ pub enum StoreError {
     NoSeries(String),
     Io(io::Error),
     Json(serde_json::Error),
+    SeriesJson(serde_json::Error),
 }
 
 impl fmt::Display for StoreError {
@@ -145,6 +146,7 @@ impl fmt::Display for StoreError {
             Self::NoSeries(slug) => trf!("找不到主題：{slug}", "Series not found: {slug}"),
             Self::Io(e) => trf!("讀寫檔案失敗：{e}", "File error: {e}"),
             Self::Json(e) => trf!("照片 JSON 格式不對：{e}", "Invalid photo JSON: {e}"),
+            Self::SeriesJson(e) => trf!("site/src/data/series.json 格式不對：{e}", "Invalid site/src/data/series.json: {e}"),
         };
         f.write_str(&text)
     }
@@ -174,7 +176,7 @@ pub(crate) fn commit_photo_with(
     hook: &mut impl FnMut(Step) -> io::Result<()>,
 ) -> Result<PhotoRecord, StoreError> {
     let id = PhotoId::checked(&p.record.id)?;
-    let _writing = one_writer();
+    let writing = one_writer();
     let series = series.filter(|_| p.record.render.is_some());
     if let Some(slug) = series
         && !super::series::read(paths)?.iter().any(|s| s.slug == slug)
@@ -196,6 +198,7 @@ pub(crate) fn commit_photo_with(
             }
         }
     }
+    let previous = record.series.clone();
     if let Some(slug) = series {
         record.series = Some(slug.to_string());
     }
@@ -217,6 +220,12 @@ pub(crate) fn commit_photo_with(
         if let Err(e) = removed {
             log::warn!("{}: {e}", old.display());
         }
+    }
+    if previous.is_some()
+        && previous != record.series
+        && let Err(e) = super::series::drop_cover(&writing, paths, &id)
+    {
+        log::warn!("{}: {e}", paths.series_json().display());
     }
     Ok(record)
 }

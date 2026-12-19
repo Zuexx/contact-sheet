@@ -199,3 +199,8 @@
 - `published` 先 `git rev-parse --verify -q refs/remotes/origin/main`，再 `git show refs/remotes/origin/main:site/src/data/series.json`，兩個參數都是常數，代號不會進 git 參數；任何失敗（沒有 remote、shallow 沒抓到、檔案壞掉）都當空的。
 - `PhotoId::checked` 改 `pub(crate)`，給 `series.rs` 驗 `assign`／`set_cover` 傳進來的 id。
 - 測試放在新的 `series_tests.rs`（20 條，含 `remove_photo`、Replace、`clean_leftovers`、同時 `assign`＋`create` 20 輪），`store_tests.rs` 只跟著改簽名；import 多兩條（生成圖才寫 `series`、代號不存在整批不跑），bridge 多一條（四個指令＋`Library.series`／`published_series`）。
+- 修審查（`.decisions/audit-series-store.md`，4 條：修 3、不修 1），每條先寫會紅的測試：
+  1. 名稱只有 U+FEFF 時 Rust `trim` 不去、網站 JS `trim()` 會去，`create`／`rename` 成功但網站建置失敗。`shown_name` 改成去掉 White_Space 和 U+FEFF（JS `trim()` 的範圍，另外 U+0085 Rust 也去，比網站嚴，不會讓建置失敗）。測試 `names_are_trimmed_like_the_site_so_a_byte_order_mark_alone_is_empty`。
+  2. `series.json` 壞掉（合併衝突標記等）時 `list_photos` 整個 500、訊息說「照片 JSON 格式不對」。改成：新的 `StoreError::SeriesJson`，訊息寫明 `site/src/data/series.json`；`list_photos` 照樣回照片，`series` 空、新欄位 `Library.series_error` 帶訊息（`unreadable` 的作法）。寫入（`create` 等）還是先讀檔，壞掉就回錯誤、不覆蓋。`series_error` 在畫面上怎麼顯示留給單元 3。測試 `a_broken_series_file_is_named_in_the_error`、bridge `a_broken_series_file_still_lists_the_photos_and_names_the_file`（舊程式 500）。
+  3. Replace 匯入換到別的主題時舊主題的封面沒拿掉。`commit_photo_with` 寫完後，原本有主題而且換了，就在同一把鎖裡 `drop_cover`；`series.json` 寫不了只記 log（照片已經寫好，網站封面退回最新一張也建置得過）。測試 `replace_into_another_series_drops_the_old_cover`、`replace_into_the_same_series_keeps_its_cover`。
+  4. 不修：改代號當掉後重試回 `Taken`、留下空的新主題。審查建議的「新代號已在、名稱和封面一樣就當續做」會把兩個本來就不同、剛好同名又都沒封面的主題悄悄合併（名稱不唯一、沒封面很常見），比多一個空主題糟。當掉的窗口只有兩次本機寫檔之間；每個中間狀態網站都建置得過；空主題網站不顯示，單元 3 的介面可以改名；沒改到的照片可以 `assign`。

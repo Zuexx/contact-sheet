@@ -130,6 +130,7 @@ pub struct Library {
     unpublished: Vec<String>,
     pending: Vec<Change>,
     series: Vec<Series>,
+    series_error: Option<String>,
     published_series: Vec<String>,
 }
 
@@ -139,13 +140,18 @@ pub async fn list_photos(active: State<'_, ActiveRepo>) -> Result<Library, Strin
     let repo = active.get()?;
     let album = store::album(&repo).map_err(|e| e.to_string())?;
     let pending = publish::pending(repo.root())?;
+    let (series, series_error) = match series::read(&repo) {
+        Ok(list) => (list, None),
+        Err(e) => (Vec::new(), Some(e.to_string())),
+    };
     Ok(Library {
         photos: album.photos,
         unreadable: album.unreadable,
         total_bytes: album.total_bytes,
         unpublished: publish::unpublished_ids(&pending),
         pending,
-        series: series::read(&repo).map_err(|e| e.to_string())?,
+        series,
+        series_error,
         published_series: series::published(repo.root()),
     })
 }

@@ -1,25 +1,25 @@
 # Contact Sheet 交接
 
-## 下一個 session（2026-12-19，模型：opus）
-- 目標：獨立審查「生成圖依主題分組」單元 2 `series-store`（後端），只報不改。你沒看過實作過程，照 Home `.claude/skills/pstack/SKILL.md`「拷問改動」做：試著弄壞、每個發現用實際執行證明。報告寫 `contact-sheet/.decisions/audit-series-store.md`（目標、發現附重現方式、捨棄的懷疑）。
-- 現況：worktree `contact-sheet/.claude/worktrees/series-store`，分支 `feat/series-store`（沒 push、沒開 PR），實作 `9b11194`＋這份交接的 commit，從 main `b5786b7` 長出來。沒有沒提交的改動。worktree 已 `pnpm install`；`src-tauri/target` junction 已拿掉（要跑 e2e 再照下面「注意」建）。本機：vitest 518、cargo lib 281（1 ignored 是 `--release`）、bridge 17；build、lint、clippy 過；`pnpm e2e:browser` 26 個流程過（`post-conflict` 偶爾等不到衝突提示，重跑 3 次過 1 次、整套重跑過；這個分支沒動文章程式，判斷是既有的不穩，審查可以順便看）；commit 時 pre-commit `pnpm check` 過。`pnpm deny` 本機沒裝，沒改依賴。
-- 範圍：`git diff b5786b7..feat/series-store`。新檔 `src-tauri/src/photo/series.rs`、`series_tests.rs`（20 條）；改 `store.rs`（`series_json`／`series_tmp`、`StoreError::NoSeries`、`commit_photo(…, series)`、`remove_photo` 呼叫 `series::drop_cover`、`clean_leftovers`、`edit_while_writing` 收鎖的 guard、照原檔換行寫）、`import.rs`（`Candidate.render`、`run` 回 `Result` 並先查代號）、`process.rs`（`identify_kind`）、`commands.rs`（`Library.series`／`published_series`、`create_series`／`rename_series`／`set_series_cover`／`set_series`、`run_import` 的 `series`）、`ipc.rs`、`tests/bridge.rs`、`src/ipc/bindings.ts`。計畫 `contact-sheet/docs/plans/2026-12-19-render-series.md`「資料形狀／後端」「### 2. `series-store`」和「實作完和上面寫的不一樣的地方 ### 2」；規格 `contact-sheet/docs/specs/2026-12-19-render-series-design.md`。
-- 審查重點：
-  - 每一步之間當掉的狀態網站是不是建置得過（反目標「其他 JSON bytes 變了」「舊網址失效」）：改代號三步（加新代號 → 改照片 → 拿掉舊代號）、`assign`（先寫照片再拿掉舊封面）、`remove_photo` 拿掉封面。已知限制：改代號當掉後再按一次同樣的改名回 `Taken`（兩個代號都在），判斷可不可以接受。
-  - 改代號時照片 JSON 有沒有漏改、有沒有改到別的欄位（CRLF、浮點數、欄位順序）。
-  - 鎖重入：`remove_photo` 裡再拿鎖會卡死；看有沒有任何路徑在拿著 `one_writer()` 時又呼叫會拿鎖的函式。
-  - `git show` 的參數：代號來自檔案內容，不能變成 git 參數（`published` 現在只用常數 `refs/remotes/origin/main` 和固定路徑）。
-  - `published` 在 shallow clone、沒有 remote、`origin/main` 沒有 `series.json`、Windows 換行、檔案壞掉時。
-  - Replace 匯入和 `assign`／`create`／`rename` 同時跑（同一把鎖）；匯入途中主題被改名（`commit_photo` 在鎖裡查代號）。
-  - 輸入：`slug`、`name`、`id` 的邊界（長度 200、`unknown`、空白名稱、id 路徑逃逸）。
-- 下一步：審查 → 報告 → `/next-session --repo contact-sheet --task fix --name "主題 單元2 修審查"`。修審查的 session：成立的先寫會紅的測試再修 → 全測 → 計畫「### 2」補修審查、PLAN.md 單元 2 那行補審查結果 → commit → merge main → push → PR（`gh pr create --body-file`，附測試數字）→ CI 全過 → `gh pr merge <n> --merge --repo Zuexx/contact-sheet`（單獨一行）→ 清 worktree → `/next-session --repo contact-sheet --task impl --name "主題 單元3 實作"`。
+## 2026-12-19 主題單元 2 `series-store` 修審查時的紀錄
+- 結果：發現 1–3 修了，每條先寫會紅的測試（series 3 條＋1 條確認同主題保留封面、bridge 1 條，舊程式 `list_photos` 500）；4 不修，理由寫在計畫「### 2」。`Library` 多 `series_error`（單元 3 要顯示它）。下面是這個 session 開始時拿到的交接。
+- 目標：修「生成圖依主題分組」單元 2 `series-store` 的審查發現，合進 main。報告 `contact-sheet/.decisions/audit-series-store.md`（gitignored，只在這台電腦）。照 Home `.claude/skills/pstack/SKILL.md`「新的實作 session 收到報告後」逐條判斷：成立的先寫會紅的測試再修；不修的寫明理由進計畫 `contact-sheet/docs/plans/2026-12-19-render-series.md`「實作完和上面寫的不一樣的地方 ### 2」。
+- 現況：worktree `contact-sheet/.claude/worktrees/series-store`，分支 `feat/series-store`（沒 push、沒開 PR），實作 `9b11194`＋交接 `89c897b`，從 main `b5786b7` 長出來。審查沒改程式，worktree 沒有沒提交的改動（暫時的探測測試已刪）。上次本機：vitest 518、cargo lib 281（1 ignored 是 `--release`）、bridge 17；build、lint、clippy 過；`pnpm e2e:browser` 26 個流程過（`post-conflict` 偶爾不穩，既有問題）。main 工作目錄的這份 `contact-sheet/HANDOFF.md` 是新版、沒提交：複製進 worktree 一起提交，main 再 `git checkout HANDOFF.md`。
+- 四條發現（細節、重現在報告）：
+  1. （低）名稱只有 U+FEFF：Rust `str::trim` 不去 U+FEFF，`create`／`rename` 回 Ok；網站 `photo-audit.ts` 用 JS `trim()` → `bom has an empty name`，建置失敗。方向：`shown_name` 和 JS `trim()` 對齊（White_Space＋U+FEFF）。測試寫在 `series_tests.rs`。
+  2. （中低）`series.json` 壞掉（合併衝突標記、BOM、多逗號）時 `list_photos` 整個回 500，訊息是「照片 JSON 格式不對」（`StoreError::Json` 固定說照片）。方向：訊息分開寫 series.json；考慮 series 讀不了時照片清單照樣回（像 `unreadable`）。bridge 測試寫在 `src-tauri/tests/bridge.rs`。
+  3. （低）Replace 匯入指定別的主題時，舊主題封面沒拿掉（`assign` 會 `drop_cover`，`commit_photo_with` 不會）。網站退回最新一張不會壞；之後照片指回舊主題時舊封面悄悄回來。方向：`commit_photo_with` 換主題時也 `drop_cover`（已有 guard）。
+  4. （低，判斷題）改代號當掉後重試回 `Taken`，多出來的空主題永遠留著（不做刪除主題），選單裡有兩個同名主題；照片迴圈中途當掉時剩下的照片只能一張張 `assign`。方向：新代號已存在且名稱、封面和舊的一樣時當成續做；或寫進計畫接受。這條是改「agent 決定」，修或不修都要列給 user。
+- 下一步：讀報告 → 逐條判斷 → 先寫會紅的測試 → 修 → `pnpm build && pnpm test && pnpm test:rust && pnpm lint && pnpm lint:rust`、`pnpm e2e:browser` 全過（`pnpm deny` 本機沒裝，沒改依賴就略過，CI 會跑）→ 計畫「### 2」補修審查、PLAN.md「目前進度」加單元 2 一行（附審查結果）→ commit（`git commit -F <檔>`，`run_in_background`）→ merge main → push → PR（`gh pr create --body-file`，附測試數字）→ CI 全過 → `gh pr merge <n> --merge --repo Zuexx/contact-sheet`（單獨一行）→ 清 worktree → `/next-session --repo contact-sheet --task impl --name "主題 單元3 實作"`。
 - 已定案（user 2026-12-19，不要再問）：規格全部。要點：一張生成圖最多一個主題；沒主題＝Unknown（`/series/unknown/`，永遠最後，代號 `unknown` 保留）；`series.json` `{slug,name,cover?}`＋照片 JSON 選填 `series`；封面預設最新、可手動設（再按一次取消）；只有生成圖有主題；網址 `a-z0-9-` 不自動產生、發布後鎖、名稱隨時可改；匯入視窗整批套用；空主題隱藏但保留；不做刪除主題、格狀多選、瀑布流。
-- agent 決定、user 沒逐項確認（收尾時列給 user）：計畫「和規格不一樣、agent 決定的地方」全部；「實作完和上面寫的不一樣的地方」### 1 和 ### 2 全部（### 2：`rename` 不另傳 `root`、新代號插在舊代號下一格、當掉後重試回 `Taken`、`commit_photo` 鎖裡查代號＋`NoSeries`、`run` 回 `Result`、相機照片的 `series` 忽略、`identify_kind`、照原檔換行寫、`published` 失敗一律當空、`PhotoId::checked` pub(crate)）。
+- agent 決定、user 沒逐項確認（收尾時列給 user）：計畫「和規格不一樣、agent 決定的地方」全部；「實作完和上面寫的不一樣的地方」### 1 和 ### 2 全部（### 2：`rename` 不另傳 `root`、新代號插在舊代號下一格、當掉後重試回 `Taken`（發現 4）、`commit_photo` 鎖裡查代號＋`NoSeries`、`run` 回 `Result`、相機照片的 `series` 忽略、`identify_kind`、照原檔換行寫、`published` 失敗一律當空、`PhotoId::checked` pub(crate)）；修審查時的決定。
 - 注意：
   - 這台是 Windows：cargo 要 `VCPKG_ROOT=C:/vcpkg VCPKGRS_DYNAMIC=1 CARGO_TARGET_DIR=D:/Labs/ai-projects/contact-sheet/src-tauri/target`，`PATH` 加 `/c/vcpkg/installed/x64-windows/bin`（不然 bridge exit 3221225781＝找不到 `heif.dll`）。改了 Rust 要重編 bridge：`cargo build --manifest-path src-tauri/Cargo.toml --features bridge`。e2e 在 worktree 要先把 `src-tauri/target` 做成指到 main `src-tauri/target` 的 junction（PowerShell `New-Item -ItemType Junction`），用完 `(Get-Item <worktree>\src-tauri\target).Delete()`（不要遞迴刪）。只跑一個 e2e：`pnpm exec vite build --logLevel warn` 後 `node e2e/run-browser.ts --no-build <名字>`。
-  - 暫時的探測程式放 `src-tauri/examples/` 或測試檔，用完刪；審查不改程式。
+  - 在 Windows 用 node 直接跑 `.ts` 的絕對路徑 import 要寫 `file:///D:/...`。
   - 網站測試資料在暫存 `site/` 複本做，不要在 repo 的 `site/src/data/photos/` 放測試資料。`site/` 用 npm。不要推 `content`。repo 是 public。不要跑 `tsc -b`。`e2e/run.ts` 不要改。`cargo fmt --check` 本來就不過。
-  - main 工作目錄的 `contact-sheet/HANDOFF.md` 是這份交接的未提交副本；main 還有兩個 user 的照片 JSON 沒提交（`2cd87921-…`、`c0bbd797-…`），不要動。
+  - main 還有兩個 user 的照片 JSON 沒提交（`2cd87921-…`、`c0bbd797-…`），不要動。
+
+## 2026-12-19 主題單元 2 `series-store` 審查時的紀錄（4 條發現，見 `.decisions/audit-series-store.md`）
+- 結果：暫時探測測試跑分支真的 `rename`／`assign`／`commit_photo`／`series::read`，把 main 的 36 個真照片 JSON 複製到 tempdir 改代號，逐位元組比對（25 個只差 series 那行、其他不變、CRLF 保留），暫時 bridge 測試證明 `list_photos` 500；node 跑 `auditPhotos` 證明 U+FEFF 名稱建置失敗。當掉的中間狀態、鎖重入、`git show` 參數、`published`、匯入中途改名、輸入邊界都沒問題（捨棄的懷疑寫在報告）。下面是這個 session 開始時拿到的交接的重點：目標是獨立審查 `feat/series-store`，只報不改；審查重點是當掉狀態、照片 JSON 位元組、鎖重入、`git show`、`published`、同時跑、輸入邊界。
 
 ## 2026-12-19 主題單元 2 `series-store` 實作時的紀錄（已 commit：`feat/series-store` `9b11194`，交給審查）
 - 結果：做完、本機全過（數字見上面），和計畫不一樣的地方寫在計畫「### 2」。下面是這個 session 開始時拿到的交接的重點：目標是實作單元 2，commit 不開 PR，交審查；注意 Replace 保留 `series` 單元 1 已做、照片 JSON 很多是 CRLF。

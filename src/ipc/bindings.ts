@@ -109,6 +109,7 @@ export type Library_Deserialize = {
 	unpublished: string[],
 	pending: Change[],
 	series: Series_Deserialize[],
+	series_error?: string | null,
 	published_series: string[],
 };
 
@@ -119,6 +120,7 @@ export type Library_Serialize = {
 	unpublished: string[],
 	pending: Change[],
 	series: Series_Serialize[],
+	series_error: string | null,
 	published_series: string[],
 };
 
