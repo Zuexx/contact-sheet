@@ -43,7 +43,8 @@ function changedFiles(range: string): string[] {
 }
 
 if (import.meta.main) {
-  const contentPaths = readContentPaths(readFileSync(resolve(import.meta.dirname, "../.github/content-paths"), "utf8"));
+  const readPaths = (name: string) => readContentPaths(readFileSync(resolve(import.meta.dirname, "../.github", name), "utf8"));
+  const skipPaths = [...readPaths("content-paths"), ...readPaths("docs-paths")];
   const scope = diffScope({
     event: process.env.EVENT ?? "",
     ref: process.env.REF ?? "",
@@ -51,6 +52,6 @@ if (import.meta.main) {
     prBase: process.env.PR_BASE,
     prHead: process.env.PR_HEAD,
   });
-  const code = scope.kind === "everything" || !contentOnly(changedFiles(scope.range), contentPaths);
+  const code = scope.kind === "everything" || !contentOnly(changedFiles(scope.range), skipPaths);
   process.stdout.write(`code=${code}\n`);
 }
