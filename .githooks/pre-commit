@@ -1,10 +1,10 @@
 #!/bin/sh
 set -e
 
-content_only() {
+only_content_or_docs() {
   top=$(git rev-parse --show-toplevel 2>/dev/null) || return 1
-  paths_file="$top/.github/content-paths"
-  [ -f "$paths_file" ] || return 1
+  [ -f "$top/.github/content-paths" ] || return 1
+  skip_paths=$(for list in content-paths docs-paths; do cat "$top/.github/$list" 2>/dev/null || true; printf '\n'; done)
   staged=$(git -c core.quotePath=false diff --cached --name-only --no-renames 2>/dev/null) || return 1
   [ -n "$staged" ] || return 1
   cr=$(printf '\r')
@@ -17,12 +17,14 @@ content_only() {
       case "$file" in
         "$dir"|"$dir"/*) matched=yes; break ;;
       esac
-    done < "$paths_file"
+    done <<EOF_PATHS
+$skip_paths
+EOF_PATHS
     [ "$matched" = yes ] || exit 1
   done
 }
 
-if content_only; then
+if only_content_or_docs; then
   exit 0
 fi
 

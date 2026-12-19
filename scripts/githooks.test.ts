@@ -48,6 +48,7 @@ function repoWithHook() {
   git("init", "-q", "-b", "main");
   cpSync(resolve(ROOT, ".githooks"), join(repo, ".githooks"), { recursive: true });
   cpSync(resolve(ROOT, ".github/content-paths"), join(repo, ".github/content-paths"));
+  cpSync(resolve(ROOT, ".github/docs-paths"), join(repo, ".github/docs-paths"));
   write("src/App.tsx", "export {};\n");
   git("add", "-A");
   git("commit", "-q", "--no-verify", "-m", "init");
@@ -96,6 +97,23 @@ describe("pre-commit", { timeout: SUBPROCESS_TIMEOUT_MS }, () => {
     const result = git("commit", "-m", "文章");
     expect(result.stderr).not.toContain("pnpm check 跑了");
     expect(result.status).toBe(0);
+  });
+
+  it("只改文件、交接、計畫的 commit 不跑 pnpm check，混到程式照舊跑", () => {
+    const { git, write } = repoWithHook();
+    write("docs/plans/a.md", "# a\n");
+    write("HANDOFF.md", "# h\n");
+    write("PLAN.md", "# p\n");
+    git("add", "-A");
+    const docs = git("commit", "-m", "計畫");
+    expect(docs.stderr).not.toContain("pnpm check 跑了");
+    expect(docs.status).toBe(0);
+    write("HANDOFF.md", "# h2\n");
+    write("src/App.tsx", "export const b = 2;\n");
+    git("add", "-A");
+    const mixed = git("commit", "-m", "混在一起");
+    expect(mixed.stderr).toContain("pnpm check 跑了");
+    expect(mixed.status).not.toBe(0);
   });
 
   it("混到其他檔案就照舊跑 pnpm check", () => {

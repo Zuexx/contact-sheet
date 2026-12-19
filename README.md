@@ -47,7 +47,7 @@ pnpm tauri dev
 | `pnpm lint` | ESLint 和 Rust 註解檢查（規則從 Home 的 `lint/niwa/` 同步過來，不要直接改） |
 | `pnpm lint:rust` | clippy，警告就算失敗 |
 | `pnpm deny` | cargo-deny 檢查 Rust 套件的授權、禁用套件、來源（設定在 `src-tauri/deny.toml`；要先 `cargo install cargo-deny --locked`，不在 `pnpm check` 裡） |
-| `pnpm check` | tsc、lint、前端測試、clippy 全部跑一次；pre-commit 會跑它 |
+| `pnpm check` | tsc、lint、前端測試、clippy 全部跑一次；pre-commit 會跑它（只動 `.github/content-paths`、`.github/docs-paths` 列的檔案時略過，CI 的測試也一樣） |
 | `pnpm e2e:browser [流程] [--no-build]` | 用瀏覽器＋真的 Rust 後端跑自動化流程（Mac、Windows） |
 | `pnpm e2e [流程] [--no-build]` | 在真的 app 裡跑自動化流程（只有 Windows） |
 | `pnpm release [patch\|minor\|major\|X.Y.Z]` | 發版（省略＝patch），見「發版」 |

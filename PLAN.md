@@ -88,6 +88,7 @@ zuexx 的照片與文字。一個 repo 兩個部分：
 - 2026-12-19 單張頁 prompt 的捲動和複製（分支 `feat/prompt-style`，小樣 `design/prompt.html`，user 選 C）：prompt 上面一行「PROMPT · N 字」＋複製鍵（已複製／複製不了）；寬螢幕直幅 prompt 在欄內捲動時不顯示捲軸，左邊一條細線、捲到哪裡橘紅色長到哪裡，底部淡出到捲到底為止；不捲動的版面（手機、橫幅）沒有細線和淡出。只改網站，app 的唯讀 prompt 沒加複製鍵
 - 2026-12-20 照片的紅筆圈和瀏覽數 grill-me 定案（規格 `docs/specs/2026-12-20-reaction-design.md`，小樣 `design/reaction.html` user 選 A 紅筆圈格號）：網站單張頁點格號圈起來、公開「被圈 N 次」，再點拿掉；開單張頁記瀏覽（同瀏覽器同張一天一次），瀏覽數只在 app 看（帶金鑰）；Cloudflare Pages Functions＋D1，不存 IP、不用 cookie；app 編輯欄「看過 N · 被圈 M」、格狀排序「最多圈」「看過多、圈得少」
 - 2026-12-20 紅筆圈和瀏覽數實作計畫 `docs/plans/2026-12-20-reaction.md`：2 個單元（1 `reaction-site` 網站格號變按鈕、`site/functions/` Pages Functions、D1 表由 Function 自己建、建置產生 `photo-ids.json`、`_routes.json` 只讓 `/api/*` 叫 Function（審查）；2 `reaction-app` Rust 用 `curl -K -` 讀次數（金鑰不進 argv）、`choose_repo` 改成保留金鑰、編輯欄「看過 N · 被圈 M」、格狀排序）＋user 在 Cloudflare 手動建 D1／綁定／`STATS_KEY` 的清單。Function 寫成吃最小 `Db` 介面的純函式，用 `node:sqlite` 當假 D1 測；本機 `wrangler pages dev` 沒驗到（安裝被擋），單元 1 第一步再試
+- 2026-12-20 只動文件的 PR 不跑程式測試（分支 `ci/docs-skip-tests`，user 說只寫計畫還跑整套 CI 不合理）：`.github/docs-paths`（`docs`、`design`、`site/docs`、`PLAN.md`、`HANDOFF.md`、`README.md`、`CLAUDE.md`、`site/README.md`、`site/AGENTS.md`），`scripts/changes.ts` 和 pre-commit 把它和 `content-paths` 一起當成不用測。不用 `paths-ignore`：必過的 checks 要照樣跑完回報（重的步驟略過），PR 才合得進去。`content-paths` 不動（它也是 app 發布的範圍）
 
 ## 待辦
 - app 文章編輯器也能改關於頁 `site/src/pages/about.md`（user 2026-12-10：先不做，不在發布的三個資料夾內、不能放照片）

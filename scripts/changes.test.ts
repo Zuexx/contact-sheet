@@ -9,6 +9,8 @@ const SUBPROCESS_TIMEOUT_MS = 30_000;
 
 const ROOT = resolve(__dirname, "..");
 const CONTENT = readContentPaths(readFileSync(resolve(ROOT, ".github/content-paths"), "utf8"));
+const DOCS = readContentPaths(readFileSync(resolve(ROOT, ".github/docs-paths"), "utf8"));
+const SKIP = [...CONTENT, ...DOCS];
 
 function git(repo: string, ...args: string[]): string {
   return execFileSync("git", args, {
@@ -82,6 +84,14 @@ describe("contentOnly", () => {
     expect(contentOnly(["site/src/data/series.json.bak"], CONTENT)).toBe(false);
   });
 
+  it("只動文件、交接、計畫也不跑程式測試，混到程式就跑", () => {
+    expect(contentOnly(["docs/plans/2026-12-20-reaction.md", "HANDOFF.md", "PLAN.md", "design/reaction.html"], SKIP)).toBe(true);
+    expect(contentOnly(["HANDOFF.md", "site/src/content/posts/first.md"], SKIP)).toBe(true);
+    expect(contentOnly(["HANDOFF.md", "src/App.tsx"], SKIP)).toBe(false);
+    expect(contentOnly(["docs-old/a.md"], SKIP)).toBe(false);
+    expect(contentOnly(["src/README.md"], SKIP)).toBe(false);
+  });
+
   it("git 加了引號的路徑不算，寧可多跑檢查", () => {
     expect(contentOnly(['"site/src/content/posts/\\346\\235\\261.md"'], CONTENT)).toBe(false);
   });
@@ -94,6 +104,12 @@ describe("readContentPaths", () => {
 
   it("content-paths 就是照片 JSON、照片圖檔、文章三個資料夾和主題清單", () => {
     expect(CONTENT).toEqual(["site/src/data/photos", "site/public/photos", "site/src/content/posts", "site/src/data/series.json"]);
+  });
+});
+
+describe("docs-paths", () => {
+  it("只列文件，不含程式、設定和 CI", () => {
+    expect(DOCS).toEqual(["docs", "design", "site/docs", "PLAN.md", "HANDOFF.md", "README.md", "CLAUDE.md", "site/README.md", "site/AGENTS.md"]);
   });
 });
 
@@ -133,6 +149,13 @@ describe("CLI", { timeout: SUBPROCESS_TIMEOUT_MS }, () => {
     expect(codeOutput(repo, { EVENT: "pull_request", PR_BASE: base, PR_HEAD: codeHead, SHA: codeHead })).toBe(
       "code=true\n",
     );
+  });
+
+  it("PR 只動文件印 code=false", () => {
+    const repo = newRepo();
+    const base = commitFiles(repo, ["src/App.tsx"]);
+    const docsHead = commitFiles(repo, ["docs/plans/a.md", "HANDOFF.md"]);
+    expect(codeOutput(repo, { EVENT: "pull_request", PR_BASE: base, PR_HEAD: docsHead, SHA: docsHead })).toBe("code=false\n");
   });
 
   it("main 上先程式後純內容、前一次 run 被取消，這次照樣全測", () => {
