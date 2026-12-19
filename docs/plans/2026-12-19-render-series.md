@@ -1,0 +1,182 @@
+# 生成圖依主題分組 Implementation Plan
+
+**Goal:** `/renders/` 從 27 張平鋪改成「一個主題一格封面」（像 Bodies），點進去是主題頁 `/series/<slug>/`；單張頁網址不變，← → 和格號在主題內。app 的生成圖編輯欄可以選主題、建新主題、改名、設主題封面，匯入視窗整批套用。
+
+**Spec:** `docs/specs/2026-12-19-render-series-design.md`（user 2026-12-19 定案），小樣 `design/series.html`（user 選 A 下拉選單）。
+
+**Architecture:** 主題清單是新的內容檔 `site/src/data/series.json`（`[{slug, name, cover?}]`），照片 JSON 多一個選填 `series`。兩邊各只有一個入口：
+- 後端新模組 `src-tauri/src/photo/series.rs` 讀寫 `series.json`，所有會動到主題的寫入（選主題、建立、改名、封面、移除照片、匯入）都拿 store 的同一把鎖 `one_writer()`，每個檔各自 `.tmp-` 再 rename。
+- 網站新純函式模組 `site/src/lib/series.ts` 把 renders 分組（排序、封面、隱藏空主題、Unknown 最後），頁面只負責畫。`photo-audit` 多收一份 `series.json` 文字。
+- `series.json` 加進發布範圍：`CONTENT_PATHS`、`.github/content-paths`、`test.yml` `paths-ignore`、`scripts/changes.ts`、pre-commit hook 都要認得「一個檔案」，不只資料夾。
+
+## 已查過的前提（2026-12-19 讀程式）
+1. `PhotoRecord` 沒有 `deny_unknown_fields`：舊 app 讀到帶 `series` 的 JSON 不會報錯，但 `update_text`／`update_focus` 寫回時**會把 `series` 弄丟**。所以 Rust 的 `series` 欄位要和「替 25 張標 `taiwan`」在同一個單元進 main，不能等後端單元。
+2. `publish.rs` 的 `is_content` 用 `strip_prefix(dir)` 再要求 `/`，只認資料夾；`scripts/changes.ts` 的 `contentOnly`（`${dir}/` 前綴）和 `.githooks/pre-commit`（`"$dir"/*`）也一樣。只把 `site/src/data/series.json` 加進清單，這三處都會把它當成範圍外：發布視窗把它列在「範圍外的檔案」、`commit --only` 不提交它（反目標「漏發 `series.json`」）。三處都要加「完全相同」的比對。`present_content_paths` 用 exists／`ls-files`，檔案也能用，不用改。
+3. `unpublished_ids` 只看 `site/src/data/photos/` 和 `site/public/photos/`，`series.json` 不會被誤認成照片 id。
+4. `commitMessage.ts` 的 `tally` 把「只有 JSON 改、沒有圖」的照片算成 `captions`（「更新 N 則說明」）。只改主題的照片也會落在這裡。
+5. `Candidate`（`scan_import` 的結果）沒有「是不是生成圖」的資訊，匯入視窗現在不知道批次裡有沒有生成圖。`process::identify` 已經會讀 PNG 的 `prompt` 區塊（`Shot::of(Some(&render), None)`），加一個 `render: bool` 不用多讀檔。
+6. `commit_photo_with` 的 Replace 會從舊 JSON 帶過 title／caption／focus，`series` 也要帶。
+7. 「已發布」：文章是 `git ls-tree refs/remotes/origin/main`（`posts.rs`）。主題的網址鎖用 `git show refs/remotes/origin/main:site/src/data/series.json` 讀出代號；沒有這個 ref 或沒有這個檔＝沒有已發布的代號。
+8. 網站 `photos.ts` 用 `import.meta.glob`，`node:test` 測不到；分組邏輯要放在不 import 它的 `site/src/lib/series.ts`（照 `render.ts` 的 `splitRenders` 的做法）。
+9. 現有 27 張生成圖：25 張標題是「縣市·地點」，另外 `85f277d5`（紅凜）、`93f63cb2`（Ronin, Lo-fi）留 Unknown。main 工作目錄另有 user 沒提交的 `2cd87921-…`、`c0bbd797-…` 兩個 JSON，都不是生成圖，不要動。
+
+## 做法比較
+
+### 匯入時怎麼知道批次裡有生成圖、主題怎麼套
+| 做法 | 好 | 壞 |
+|---|---|---|
+| A. `Candidate::New`／`Duplicate` 多 `render: bool`；`run_import(jobs, series)`，後端寫入時只對生成圖套 **選這個** | 視窗打開就知道要不要顯示選單；主題和照片 JSON 一次寫進去，不會有「匯入了但主題沒套上」 | 動到 import 的型別和 bindings |
+| B. 匯入完拿 `Done` 事件的 id，前端再一張一張 `set_series` | 不動 import | 匯入中途失敗或取消時，一部分套了一部分沒套；選單要等匯入完才知道顯示不顯示 |
+
+### 改網址（還沒發布）時照片 JSON 怎麼跟著改
+| 做法 | 當掉後的樣子 |
+|---|---|
+| A. 先改 `series.json` 再改照片 | 照片指到已經不存在的舊代號 → 網站建置失敗 |
+| B. 先改照片再改 `series.json` | 照片指到還不存在的新代號 → 建置失敗 |
+| C. `series.json` 先**加**新代號（舊的保留）→ 逐張改照片 → 再拿掉舊代號 **選這個** | 任何一步當掉都是合法狀態：兩個代號都在，舊的可能變空（網站和選單會藏起來），再改一次就收乾淨 |
+
+### 主題清單怎麼給前端
+| 做法 | 好 | 壞 |
+|---|---|---|
+| A. `list_photos` 的 `Library` 多 `series` 和 `published_series` **選這個** | 匯入、移除、發布後本來就會重讀 `Library`，主題不會舊 | `list_photos` 多跑一次 `git show` |
+| B. 另一個指令 `list_series` | 分開 | 前端要記得兩個一起重讀，容易漏 |
+
+每個改主題的指令也回傳新的主題清單，前端直接換掉，不用整個重讀。
+
+### 只改主題的照片在 commit 訊息怎麼算
+沿用 `tally`：只改主題的照片照樣算「更新 N 則說明」，`series.json` 有變時再加「更新主題」。要分清楚得讀 diff 內容，不值得。
+
+## 資料形狀
+
+### 內容檔
+`site/src/data/series.json`（陣列，順序是建立順序；網站自己排序，不靠檔案順序）：
+```json
+[
+  {
+    "slug": "taiwan",
+    "name": "台灣各縣市"
+  }
+]
+```
+`cover` 選填，沒設就不寫。檔案不存在＝沒有主題。寫法和照片 JSON 一樣：`serde_json::to_string_pretty`＋`"\n"`。
+
+照片 JSON：`series` 選填，放在最後（`focus` 後面），沒有就不寫，其他欄位的 bytes 不變。
+
+### 後端
+- `photo/record.rs`：`PhotoRecord.series: Option<String>`，`#[serde(default, skip_serializing_if = "Option::is_none")] #[specta(optional)]`（單元 1）。
+- `photo/series.rs`（單元 2）：
+  ```rust
+  #[derive(Serialize, Deserialize, specta::Type, Clone, Debug, PartialEq)]
+  pub struct Series { pub slug: String, pub name: String,
+      #[serde(default, skip_serializing_if = "Option::is_none")] #[specta(optional)] pub cover: Option<String> }
+
+  #[derive(Serialize, specta::Type, Debug, thiserror::Error)]
+  #[serde(tag = "kind")]
+  pub enum SeriesError {
+      BadSlug, Reserved, Taken, EmptyName, Locked,      // 網址：格式、unknown、重複、已發布
+      NotFound { slug: String },                         // 主題不存在
+      NotRender, NotInSeries,                            // 相機照片、封面不在這個主題
+      Store { message: String },                         // 其他 I/O、JSON
+  }
+
+  pub fn read(paths: &RepoPaths) -> Result<Vec<Series>, StoreError>;          // 檔案不存在 → 空
+  pub fn published(root: &Path) -> Vec<String>;                               // git show origin/main:…
+  pub fn create(paths, slug, name) -> Result<Vec<Series>, SeriesError>;
+  pub fn rename(paths, root, slug, name, new_slug) -> Result<Vec<Series>, SeriesError>;
+  pub fn set_cover(paths, slug, id: Option<String>) -> Result<Vec<Series>, SeriesError>;
+  pub fn assign(paths, id, series: Option<String>) -> Result<Assigned, SeriesError>; // Assigned { record, series }
+  ```
+  - 網址規則和文章一樣：`^[a-z0-9]+(-[a-z0-9]+)*$`、最長 200；`unknown` 保留。名稱 trim 後不能空。
+  - `assign`：照片要有 `render`；代號要在清單裡（`None`＝Unknown）；先寫照片 JSON，這張是原本主題的封面時再拿掉那個 `cover`（反過來當掉的話是 `cover` 指到別主題的圖，網站會改用最新一張，無害）。
+  - `RepoPaths` 多 `series_json`（`site/src/data/series.json`）和 `series_tmp`（`site/src/data/.tmp-series.json`）。`clean_leftovers` 刪 `series_tmp`。`.gitignore` 加 `site/src/data/.tmp-*`。
+- `store.rs`：`commit_photo_with` 的 Replace 帶過 `series`；`remove_photo` 在同一把鎖裡拿掉指到這張的 `cover`；`commit_photo` 多一個參數 `series: Option<&str>`（只在 `processed.record.render` 是 `Some` 時寫進去；`None` 時 New 不寫、Replace 留舊的）。
+- `photo/import.rs`：`Candidate::New { source, render: bool }`、`Duplicate { source, id, imported, render: bool }`；`run(…, jobs, series: Option<String>)`，開始前確認代號存在。
+- `commands.rs`：`Library` 多 `series: Vec<Series>`、`published_series: Vec<String>`；新指令 `create_series`、`rename_series`、`set_series_cover`、`set_series`（回 `Assigned`），錯誤型別 `SeriesError`；`run_import` 多 `series: Option<String>`。
+- `publish.rs`：`CONTENT_PATHS: [&str; 4]`，多 `site/src/data/series.json`；`is_content` 認「完全相同」或「`dir/` 開頭」（單元 1）。
+
+### 前端
+- `src/series.ts`（純函式，vitest）：
+  ```ts
+  export const UNKNOWN = "unknown";
+  export type SeriesProblem = "invalid" | "reserved" | "taken" | "locked" | null;
+  export function seriesSlugProblem(slug: string, taken: readonly string[], published: readonly string[], current?: string): SeriesProblem;
+  export interface MenuItem { slug: string | null; label: string; count: number }
+  export function seriesMenu(series: readonly Series[], photos: readonly Photo[], current: string | null): MenuItem[];
+  export function isCover(series: readonly Series[], photo: Photo): boolean;
+  export function batchHasRenders(candidates: readonly Candidate[], choices: Record<string, Choice>): boolean;
+  ```
+  - 網址輸入用 `postSlug.ts` 的 `tidySlugInput`（大寫轉小寫、空白和 `_` 轉 `-`），不自動從名稱產生。
+  - 選單：有張數的主題（依名稱）、目前這張的主題（就算只剩它自己）、Unknown、「＋ 新主題…」。張數 0 的不列。
+- `src/components/SeriesPicker.tsx`：編輯欄裡生成圖才有，說明欄下面。下拉選單＋「改名…」＋「設為主題封面／主題封面 ✓」；「＋ 新主題…」展開名稱、網址（提示 `/series/<網址>/ · 發布後不能改`）、取消／建立。選了立刻存（照 `FocusPicker`：`then(onSaved, setError)`，錯誤「沒有存到：…」）。
+- `src/components/ImportDialog.tsx` 的 `Review`：批次有要匯入的生成圖時，動作列上面多一個主題選單（預設 Unknown，也有「＋ 新主題…」）；`api.run(series)`。
+- `src/commitMessage.ts`：`SERIES = "site/src/data/series.json"`，`Tally.series: boolean`，訊息多「更新主題」，`pendingCount` 算一項。
+
+### 網站
+- `site/src/lib/photos.ts`：`Photo.series?: string`；`export const seriesList = groupSeries(renders, seriesJson)`（`import seriesJson from '../data/series.json'`，檔案不存在時建置會失敗，所以單元 1 一定提交一份）。
+- `site/src/lib/series.ts`（純函式，`node:test`）：
+  ```ts
+  export interface SeriesEntry { slug: string; name: string; cover?: string }
+  export interface Group<T> { slug: string; name: string; cover: T; list: T[] }  // list 新到舊
+  export function groupSeries<T extends { id: string; taken: string; series?: string }>(renders: readonly T[], entries: readonly SeriesEntry[]): Group<T>[];
+  export function dateRange(list: readonly { taken: string }[]): string;  // "2026.12.16 – 2026.12.19"，同一天只寫一次
+  ```
+  - 排序：每組最新一張的 `taken` 新到舊；Unknown（沒有 `series` 的）永遠最後、名稱「Unknown」、代號 `unknown`；沒有圖的主題不出現；沒有 Unknown 圖時沒有 Unknown 組。
+  - 封面：`cover` 指到這組裡的圖就用它，否則用最新一張。
+- 頁面：
+  - `pages/renders/index.astro`：一組一格 `Cell`（`href=/series/<slug>/`、`photo=cover`、`title=name`、片邊 `frame` 是兩碼序號、`meta` 是「N renders」）。頁首「Renders」＋「N series · M renders」。
+  - `pages/series/[slug].astro`（新）：照 `cameras/[slug].astro`。頁首名稱、「N renders · 日期範圍」；格子新到舊、格號 `0001` 起，連到 `/renders/<id>/`。
+  - `pages/renders/[id].astro`：`getStaticPaths` 走 `seriesList`，`newer`／`older`／`index` 在組內，多傳 `home: { href: '/series/<slug>/', label: name }`。
+  - `components/SingleFrame.astro`：`Props` 多選填 `home`，有給就用，沒給維持現在的判斷（`/photos/` 不受影響）。
+- `lib/photo-audit.ts`：`OPTIONAL_FIELDS` 加 `series`；`PhotoFiles` 多 `series: string | null`（`series.json` 的文字，沒有檔案是 `null`）。新檢查：`series.json` 是陣列、每項只有 `slug`／`name`／`cover`、`slug` 合格式而且不是 `unknown`、不重複、`name` 是非空字串、`cover` 是字串；照片的 `series` 是字串、只在有 `render` 的照片上、找得到代號。`cover` 指到哪張不檢查（網站會改用最新一張，規格定的）。`scripts/verify-photos.ts` 讀 `src/data/series.json`。
+
+## 單元（一個單元一個 PR，照順序）
+
+每個單元：worktree `contact-sheet/.claude/worktrees/<名稱>`、分支 `feat/<名稱>`；worktree 先 `pnpm install --frozen-lockfile`；先寫會紅的測試 → 實作 → `pnpm build && pnpm test && pnpm test:rust && pnpm lint && pnpm lint:rust && pnpm deny` 全過、`pnpm e2e:browser` 全過、動到網站時 `cd site && npm ci && npm run check` → 更新 PLAN.md「目前進度」→ commit（`git commit -F <檔>`，`run_in_background`）。標「審查」的單元 commit 後**不開 PR**，交給獨立審查 session（Home pstack「拷問改動」），修完審查再開 PR。介面文字全部 `tr()`，`en.ts` 補英文；後端訊息 `tr!`／`trf!`。Windows 上 cargo 要 `VCPKG_ROOT=C:/vcpkg VCPKGRS_DYNAMIC=1 CARGO_TARGET_DIR=D:/Labs/ai-projects/contact-sheet/src-tauri/target`。網站的測試資料放暫存 `site/` 複本，不要放進 repo 的 `site/src/data/photos/`。
+
+### 1. `series-site`：網站、資料、發布範圍
+- 網站：`site/src/lib/series.ts`(+`series.test.ts`)、`photos.ts`、`photo-audit.ts`(+test)、`scripts/verify-photos.ts`、`pages/renders/index.astro`、`pages/renders/[id].astro`、新 `pages/series/[slug].astro`、`components/SingleFrame.astro`。
+- 資料：`site/src/data/series.json`（`taiwan`／台灣各縣市，沒有 `cover`）；25 張「縣市·地點」的 JSON 加 `"series": "taiwan"`。用一次性的 node 腳本（不提交）照 id 清單改；改完 `git diff --stat` 每個檔都是 +1／-1（前一行多逗號），`git diff` 裡除了這兩行沒有別的變化。紅凜、Ronin, Lo-fi 不動。
+- app：`record.rs` 的 `series` 欄位＋`pnpm bindings`（理由見「前提 1」）；`store_tests` 加「帶 `series` 的 JSON 改標題、改焦點後 `series` 還在、其他 bytes 不變」。
+- 發布範圍：`publish.rs` `CONTENT_PATHS` 4 項＋`is_content`；`.github/content-paths` 加一行；`test.yml` `paths-ignore` 加 `site/src/data/series.json`；`scripts/changes.ts` `contentOnly` 認完全相同；`.githooks/pre-commit` 的 `case` 加 `"$dir"`；`.gitignore` 加 `site/src/data/.tmp-*`。
+- 測試：
+  - `node:test` `series.test.ts`：排序（最近一張新的在前、Unknown 最後就算它最新）、空主題不出現、沒有 Unknown 圖時沒有 Unknown 組、`cover` 有設／沒設／指到別組的圖／指到不存在的 id、組內新到舊、`dateRange` 一天和多天。
+  - `node:test` `photo-audit.test.ts`：相機照片帶 `series`、代號找不到、`series` 不是字串、`series.json` 不是陣列／有多的欄位／`slug` 格式錯／`unknown`／重複／`name` 空／`cover` 不是數字、`series.json` 不存在而照片有 `series` → 各一條錯誤；正常的通過。
+  - Rust `publish_tests`：`content-paths` 和 `CONTENT_PATHS` 一致（原本那個）、`test.yml` 的 `paths-ignore` 一致（原本那個）、`is_content("site/src/data/series.json")` 是、`site/src/data/series.json.bak`／`site/src/data/series.jsonx`／`site/src/data/cameras.json` 不是；`publish_git_tests`：只改 `series.json` 時 `state().outside` 是空的、`commit` 把它提交進去、`HANDOFF.md` 沒被帶進去。
+  - `scripts/changes.test.ts`、`githooks.test.ts`：只改 `series.json` 算純內容、`series.jsonx` 不算；測試名稱「三個資料夾」改掉。
+- 網站實測（暫存 `site/` 複本，`npm run build` 後看 `dist`）：`/renders/` 兩格（台灣各縣市 25、Unknown 2，台灣各縣市在前：它最新一張 `310b12f8` 是 12-19 11:53，比 Unknown 最新的紅凜 12-19 00:46 新，但 Unknown 不管多新都放最後）；`/series/taiwan/` 25 張 `0001`–`0025`；`/series/unknown/` 2 張；`/renders/<id>/` 27 頁都在（反目標「舊網址失效」：建置前後 `dist/renders/*/index.html` 的檔名清單一樣）、← → 不跨主題、中間連結到主題頁；`/photos/`、`/cameras/` 的 HTML 和改之前一樣（反目標「生成圖漏進 Frames／Bodies」）。
+- e2e：不用新增（app 介面沒變）；`pnpm e2e:browser` 照樣全過。
+- 不審查：網站和發布範圍的改動小、測試直接鎖住反目標。
+
+### 2. `series-store`：後端（審查）
+- `photo/series.rs`(+`series_tests.rs`)、`store.rs`（Replace 帶 `series`、`remove_photo` 拿掉封面、`commit_photo` 的 `series` 參數、`clean_leftovers`、`RepoPaths`）、`import.rs`（`Candidate.render`、`run` 的 `series`）、`commands.rs`、`ipc.rs`／`lib.rs` 註冊指令、`tests/bridge.rs`、`pnpm bindings`。前端只改到能編過（`run_import` 先傳 `null`、`Candidate` 新欄位不用）。
+- Rust 測試：
+  - `create`：寫出的 `series.json` bytes 正好是範例那樣；格式錯、`unknown`、重複、名稱空白各回對的錯誤，檔案不變；檔案不存在時建立。
+  - `rename`：只改名稱；沒發布時改代號，照片 JSON 的 `series` 跟著改、`cover` 跟著搬、其他照片和其他欄位 bytes 不變；已發布（測試 repo 的 `origin/main` 有這個代號）時改代號回 `Locked`、只改名稱可以；在「加新代號」和「拿掉舊代號」之間注入失敗 → 兩個代號都在、照片全部合法（`commit_photo_with` 那種失敗注入）。
+  - `assign`：相機照片回 `NotRender`；不存在的代號回 `NotFound`；`None` 拿掉欄位；這張是原本主題的封面時 `cover` 一起拿掉、別的主題的 `cover` 不動；照片 JSON 除了 `series` bytes 不變。
+  - `set_cover`：不在這個主題的照片回 `NotInSeries`；`None` 拿掉；`unknown` 回 `NotFound`。
+  - `remove_photo`：封面那張被移除後 `cover` 沒了；被文章擋下時 `series.json` 不變。
+  - Replace：帶 `series` 的生成圖重新匯入後 `series` 還在；匯入時給了主題就換成新的。
+  - `import`：`scan` 的 PNG 生成圖 `render: true`、JPEG 是 `false`；`run(…, Some("taiwan"))` 只有生成圖寫 `series`；代號不存在時整批不跑、回錯誤。
+  - `published`：沒有 `origin/main`、`origin/main` 沒有 `series.json`、檔案壞掉 → 空；有 → 代號。
+  - 原子寫入：`.tmp-series.json` 留著時 `clean_leftovers` 刪掉；同時從兩個執行緒 `assign` 和 `create` 不會互相蓋掉（拿同一把鎖）。
+  - bridge：新指令各一條（`tests/bridge.rs`）。
+- 審查重點：每一步之間當掉的狀態是不是網站建置得過（反目標「其他 JSON bytes 變了」「舊網址失效」）；改代號時照片 JSON 有沒有漏改或改到別的欄位；鎖有沒有重入（`remove_photo` 裡再拿鎖會卡死）；`git show` 的參數（代號來自檔案內容，不能變成 git 參數）；`published` 在 shallow clone、沒有 remote、Windows 換行時；Replace 和 `assign` 同時跑。
+
+### 3. `series-ui`：app 介面
+- `src/series.ts`(+test)、`src/components/SeriesPicker.tsx`、`EditPanel.tsx`（生成圖才放）、`ImportDialog.tsx`＋`src/hooks/useImport.ts`（`run(series)`）、`src/hooks/useLibrary.ts`（`series`、`publishedSeries`，指令回傳的清單直接換掉）、`src/commitMessage.ts`(+test)、`src/locales/en.ts`、`src/styles/app.css`。樣子照小樣 A（`design/series.html`）。
+- vitest：
+  - `series.test.ts`：網址輸入整理（`Taiwan Cities` → `taiwan-cities`）；`seriesSlugProblem`（格式、`unknown`、重複、已發布時改代號是 `locked`、沒發布時可以、和自己一樣不算重複）；`seriesMenu`（張數、空主題不列、目前這張的主題就算只剩它也列、Unknown 和「＋ 新主題…」在最後）；`isCover`；`batchHasRenders`（只算選了新增／取代的生成圖，略過的不算）。
+  - `commitMessage.test.ts`：只有 `series.json` 變 → 「更新主題」；和照片一起變 → 兩段都有；`pendingCount` 算一項。
+- e2e 新流程 `series`（截圖給 user 看觀感）：匯入兩張生成圖，在匯入視窗建新主題 `posters`（網址欄打 `Posters` 變 `posters`）→ 格狀點第一張，編輯欄主題是「Posters（2）」→ 改到另一個主題（先建好的測試主題）→ 設為主題封面、顯示「主題封面 ✓」、再按一次拿掉 → 改名 → 發布視窗檔案列表有 `site/src/data/series.json`、commit 訊息有「更新主題」。另外：相機照片的編輯欄沒有主題欄；批次沒有生成圖時匯入視窗沒有主題選單；已發布的主題改名時網址欄唯讀（本機 bare repo 推一次 `origin/main`）。
+- 不審查：後端規則都在單元 2 審過，這個單元是介面。
+
+## 和規格不一樣、agent 決定的地方（user 沒逐項確認）
+- 匯入的主題選單預設 Unknown 的意思是「不指定」：新匯入的生成圖沒有 `series`，**取代**已經有主題的生成圖時保留原本的主題（不是改成 Unknown）。
+- 改網址（沒發布）照「先加新代號、改照片、再拿掉舊代號」做；當掉時可能留下一個空的舊代號，網站和選單會藏起來，`series.json` 裡看得到。
+- Rust 的 `series` 欄位提前到單元 1（不然單元 1 合進去後，用 app 改標題會把 `series` 弄丟）。
+- 只改主題的照片在 commit 訊息照樣算「更新 N 則說明」，另外加「更新主題」只在 `series.json` 有變時。
+- 主題清單放進 `list_photos` 的 `Library`，不另開 `list_series`。
+- `/renders/` 每格片邊的格號是主題的兩碼序號（`01`、`02`…，Unknown 也照順序編），`meta` 是「N renders」。
+
+## 實作完和上面寫的不一樣的地方
+（實作 session 填）
