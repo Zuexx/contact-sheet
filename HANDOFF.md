@@ -9,9 +9,9 @@
   3. 根目錄 vitest 在那台 3 個失敗（app `src/`，分支沒動）：`series.test.ts` 主題名稱排序兩個（語系）、`postFile.test.ts` 1,000 次 property 測試超時。在原本電腦跑一次，確認只有那台會。
   4. 再試一次 `npx wrangler@4 pages dev`（還是被擋就照計畫略過）。
   5. pre-commit hook（`pnpm check` 含 clippy）在那台過不了，user 同意用 `git commit --no-verify`（hook 其他項目手動跑過：`pnpm build`、`pnpm lint` 過，vitest 見第 3 點）。回原本電腦後的第一個 commit 要讓 hook 正常跑。
-- CI：user 同意開 **draft PR**（`feat/reaction-site` → main，標題註明「等審查，勿合併」）讓 CI 先把關；`gh pr list --repo Zuexx/contact-sheet --head feat/reaction-site` 找得到。審查、修完之前不合併、不轉 ready。CI 結果（e2e-app、Windows／macOS test、site）先看一次，紅的就是要補的。
+- CI：user 同意開 **draft PR**（`feat/reaction-site` → main，標題註明「等審查，勿合併」）讓 CI 先把關；`gh pr list --repo Zuexx/contact-sheet --head feat/reaction-site` 找得到。審查、修完之前不合併、不轉 ready。CI 結果（e2e-app、Windows／macOS test、site）先看一次，紅的就是要補的。2026-12-21 第一次（commit `1dcc768`）全過：e2e-app、test macOS／Windows、site、deny——所以上面 1、2 在 CI 上已經過，回原本電腦補跑是確認本機環境。
 - 下一步：`git fetch` → 開 worktree 接 `feat/reaction-site`（照 12-19 那段「注意」的 junction／vcpkg 做法）→ 補上面 1–4 → 有問題就修、補進計畫「### 1」→ `/next-session --repo contact-sheet --task review --name "紅筆圈 單元1 審查"`。
-- 合併後：user 照 `site/README.md`「紅筆圈和瀏覽數」的一次性設定在 Cloudflare 建 D1、`DB`、`STATS_KEY`、Retry deployment；agent 用 `curl` 線上驗（計畫單元 1「合併後上線驗證」）。
+- Cloudflare：user 2026-12-21 已提前做完 `site/README.md`「紅筆圈和瀏覽數」第 1–3 步（D1 已建、Production 綁定 Variable name `DB`、Secret `STATS_KEY` 是 user 自己在電腦上產生的 43 字亂數，agent 沒看過、不在任何地方）。第 4 步 Fail open 有沒有設沒確認。合併後 Cloudflare 會自動部署新 commit，綁定和金鑰就讀得到，不用 Retry；agent 用 `curl` 線上驗（計畫單元 1「合併後上線驗證」，這時直接是 `{"circles":0}`，不會先看到 `no-database`）。合併前線上 `/api/*` 回的是網站 HTML（200），是因為 Functions 還沒部署。單元 2 的 app 要用同一把 `STATS_KEY`，或在 app 重新產生後回 Cloudflare 換掉。
 - 注意：在臨時電腦上沒開審查（auto mode 不能開子代理）；臨時電腦的 scratchpad clone 會被清掉，以 GitHub 上的分支為準；其他沿用下面 12-20 那段的「已定案」「agent 決定」「注意」。
 
 ## 2026-12-20 單元 1 開工前的交接（已由 12-21 那段接手）
