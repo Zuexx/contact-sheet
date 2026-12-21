@@ -1,6 +1,20 @@
 # Contact Sheet 交接
 
-## 下一個 session（2026-12-20，模型：opus）
+## 下一個 session（2026-12-21，模型：opus；要在原本的電腦開）
+- 目標：(1) 在原本的電腦把單元 1 `reaction-site` 沒在本機跑過的步驟補完；(2) 交給獨立審查 session（報告 `contact-sheet/.decisions/audit-reaction-site.md`）。
+- 現況：單元 1 在一台**臨時的 Windows 公司電腦**做完（user 2026-12-21：「目前的環境算是臨時的機器」「環境缺的都先透過 CI 把關，並在 handoff 上記錄，再回到我本來的環境把未測的 stage 補完成」）。那台沒有 Home repo、vcpkg，clone 在會被清掉的 scratchpad，所以分支 `feat/reaction-site` 推到 GitHub。做了什麼、和計畫不一樣的地方、本機實測方式都寫在計畫「實作完和上面寫的不一樣的地方 ### 1」。
+- 那台**沒跑、要補**：
+  1. `pnpm e2e:browser`（要編 bridge，那台沒 vcpkg）。
+  2. `pnpm test:rust`、`pnpm lint:rust`（libheif 要 vcpkg；這個分支沒動 Rust，預期沒事）。
+  3. 根目錄 vitest 在那台 3 個失敗（app `src/`，分支沒動）：`series.test.ts` 主題名稱排序兩個（語系）、`postFile.test.ts` 1,000 次 property 測試超時。在原本電腦跑一次，確認只有那台會。
+  4. 再試一次 `npx wrangler@4 pages dev`（還是被擋就照計畫略過）。
+  5. pre-commit hook（`pnpm check` 含 clippy）在那台過不了，user 同意用 `git commit --no-verify`（hook 其他項目手動跑過：`pnpm build`、`pnpm lint` 過，vitest 見第 3 點）。回原本電腦後的第一個 commit 要讓 hook 正常跑。
+- CI：user 同意開 **draft PR**（`feat/reaction-site` → main，標題註明「等審查，勿合併」）讓 CI 先把關；`gh pr list --repo Zuexx/contact-sheet --head feat/reaction-site` 找得到。審查、修完之前不合併、不轉 ready。CI 結果（e2e-app、Windows／macOS test、site）先看一次，紅的就是要補的。
+- 下一步：`git fetch` → 開 worktree 接 `feat/reaction-site`（照 12-19 那段「注意」的 junction／vcpkg 做法）→ 補上面 1–4 → 有問題就修、補進計畫「### 1」→ `/next-session --repo contact-sheet --task review --name "紅筆圈 單元1 審查"`。
+- 合併後：user 照 `site/README.md`「紅筆圈和瀏覽數」的一次性設定在 Cloudflare 建 D1、`DB`、`STATS_KEY`、Retry deployment；agent 用 `curl` 線上驗（計畫單元 1「合併後上線驗證」）。
+- 注意：在臨時電腦上沒開審查（auto mode 不能開子代理）；臨時電腦的 scratchpad clone 會被清掉，以 GitHub 上的分支為準；其他沿用下面 12-20 那段的「已定案」「agent 決定」「注意」。
+
+## 2026-12-20 單元 1 開工前的交接（已由 12-21 那段接手）
 - 目標：實作「照片的紅筆圈和瀏覽數」單元 1 `reaction-site`（網站單張頁格號變紅筆圈按鈕、`site/functions/` Pages Functions、D1 表、`photo-ids.json`、`_routes.json`、user 手動步驟寫進 `site/README.md`）。計畫標「審查」：做完 commit、**不開 PR**，交給獨立審查 session。
 - 現況：計畫 PR（`docs/reaction-plan`）合進 main 後開這個 session。沒有開著的 worktree、PR 或分支。上次本機 vitest 541。Cloudflare 上還沒有 D1、`DB` 綁定、`STATS_KEY`（user 在單元 1 合併後自己建）。
 - 下一步：讀計畫 `contact-sheet/docs/plans/2026-12-20-reaction.md`（已查過的前提、做法比較、資料形狀／API／網站、「### 1. `reaction-site`」、user 手動步驟、agent 決定）、規格 `contact-sheet/docs/specs/2026-12-20-reaction-design.md`、小樣 `contact-sheet/design/reaction.html` → 開 worktree `contact-sheet/.claude/worktrees/reaction-site`（分支 `feat/reaction-site`），`pnpm install --frozen-lockfile`、`cd site && npm ci` → 第一步試 `npx wrangler@4 pages dev`（不登入；被擋或要登入就略過，寫進計畫「不一樣的地方 ### 1」）→ 先寫會紅的 `node:test`（`stats.test.ts` 用 `node:sqlite` 當假 D1、`reaction.test.ts`）→ 實作 → `cd site && npm run check`、網站實測（暫存 `site/` 複本建置、和 main 建置比對）、`pnpm build && pnpm test && pnpm lint`、`pnpm e2e:browser` → 計畫補「實作完和上面寫的不一樣的地方 ### 1」、PLAN.md「目前進度」加一行 → commit（`git commit -F <檔>`，`run_in_background`）→ `/next-session --repo contact-sheet --task review --name "紅筆圈 單元1 審查"`（報告寫 `contact-sheet/.decisions/audit-reaction-site.md`）。
