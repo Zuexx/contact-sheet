@@ -89,7 +89,7 @@ button.primary { background: var(--accent); border-color: var(--accent); color: 
 .preview { width: 100%; max-height: 240px; margin: 0 auto 10px; border-radius: 2px; overflow: hidden; }
 .lcd { font: 11px/1.8 var(--mono); color: var(--dim); }
 .lcd-id { word-break: break-all; }
-.stats-line { margin-top: 6px; font: 11px/1.8 var(--mono); color: var(--fg); }
+.stats-line { margin-top: 6px; font: 11px/20px var(--mono); color: var(--fg); }
 .stats-line.off { color: var(--dim); }
 .prompt-label { display: block; color: var(--dim); font-size: 12px; margin: 12px 0 4px; }
 .prompt {
