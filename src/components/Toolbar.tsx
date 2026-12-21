@@ -2,6 +2,9 @@ import { useState } from "react";
 import { tr } from "../i18n";
 import { WARN_AT, formatBytes, nearLimit, type Mode } from "../library";
 import { LangMenu } from "./LangMenu";
+import { StatsKeySettings } from "./StatsKeySettings";
+import type { StatsApi } from "../hooks/useStats";
+import { SORTS, sortLabel, type Sort } from "../stats";
 import { PublishStatus } from "./PublishStatus";
 import { UpdatePill } from "./Update";
 import type { UpdateApi } from "../hooks/useUpdate";
@@ -23,9 +26,12 @@ interface Props {
   progress: Progress | null;
   onPublish(): void;
   update: UpdateApi;
+  sort: Sort;
+  onSort(sort: Sort): void;
+  stats: StatsApi;
 }
 
-export function Toolbar({ count, totalBytes, unreadable, mode, canSingle, repo, onMode, onPick, onImport, pendingCount, phase, progress, onPublish, update }: Props) {
+export function Toolbar({ count, totalBytes, unreadable, mode, canSingle, repo, onMode, onPick, onImport, pendingCount, phase, progress, onPublish, update, sort, onSort, stats }: Props) {
   const [settings, setSettings] = useState(false);
   const [importMenu, setImportMenu] = useState(false);
   const [pickError, setPickError] = useState<string | null>(null);
@@ -47,6 +53,16 @@ export function Toolbar({ count, totalBytes, unreadable, mode, canSingle, repo, 
         <span className="warn" title={tr("Cloudflare Pages 一次部署最多 20,000 個檔案，GitHub 建議 repo 不超過 1–5 GB。該把照片搬到 R2 了。")}>
           {tr("照片已達 {n} 張", { n: WARN_AT.toLocaleString("en-US") })}
         </span>
+      )}
+      {mode === "grid" && (
+        <div className="sort-wrap">
+          <select aria-label={tr("排序")} value={sort} onChange={(e) => onSort(e.target.value as Sort)}>
+            {SORTS.map((s) => <option key={s} value={s}>{sortLabel(s)}</option>)}
+          </select>
+          <button className="stats-refresh" disabled={stats.loading} title={stats.error ?? undefined} onClick={stats.refresh}>
+            {stats.loading ? tr("讀取次數中…") : tr("重新整理次數")}
+          </button>
+        </div>
       )}
       {unreadable.length > 0 && (
         <span className="warn" title={unreadable.join("\n")}>{tr("{n} 個照片檔讀不了", { n: unreadable.length })}</span>
@@ -74,6 +90,7 @@ export function Toolbar({ count, totalBytes, unreadable, mode, canSingle, repo, 
             <div className="repo-path">{repo}</div>
             <button onClick={() => void pick()}>{tr("換資料夾…")}</button>
             {pickError !== null && <p className="error">{pickError}</p>}
+            <StatsKeySettings api={stats} />
           </div>
         )}
       </div>

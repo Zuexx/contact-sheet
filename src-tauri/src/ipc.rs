@@ -62,6 +62,9 @@ macro_rules! specta_runtime {
                             crate::commands::rename_series,
                             crate::commands::set_series_cover,
                             crate::commands::set_series,
+                            crate::commands::read_stats::<$runtime>,
+                            crate::commands::set_stats_key::<$runtime>,
+                            crate::commands::generate_stats_key::<$runtime>,
                             crate::app_update::update_check::<$runtime>,
                             crate::app_update::update_install::<$runtime>,
                         ])

@@ -7,6 +7,7 @@ import {
   enterSingle,
   exposure,
   formatBytes,
+  layoutFlat,
   layoutRows,
   nearLimit,
   neighbor,
@@ -70,6 +71,19 @@ describe("layoutRows", () => {
   it("沒有照片就沒有列；columns 小於 1 當成 1", () => {
     expect(layoutRows([], 3)).toEqual([]);
     expect(layoutRows([a, b], 0).filter((r) => r.kind === "cells")).toHaveLength(2);
+  });
+});
+
+describe("layoutFlat", () => {
+  it("照給的順序一列滿了就換列，沒有日期列", () => {
+    const rows = layoutFlat([c, a, d, b], 3);
+    expect(rows).toEqual([{ kind: "cells", ids: [c.id, a.id, d.id] }, { kind: "cells", ids: [b.id] }]);
+    expect(rowOf(rows, b.id)).toBe(1);
+  });
+
+  it("沒有照片就沒有列，欄數至少 1", () => {
+    expect(layoutFlat([], 3)).toEqual([]);
+    expect(layoutFlat([a, b], 0)).toHaveLength(2);
   });
 });
 

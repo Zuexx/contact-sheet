@@ -17,7 +17,7 @@ name = "contact_sheet_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [features]
-bridge = ["tauri/test", "dep:getrandom", "dep:percent-encoding"]
+bridge = ["tauri/test", "dep:percent-encoding"]
 
 [[bin]]
 name = "contact-sheet"
@@ -58,7 +58,7 @@ specta-typescript = "=0.0.15"
 tauri-specta = { version = "=2.0.0-rc.29", features = ["derive", "typescript"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["float_roundtrip"] }
-getrandom = { version = "0.3", optional = true }
+getrandom = "0.3"
 percent-encoding = { version = "2", optional = true }
 fdeflate = "0.3"
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "tiff", "webp"] }

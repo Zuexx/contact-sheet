@@ -10,6 +10,7 @@ pub mod posts;
 pub mod publish;
 pub mod progress;
 pub mod settings;
+pub mod stats;
 
 pub use ipc::SpectaRuntime;
 pub use logging::LogPlacement;
@@ -29,6 +30,8 @@ mod progress_tests;
 mod publish_git_tests;
 #[cfg(test)]
 mod settings_tests;
+#[cfg(test)]
+mod stats_tests;
 
 #[cfg(all(feature = "bridge", not(debug_assertions)))]
 compile_error!("feature `bridge` is for e2e only and must never be in a release build");

@@ -13,7 +13,8 @@ use crate::photo::series::{self, Assigned, Series, SeriesError};
 use crate::photo::store::{self, RemoveError, RepoPaths};
 use crate::posts::{self, PostError, Posts};
 use crate::publish::{self, Change, PublishState};
-use crate::settings::{self, Settings};
+use crate::settings::{self, AppSettings};
+use crate::stats::{self, Stats, StatsError};
 
 pub fn greet(name: &str) -> Result<String, String> {
     let name = name.trim();
@@ -79,8 +80,8 @@ fn config_dir<R: Runtime>(app: &AppHandle<R>) -> Result<PathBuf, String> {
 
 #[tauri::command]
 #[specta::specta]
-pub fn get_settings<R: Runtime>(app: AppHandle<R>) -> Result<Settings, String> {
-    Ok(settings::load(&config_dir(&app)?))
+pub fn get_settings<R: Runtime>(app: AppHandle<R>) -> Result<AppSettings, String> {
+    Ok(AppSettings::from(&settings::load(&config_dir(&app)?)))
 }
 
 #[tauri::command]
@@ -112,13 +113,35 @@ pub async fn pick_import<R: Runtime>(app: AppHandle<R>, folders: bool) -> Result
 
 #[tauri::command]
 #[specta::specta]
-pub async fn choose_repo<R: Runtime>(app: AppHandle<R>, active: State<'_, ActiveRepo>, path: String) -> Result<Settings, String> {
+pub async fn choose_repo<R: Runtime>(app: AppHandle<R>, active: State<'_, ActiveRepo>, path: String) -> Result<AppSettings, String> {
     let repo = settings::validate_repo(Path::new(&path))?;
-    let saved = Settings { repo: Some(path) };
-    settings::save(&config_dir(&app)?, &saved).map_err(|e| e.to_string())?;
+    let saved = settings::with_repo(&config_dir(&app)?, path).map_err(|e| e.to_string())?;
     clean(&repo);
     active.set(repo)?;
-    Ok(saved)
+    Ok(AppSettings::from(&saved))
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn read_stats<R: Runtime>(app: AppHandle<R>, active: State<'_, ActiveRepo>) -> Result<Stats, StatsError> {
+    let offline = |detail: String| StatsError::Offline { detail };
+    let key = settings::load(&config_dir(&app).map_err(offline)?).stats_key.ok_or(StatsError::NoKey)?;
+    let repo = active.get().map_err(|_| StatsError::NoSite)?;
+    tauri::async_runtime::spawn_blocking(move || stats::fetch(repo.root(), &key)).await.map_err(|e| offline(e.to_string()))?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn set_stats_key<R: Runtime>(app: AppHandle<R>, key: String) -> Result<AppSettings, String> {
+    Ok(AppSettings::from(&settings::set_stats_key(&config_dir(&app)?, &key)?))
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn generate_stats_key<R: Runtime>(app: AppHandle<R>) -> Result<String, String> {
+    let key = stats::new_key()?;
+    settings::set_stats_key(&config_dir(&app)?, &key)?;
+    Ok(key)
 }
 
 #[derive(Serialize, specta::Type)]
