@@ -1,6 +1,7 @@
 import { cameraInfo } from './cameras';
 import { splitRenders, type Render } from './render';
 import { groupSeries, type SeriesEntry } from './series';
+import { singlePageIds } from './singles';
 import seriesJson from '../data/series.json';
 
 export interface Focus {
@@ -39,6 +40,7 @@ export const photos: Photo[] = Object.values(modules).sort((a, b) => b.taken.loc
 export const { frames, renders } = splitRenders(photos);
 const seriesEntries: SeriesEntry[] = seriesJson;
 export const seriesList = groupSeries(renders, seriesEntries);
+export const singleIds = singlePageIds(frames, seriesList);
 const byId = new Map(photos.map((p) => [p.id, p]));
 
 export function getPhoto(id: string): Photo {

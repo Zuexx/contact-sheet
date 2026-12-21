@@ -41,3 +41,7 @@ site/src/content/posts/.tmp-*
 
 # Windows 打包時放 libheif 的 DLL（scripts/libheif-bundle.ps1 產生）
 src-tauri/libheif-dlls/
+
+# Cloudflare 本機（金鑰不能進 repo）
+site/.wrangler/
+site/.dev.vars
