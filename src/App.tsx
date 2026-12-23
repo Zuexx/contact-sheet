@@ -16,11 +16,13 @@ import type { PostJump } from "./hooks/usePosts";
 import { usesOf, type PostUses } from "./postUse";
 import { pendingCount, tally } from "./commitMessage";
 import { useLibrary } from "./hooks/useLibrary";
+import { useStats } from "./hooks/useStats";
+import { sortPhotos, type Sort } from "./stats";
 import { useLibraryKeys } from "./hooks/useLibraryKeys";
 import { tr } from "./i18n";
 import { nextAfterRemoval } from "./removal";
 import type { SeriesBook } from "./series";
-import { backToGrid, enterSingle, neighbor, newestFirst, select, type Mode, type View } from "./library";
+import { backToGrid, enterSingle, neighbor, select, type Mode, type View } from "./library";
 
 export default function App() {
   const library = useLibrary();
@@ -41,7 +43,9 @@ export default function App() {
   const publisher = usePublish(reloadAll, ready);
   const [jump, setJump] = useState<PostJump | null>(null);
 
-  const photos = useMemo(() => (state.kind === "ready" ? newestFirst(state.photos) : []), [state]);
+  const statsApi = useStats(state.kind === "ready" ? state.repo : null);
+  const [sort, setSort] = useState<Sort>("taken");
+  const photos = useMemo(() => (state.kind === "ready" ? sortPhotos(state.photos, sort, statsApi.stats) : []), [state, sort, statsApi.stats]);
   const order = useMemo(() => photos.map((p) => p.id), [photos]);
   const current = photos.find((p) => p.id === view.current) ?? photos[0] ?? null;
   const shown: View = { ...view, current: current?.id ?? null };
@@ -99,16 +103,19 @@ export default function App() {
         progress={publisher.progress}
         onPublish={() => void publisher.show()}
         update={updater}
+        sort={sort}
+        onSort={setSort}
+        stats={statsApi}
       />
       <Posts key={state.repo} photos={photos} active={shown.mode === "posts"} current={view.post} jump={jump} outsideEdits={postList.edits} onSelect={selectPost} onFilesChanged={postFilesChanged} />
       {shown.mode === "posts" ? null : shown.mode === "single" && current !== null ? (
-        <Single photos={photos} photo={current} unpublished={state.unpublished} onSelect={choose} onSaved={library.saved} onRemoved={removed} uses={uses} series={book} />
+        <Single photos={photos} photo={current} unpublished={state.unpublished} onSelect={choose} onSaved={library.saved} onRemoved={removed} uses={uses} series={book} stats={statsApi} />
       ) : (
         <div className="library">
-          <Grid photos={photos} unpublished={state.unpublished} current={shown.current} onSelect={choose} onOpen={open} />
+          <Grid photos={photos} unpublished={state.unpublished} current={shown.current} onSelect={choose} onOpen={open} flat={sort !== "taken"} />
           {current === null
             ? <aside className="edit empty">{tr("匯入照片後在這裡寫標題和說明")}</aside>
-            : <EditPanel key={current.id} photo={current} preview onSaved={library.saved} onRemoved={removed} uses={uses} photos={photos} series={book} />}
+            : <EditPanel key={current.id} photo={current} preview onSaved={library.saved} onRemoved={removed} uses={uses} photos={photos} series={book} stats={statsApi} />}
         </div>
       )}
       <ImportDialog api={importer} series={book} photos={photos} />

@@ -13,6 +13,8 @@ import { PhotoImage } from "./PhotoImage";
 import { SeriesPicker } from "./SeriesPicker";
 import type { SeriesBook } from "../series";
 import type { PostUses } from "../postUse";
+import type { Counts } from "../ipc/bindings";
+import { statsLine } from "../stats";
 
 interface Props {
   photo: Photo;
@@ -22,9 +24,10 @@ interface Props {
   uses: PostUses;
   photos: readonly Photo[];
   series: SeriesBook;
+  stats: { counts: ReadonlyMap<string, Counts>; error: string | null };
 }
 
-export function EditPanel({ photo, preview, onSaved, onRemoved, uses, photos, series }: Props) {
+export function EditPanel({ photo, preview, onSaved, onRemoved, uses, photos, series, stats }: Props) {
   const [text, setText] = useState<Text>({ title: photo.title, caption: photo.caption });
   const save = useCallback(async ({ title, caption }: Text) => {
     onSaved(await commands.updateText(photo.id, title, caption));
@@ -64,6 +67,7 @@ export function EditPanel({ photo, preview, onSaved, onRemoved, uses, photos, se
         <div>{takenLabel(photo)}</div>
         <div className="lcd-id">{photo.id}</div>
       </div>
+      <div className={stats.error === null ? "stats-line" : "stats-line off"}>{stats.error ?? statsLine(stats.counts.get(photo.id))}</div>
       {isRender(photo) && (
         <>
           <span className="prompt-label">{tr("Prompt（唯讀）")}</span>

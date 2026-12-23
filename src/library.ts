@@ -40,6 +40,13 @@ export function layoutRows(photos: readonly Photo[], columns: number): Row[] {
   return rows;
 }
 
+export function layoutFlat(photos: readonly Photo[], columns: number): Row[] {
+  const per = Math.max(1, Math.floor(columns));
+  const rows: Row[] = [];
+  for (let i = 0; i < photos.length; i += per) rows.push({ kind: "cells", ids: photos.slice(i, i + per).map((p) => p.id) });
+  return rows;
+}
+
 export function rowOf(rows: readonly Row[], id: string): number {
   return rows.findIndex((r) => r.kind === "cells" && r.ids.includes(id));
 }

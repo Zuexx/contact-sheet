@@ -10,10 +10,10 @@ export const commands = {
 	setLocale: (locale: string, options?: InvokeOptions) => __TAURI_INVOKE<void>("set_locale", { locale }, options),
 	hello: (name: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("hello", { name }, options),
 	reportFrontendError: (report: string, options?: InvokeOptions) => __TAURI_INVOKE<void>("report_frontend_error", { report }, options),
-	getSettings: (options?: InvokeOptions) => __TAURI_INVOKE<Settings_Serialize>("get_settings", undefined, options),
+	getSettings: (options?: InvokeOptions) => __TAURI_INVOKE<AppSettings_Serialize>("get_settings", undefined, options),
 	pickFolder: (options?: InvokeOptions) => __TAURI_INVOKE<string | null>("pick_folder", undefined, options),
 	pickImport: (folders: boolean, options?: InvokeOptions) => __TAURI_INVOKE<string[]>("pick_import", { folders }, options),
-	chooseRepo: (path: string, options?: InvokeOptions) => __TAURI_INVOKE<Settings_Serialize>("choose_repo", { path }, options),
+	chooseRepo: (path: string, options?: InvokeOptions) => __TAURI_INVOKE<AppSettings_Serialize>("choose_repo", { path }, options),
 	listPhotos: (options?: InvokeOptions) => __TAURI_INVOKE<Library_Serialize>("list_photos", undefined, options),
 	updateText: (id: string, title: string, caption: string, options?: InvokeOptions) => __TAURI_INVOKE<PhotoRecord_Serialize>("update_text", { id, title, caption }, options),
 	updateFocus: (id: string, focus: Focus | null, options?: InvokeOptions) => __TAURI_INVOKE<PhotoRecord_Serialize>("update_focus", { id, focus }, options),
@@ -39,6 +39,9 @@ export const commands = {
 	renameSeries: (slug: string, name: string, to: string, options?: InvokeOptions) => __TAURI_INVOKE<Series_Serialize[]>("rename_series", { slug, name, to }, options),
 	setSeriesCover: (slug: string, id: string | null, options?: InvokeOptions) => __TAURI_INVOKE<Series_Serialize[]>("set_series_cover", { slug, id }, options),
 	setSeries: (id: string, series: string | null, options?: InvokeOptions) => __TAURI_INVOKE<Assigned_Serialize>("set_series", { id, series }, options),
+	readStats: (options?: InvokeOptions) => __TAURI_INVOKE<Stats>("read_stats", undefined, options),
+	setStatsKey: (key: string, options?: InvokeOptions) => __TAURI_INVOKE<AppSettings_Serialize>("set_stats_key", { key }, options),
+	generateStatsKey: (options?: InvokeOptions) => __TAURI_INVOKE<string>("generate_stats_key", undefined, options),
 	updateCheck: (options?: InvokeOptions) => __TAURI_INVOKE<UpdateInfo_Serialize | null>("update_check", undefined, options),
 	updateInstall: (options?: InvokeOptions) => __TAURI_INVOKE<null>("update_install", undefined, options),
 };
@@ -51,6 +54,18 @@ export const events = {
 };
 
 /* Types */
+export type AppSettings = AppSettings_Serialize | AppSettings_Deserialize;
+
+export type AppSettings_Deserialize = {
+	repo?: string | null,
+	has_stats_key: boolean,
+};
+
+export type AppSettings_Serialize = {
+	repo: string | null,
+	has_stats_key: boolean,
+};
+
 export type Assigned = Assigned_Serialize | Assigned_Deserialize;
 
 export type Assigned_Deserialize = {
@@ -78,6 +93,12 @@ export type Change = {
 export type ChangeKind = "Added" | "Modified" | "Deleted";
 
 export type Checks = { kind: "Unknown" } | { kind: "Pending" } | { kind: "Failed"; url: string } | { kind: "Passed" };
+
+export type Counts = {
+	id: string,
+	views: number,
+	circles: number,
+};
 
 export type Focus = {
 	x: number,
@@ -251,19 +272,15 @@ export type Series_Serialize = {
 	cover?: string,
 };
 
-export type Settings = Settings_Serialize | Settings_Deserialize;
-
-export type Settings_Deserialize = {
-	repo?: string | null,
-};
-
-export type Settings_Serialize = {
-	repo: string | null,
-};
-
 export type SiteInfo = {
 	time_zone: string,
 };
+
+export type Stats = {
+	photos: Counts[],
+};
+
+export type StatsError = { kind: "NoKey" } | { kind: "NoSite" } | { kind: "Offline"; detail: string } | { kind: "WrongKey" } | { kind: "NotConfigured" } | { kind: "NoDatabase" } | { kind: "Server"; status: number } | { kind: "BadReply" };
 
 export type UpdateInfo = UpdateInfo_Serialize | UpdateInfo_Deserialize;
 

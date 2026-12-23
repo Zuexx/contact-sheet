@@ -186,6 +186,9 @@ fn every_registered_command_is_reachable_through_the_bridge() {
             "rename_series",
             "set_series_cover",
             "set_series",
+            "read_stats",
+            "set_stats_key",
+            "generate_stats_key",
             "update_check",
             "update_install"
         ]
@@ -323,12 +326,12 @@ fn photo_commands_work_through_the_bridge_and_images_come_back_as_raw_bytes() {
 
     let none = b.invoke("list_photos", serde_json::json!({}));
     assert_eq!(none.code, 500, "{}", none.body);
-    assert_eq!(b.invoke("get_settings", serde_json::json!({})).json(), serde_json::json!({ "repo": null }));
+    assert_eq!(b.invoke("get_settings", serde_json::json!({})).json(), serde_json::json!({ "repo": null, "has_stats_key": false }));
 
     let path = repo.0.to_string_lossy().into_owned();
     let chosen = b.invoke("choose_repo", serde_json::json!({ "path": path }));
     assert_eq!(chosen.code, 200, "{}", chosen.body);
-    assert_eq!(b.invoke("get_settings", serde_json::json!({})).json(), serde_json::json!({ "repo": path }));
+    assert_eq!(b.invoke("get_settings", serde_json::json!({})).json(), serde_json::json!({ "repo": path, "has_stats_key": false }));
 
     let library = b.invoke("list_photos", serde_json::json!({})).json();
     assert_eq!(library["photos"][0]["id"], id, "{library}");
@@ -502,7 +505,7 @@ fn choose_repo_refuses_a_folder_without_photos() {
     let empty = Tmp::new("empty");
     let res = b.invoke("choose_repo", serde_json::json!({ "path": empty.0.to_string_lossy() }));
     assert_eq!(res.code, 500, "{}", res.body);
-    assert_eq!(b.invoke("get_settings", serde_json::json!({})).json(), serde_json::json!({ "repo": null }));
+    assert_eq!(b.invoke("get_settings", serde_json::json!({})).json(), serde_json::json!({ "repo": null, "has_stats_key": false }));
 }
 
 #[test]
@@ -552,4 +555,19 @@ fn html_carries_the_app_csp_so_browser_e2e_hits_the_same_blocks_as_the_app() {
     assert!(sent["connect-src"].iter().any(|s| s == "'self'"), "bridge /invoke and /events need connect-src 'self'");
     let script = b.send("GET", "/assets/app.js", None, "");
     assert_eq!(header_value(&script.head, "content-security-policy"), None);
+}
+
+#[test]
+fn stats_key_is_generated_once_and_never_handed_back() {
+    let b = Bridge::start();
+    assert_eq!(b.invoke("read_stats", serde_json::json!({})).json(), serde_json::json!({ "kind": "NoKey" }));
+    let key = b.invoke("generate_stats_key", serde_json::json!({})).json();
+    let key = key.as_str().unwrap_or_default().to_string();
+    assert_eq!(key.len(), 43);
+    let settings = b.invoke("get_settings", serde_json::json!({}));
+    assert_eq!(settings.json(), serde_json::json!({ "repo": null, "has_stats_key": true }));
+    assert!(!settings.body.contains(&key));
+    assert_eq!(b.invoke("read_stats", serde_json::json!({})).json(), serde_json::json!({ "kind": "NoSite" }));
+    let cleared = b.invoke("set_stats_key", serde_json::json!({ "key": "" }));
+    assert_eq!(cleared.json(), serde_json::json!({ "repo": null, "has_stats_key": false }));
 }

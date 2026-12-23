@@ -7,9 +7,25 @@ use crate::publish::git;
 
 const FILE: &str = "settings.json";
 
-#[derive(Serialize, Deserialize, specta::Type, Clone, Debug, Default, PartialEq, Eq)]
+pub const MIN_STATS_KEY: usize = 32;
+
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, Eq)]
 pub struct Settings {
     pub repo: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stats_key: Option<String>,
+}
+
+#[derive(Serialize, specta::Type, Clone, Debug, PartialEq, Eq)]
+pub struct AppSettings {
+    pub repo: Option<String>,
+    pub has_stats_key: bool,
+}
+
+impl From<&Settings> for AppSettings {
+    fn from(s: &Settings) -> Self {
+        Self { repo: s.repo.clone(), has_stats_key: s.stats_key.is_some() }
+    }
 }
 
 pub fn load(config_dir: &Path) -> Settings {
@@ -27,6 +43,22 @@ pub fn save(config_dir: &Path, settings: &Settings) -> std::io::Result<()> {
     let tmp = config_dir.join(format!(".tmp-{FILE}"));
     std::fs::write(&tmp, text)?;
     std::fs::rename(tmp, config_dir.join(FILE))
+}
+
+pub fn with_repo(config_dir: &Path, repo: String) -> std::io::Result<Settings> {
+    let settings = Settings { repo: Some(repo), ..load(config_dir) };
+    save(config_dir, &settings)?;
+    Ok(settings)
+}
+
+pub fn set_stats_key(config_dir: &Path, key: &str) -> Result<Settings, String> {
+    let key = key.trim();
+    if !key.is_empty() && key.chars().count() < MIN_STATS_KEY {
+        return Err(trf!("金鑰太短，至少要 {MIN_STATS_KEY} 個字", "The key is too short; it needs at least {MIN_STATS_KEY} characters"));
+    }
+    let settings = Settings { stats_key: (!key.is_empty()).then(|| key.to_string()), ..load(config_dir) };
+    save(config_dir, &settings).map_err(|e| e.to_string())?;
+    Ok(settings)
 }
 
 pub fn validate_repo(dir: &Path) -> Result<RepoPaths, String> {
