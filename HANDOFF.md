@@ -1,6 +1,13 @@
 # Contact Sheet 交接
 
-## 下一個 session（2026-12-21 寫，週三回原本的電腦開；模型：opus）
+## 下一個 session（2026-12-23，模型：opus）
+- 目標：沒有排定的工作。紅筆圈兩個單元都合了（單元 2 見下面），等 user 在 app 設好瀏覽數金鑰、用一陣子再說要調什麼。
+- 現況：單元 2 `reaction-app` 的 PR 合進 main 後，沒有開著的 worktree、PR 或分支。12-23 在 Mac 補完臨時電腦略過的步驟：main（單元 1）build、lint、clippy、vitest 545、Rust lib 294＋bridge 18、e2e 27 全過；單元 1 事後審查沒有要修的（`.decisions/audit-reaction-site.md`）；`npx wrangler@4 pages dev dist --d1 DB=local-db`（暫存 `site/` 複本、假金鑰）實測 API 全照預期。單元 2 Rust lib 306＋bridge 19、vitest 556、bindings 產生的和手寫的一樣、e2e 28、Mac curl 實測；排序選單改深色樣式，user 看過截圖。
+- 等 user：app 設定 → 瀏覽數金鑰，貼上 Cloudflare 現在的 `STATS_KEY`；或按「產生金鑰」，到 Cloudflare 把 `STATS_KEY` 換成新的、重新部署一次。Cloudflare 第 4 步 Fail open 有沒有設還沒確認。
+- agent 決定、user 沒逐項確認：見下面 12-20 那段「agent 決定」和計畫「實作完和上面寫的不一樣的地方 ### 2」。
+- 注意：worktree 用 main 的 `CARGO_TARGET_DIR` 時 bridge 編在 main 的 target，e2e 要先 symlink 到 worktree 的 `src-tauri/target/debug/bridge`（清 worktree 前刪）。main 的 `site/node_modules` 是舊的（少字型套件），網站建置在暫存複本裡 `npm ci`。app 的 CSP 不允許 `data:` 圖片（CSS 裡也不行）。
+
+## 2026-12-21 回原本電腦要補的步驟（已由 12-23 補完）
 - 目標：(1) 把臨時電腦上沒跑的步驟補完（單元 1、單元 2 都有）；(2) 單元 1 的**事後審查**；(3) 單元 2 `reaction-app` 截圖給 user 看觀感、開 PR、合併。
 - 現況：
   - **單元 1 `reaction-site` 已合併**（PR #87，merge `9a993ef`），Cloudflare 已部署。2026-12-21 線上驗證（`curl`，照片 `0743aff7-…`）：`GET /api/photos/<id>/` → `{"circles":0}`；`POST …/circle/` → `{"circles":1}`、`GET` 也是 1；`DELETE …/circle/` → `{"circles":0}`（淨 0，D1 裡這張的被圈數還是 0）；`/api/stats/` 不帶金鑰 → `401 unauthorized`；假 id → `404 not-found`；`PUT` → `405`；首頁、單張頁 200，單張頁有 `circle-mark` 按鈕。所以 D1 綁定 `DB`、`STATS_KEY` 都讀得到。帶金鑰的 `/api/stats/` 沒驗（agent 沒有金鑰，也不該有）。
