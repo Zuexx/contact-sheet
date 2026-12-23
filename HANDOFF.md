@@ -1,19 +1,19 @@
 # Contact Sheet 交接
 
-## 下一個 session（2026-12-21，模型：opus；要在原本的電腦開）
-- 目標：(1) 在原本的電腦把單元 1 `reaction-site` 沒在本機跑過的步驟補完；(2) 交給獨立審查 session（報告 `contact-sheet/.decisions/audit-reaction-site.md`）。
-- 現況：單元 1 在一台**臨時的 Windows 公司電腦**做完（user 2026-12-21：「目前的環境算是臨時的機器」「環境缺的都先透過 CI 把關，並在 handoff 上記錄，再回到我本來的環境把未測的 stage 補完成」）。那台沒有 Home repo、vcpkg，clone 在會被清掉的 scratchpad，所以分支 `feat/reaction-site` 推到 GitHub。做了什麼、和計畫不一樣的地方、本機實測方式都寫在計畫「實作完和上面寫的不一樣的地方 ### 1」。
-- 那台**沒跑、要補**：
-  1. `pnpm e2e:browser`（要編 bridge，那台沒 vcpkg）。
-  2. `pnpm test:rust`、`pnpm lint:rust`（libheif 要 vcpkg；這個分支沒動 Rust，預期沒事）。
-  3. 根目錄 vitest 在那台 3 個失敗（app `src/`，分支沒動）：`series.test.ts` 主題名稱排序兩個（語系）、`postFile.test.ts` 1,000 次 property 測試超時。在原本電腦跑一次，確認只有那台會。
-  4. 再試一次 `npx wrangler@4 pages dev`（還是被擋就照計畫略過）。
-  5. pre-commit hook（`pnpm check` 含 clippy）在那台過不了，user 同意用 `git commit --no-verify`（hook 其他項目手動跑過：`pnpm build`、`pnpm lint` 過，vitest 見第 3 點）。回原本電腦後的第一個 commit 要讓 hook 正常跑。
-- **user 2026-12-21 選擇先合併、後審查**（想在週三前於 Cloudflare 上看到成果；原本電腦週三才有 agent）：PR #87 CI 全過後合併進 main，審查改成合併後補做，發現的問題另開 PR 修。所以下面「下一步」的審查是**事後審查**，範圍是 main 上的 `site/src/lib/stats.ts`、`site/functions/`、`SingleFrame.astro` 的 script。
-- CI：user 同意開 **draft PR**（`feat/reaction-site` → main，標題註明「等審查，勿合併」）讓 CI 先把關；`gh pr list --repo Zuexx/contact-sheet --head feat/reaction-site` 找得到。（後來改成合併，見上一點。）CI 結果（e2e-app、Windows／macOS test、site）先看一次，紅的就是要補的。2026-12-21 第一次（commit `1dcc768`）全過：e2e-app、test macOS／Windows、site、deny——所以上面 1、2 在 CI 上已經過，回原本電腦補跑是確認本機環境。
-- 下一步：`git fetch` → 開 worktree 接 `feat/reaction-site`（照 12-19 那段「注意」的 junction／vcpkg 做法）→ 補上面 1–4 → 有問題就修、補進計畫「### 1」→ `/next-session --repo contact-sheet --task review --name "紅筆圈 單元1 審查"`。
-- Cloudflare：user 2026-12-21 已提前做完 `site/README.md`「紅筆圈和瀏覽數」第 1–3 步（D1 已建、Production 綁定 Variable name `DB`、Secret `STATS_KEY` 是 user 自己在電腦上產生的 43 字亂數，agent 沒看過、不在任何地方）。第 4 步 Fail open 有沒有設沒確認。合併後 Cloudflare 會自動部署新 commit，綁定和金鑰就讀得到，不用 Retry；agent 用 `curl` 線上驗（計畫單元 1「合併後上線驗證」，這時直接是 `{"circles":0}`，不會先看到 `no-database`）。合併前線上 `/api/*` 回的是網站 HTML（200），是因為 Functions 還沒部署。單元 2 的 app 要用同一把 `STATS_KEY`，或在 app 重新產生後回 Cloudflare 換掉。
-- 注意：在臨時電腦上沒開審查（auto mode 不能開子代理）；臨時電腦的 scratchpad clone 會被清掉，以 GitHub 上的分支為準；其他沿用下面 12-20 那段的「已定案」「agent 決定」「注意」。
+## 下一個 session（2026-12-21 寫，週三回原本的電腦開；模型：opus）
+- 目標：(1) 把臨時電腦上沒跑的步驟補完（單元 1、單元 2 都有）；(2) 單元 1 的**事後審查**；(3) 單元 2 `reaction-app` 截圖給 user 看觀感、開 PR、合併。
+- 現況：
+  - **單元 1 `reaction-site` 已合併**（PR #87，merge `9a993ef`），Cloudflare 已部署。2026-12-21 線上驗證（`curl`，照片 `0743aff7-…`）：`GET /api/photos/<id>/` → `{"circles":0}`；`POST …/circle/` → `{"circles":1}`、`GET` 也是 1；`DELETE …/circle/` → `{"circles":0}`（淨 0，D1 裡這張的被圈數還是 0）；`/api/stats/` 不帶金鑰 → `401 unauthorized`；假 id → `404 not-found`；`PUT` → `405`；首頁、單張頁 200，單張頁有 `circle-mark` 按鈕。所以 D1 綁定 `DB`、`STATS_KEY` 都讀得到。帶金鑰的 `/api/stats/` 沒驗（agent 沒有金鑰，也不該有）。
+  - **單元 2 `reaction-app`**：分支 `feat/reaction-app`（從 `9a993ef` 長出來）。Rust 初稿、bindings（手寫）、前端、e2e `stats` 流程、計畫「實作完和上面寫的不一樣的地方 ### 2」都寫了；**沒截圖、沒開正式 PR**。這台能跑的：`pnpm build`、`pnpm lint`、vitest（556 個，2 個是這台語系的既有失敗）。
+- **先合併、後審查只有這一次**（user 2026-12-21：「只有這次因為臨時環境才走先合併後審查」）。之後的單元照原本的規則：標「審查」的先審查、修完才合併。
+- 臨時電腦沒跑、要補：
+  1. 單元 1（main 上）：`pnpm e2e:browser`、`pnpm test:rust`、`pnpm lint:rust`（PR #87 的 CI 都過了，這裡是確認本機）；根目錄 vitest 在臨時電腦 `series.test.ts` 主題名稱排序 2 個失敗（語系）、`postFile.test.ts` property 測試偶爾超時，確認原本電腦沒有；再試一次 `npx wrangler@4 pages dev`（還是被擋就略過）。
+  2. 單元 2（`feat/reaction-app`）：`pnpm test:rust`（新測試：settings 5、stats 7、bridge 1）、`pnpm lint:rust`、`pnpm bindings`（`bindings.ts` 是照 specta 格式手寫的，產生的不一樣就以產生的為準）、`pnpm e2e:browser`（新流程 `stats`）；計畫第一步的 **Mac** curl 實測（`-K -`＋stdin header、`-w '\n%{http_code}'` 分得出 401／503；用本機 node 小伺服器，不送真的金鑰）。
+  3. pre-commit hook（`pnpm check` 含 clippy）在臨時電腦過不了，那邊的 commit 都是 user 同意後用 `--no-verify`。回原本電腦後的 commit 讓 hook 正常跑。
+- 下一步：`git fetch` → 開 worktree 接 `feat/reaction-app`（照 12-20 那段「注意」的 junction／vcpkg 做法）→ 補上面 2 → 有問題就修、補進計畫「### 2」→ e2e `stats` 的截圖（`e2e/out-browser/stats/`：編輯欄的次數、最多圈、讀不到次數、設定的瀏覽數金鑰）給 user 看，**等 user 看過觀感再開 PR** → CI 全過 → 合併。單元 1 的事後審查另開：`/next-session --repo contact-sheet --task review --name "紅筆圈 單元1 審查"`，範圍是 main 上的 `site/src/lib/stats.ts`、`site/functions/`、`SingleFrame.astro` 的 script，報告 `contact-sheet/.decisions/audit-reaction-site.md`，發現的問題另開 PR 修。補 1 可以在審查 session 一起做。
+- 單元 2 上線要 user 做的：app 設定 → 瀏覽數金鑰，貼上現在 Cloudflare 的 `STATS_KEY`（user 自己保存的那把）；或在 app 按「產生金鑰」，再到 Cloudflare 把 `STATS_KEY` 換成新的、重新部署一次。
+- Cloudflare：user 2026-12-21 做完 `site/README.md`「紅筆圈和瀏覽數」第 1–3 步（D1、Production 綁定 Variable name `DB`、Secret `STATS_KEY` 是 user 自己產生的 43 字亂數，agent 沒看過、不在任何地方）。第 4 步 Fail open 有沒有設沒確認。
+- 注意：臨時電腦上沒開審查（auto mode 不能開子代理）；臨時電腦的 scratchpad clone 會被清掉，以 GitHub 上的分支為準；其他沿用下面 12-20 那段的「已定案」「agent 決定」「注意」。
 
 ## 2026-12-20 單元 1 開工前的交接（已由 12-21 那段接手）
 - 目標：實作「照片的紅筆圈和瀏覽數」單元 1 `reaction-site`（網站單張頁格號變紅筆圈按鈕、`site/functions/` Pages Functions、D1 表、`photo-ids.json`、`_routes.json`、user 手動步驟寫進 `site/README.md`）。計畫標「審查」：做完 commit、**不開 PR**，交給獨立審查 session。
