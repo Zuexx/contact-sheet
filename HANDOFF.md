@@ -4,7 +4,7 @@
 - 目標：沒有排定的工作。紅筆圈兩個單元都合了（單元 2 見下面），等 user 在 app 設好瀏覽數金鑰、用一陣子再說要調什麼。
 - 現況：單元 2 `reaction-app` 的 PR 合進 main 後，沒有開著的 worktree、PR 或分支。12-23 在 Mac 補完臨時電腦略過的步驟：main（單元 1）build、lint、clippy、vitest 545、Rust lib 294＋bridge 18、e2e 27 全過；單元 1 事後審查沒有要修的（`.decisions/audit-reaction-site.md`）；`npx wrangler@4 pages dev dist --d1 DB=local-db`（暫存 `site/` 複本、假金鑰）實測 API 全照預期。單元 2 Rust lib 306＋bridge 19、vitest 556、bindings 產生的和手寫的一樣、e2e 28、Mac curl 實測；排序選單改深色樣式，user 看過截圖。
 - v0.1.6 已發（user 2026-12-23 要發；PR #92，tag 在 `4294250`；Releases 有 universal dmg、app.tar.gz、x64-setup.exe、簽章、`latest.json` 三種平台）。內容：紅筆圈單元 2（#89），加上 #91 parse5 8.1.1（第一次發版時 pnpm audit 擋下 GHSA-wp8c-jm64-5g84，#90 release PR 關掉重發）。macOS 打包因 runner 排不到被取消一次，重跑才補上 Mac 檔。
-- 待查（user 沒要求）：`site/` 的 `npm audit` 有 5 條（css-what、domutils 等，3 moderate、2 high，都是建置時用的套件），CI 的 audit 只跑根目錄的 `pnpm audit`，沒檢查 `site/`。要不要補進 `audit.yml`、怎麼升，先給 user 看。
+- `site/` 的 npm audit（user 2026-12-24 要處理，分支 `fix/site-audit`）：5 條都是 astro → svgo → css-select → css-what／domutils。svgo 最新版 4.1.0 還鎖舊版，用 `site/package.json` 的 `overrides` 強制 css-select 7、css-what 8.1、domutils 4.1.2。我們的建置沒用到 svgo（只有 SVG 當元件匯入才會），建置結果和 main 逐檔一樣；svgo 換依賴後照樣能跑（inline styles 實測）。`audit.yml` 加 `site-audit`（`site/` 跑 `npm audit`）。**svgo 出新版、改用新的 css-select 後，把 `overrides` 拿掉**（`npm ls css-select` 看 svgo 自己要的版本）。
 - 等 user：app 設定 → 瀏覽數金鑰，貼上 Cloudflare 現在的 `STATS_KEY`；或按「產生金鑰」，到 Cloudflare 把 `STATS_KEY` 換成新的、重新部署一次。Cloudflare 第 4 步 Fail open 有沒有設還沒確認。
 - agent 決定、user 沒逐項確認：見下面 12-20 那段「agent 決定」和計畫「實作完和上面寫的不一樣的地方 ### 2」。
 - 注意：worktree 用 main 的 `CARGO_TARGET_DIR` 時 bridge 編在 main 的 target，e2e 要先 symlink 到 worktree 的 `src-tauri/target/debug/bridge`（清 worktree 前刪）。main 的 `site/node_modules` 是舊的（少字型套件），網站建置在暫存複本裡 `npm ci`。app 的 CSP 不允許 `data:` 圖片（CSS 裡也不行）。
