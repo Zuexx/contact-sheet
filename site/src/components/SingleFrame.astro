@@ -4,6 +4,7 @@ import { camera, hud, src, srcset, fmtDate, type Photo } from '../lib/photos';
 import { isRender, pageOf, renderLine } from '../lib/render';
 import { getPosts, postPhotos } from '../lib/posts';
 import { placementFor } from '../lib/placement';
+import { timeZone } from '../data/site.json';
 
 interface Props { photo: Photo; newer?: Photo; older?: Photo; index: number; home?: { href: string; label: string } }
 const { photo: p, newer, older, index } = Astro.props;
@@ -45,7 +46,11 @@ const usedIn = (await getPosts()).filter((post) => postPhotos(post).some((x) => 
       )}
       <p class="hud">
         <span>{p.taken.replace('T', ' ').replaceAll('-', '.')}</span>
-        <span>No.{String(index).padStart(4, '0')}</span>
+        <button class="circle-mark" type="button" data-photo={p.id} data-tz={timeZone} aria-pressed="false" aria-label="圈起來" disabled>
+          <span class="no">No.{String(index).padStart(4, '0')}</span>
+          <svg viewBox="0 0 120 50" preserveAspectRatio="none" aria-hidden="true"><path d="M14 30 C 8 12, 52 4, 92 9 C 118 13, 116 38, 86 44 C 52 50, 10 44, 9 26 C 8 18, 22 10, 34 9" /></svg>
+        </button>
+        <span class="count" aria-live="polite"></span>
       </p>
       {p.lens && <p class="hud"><span>{p.lens}</span></p>}
       {placement !== 'overlay' && words && (
@@ -84,6 +89,101 @@ const usedIn = (await getPosts()).filter((post) => postPhotos(post).some((x) => 
 </Base>
 
 <script>
+  import { countLabel, dayIn, shouldSendView } from '../lib/reaction';
+
+  const remembered = {
+    get(key: string) {
+      try {
+        return localStorage.getItem(key);
+      } catch {
+        return null;
+      }
+    },
+    set(key: string, value: string | null) {
+      try {
+        if (value === null) localStorage.removeItem(key);
+        else localStorage.setItem(key, value);
+      } catch {
+        return;
+      }
+    },
+  };
+
+  async function circlesFrom(res: Response): Promise<number | null> {
+    if (!res.ok) return null;
+    const body = await res.json().catch(() => null);
+    return typeof body?.circles === 'number' ? body.circles : null;
+  }
+
+  function circleOnClick(button: HTMLButtonElement) {
+    const id = button.dataset.photo;
+    const count = button.nextElementSibling as HTMLElement | null;
+    if (!id) return;
+    const api = `/api/photos/${id}/`;
+    const key = `roll00:circled:${id}`;
+    let on = remembered.get(key) === '1';
+    let total: number | null = null;
+    let busy = false;
+    let clicked = false;
+    const show = () => {
+      button.classList.toggle('on', on);
+      button.setAttribute('aria-pressed', String(on));
+      const label = total === null ? null : countLabel(total);
+      if (!count) return;
+      count.textContent = label ?? '';
+      count.classList.toggle('shown', label !== null);
+    };
+    button.classList.add('instant');
+    show();
+    requestAnimationFrame(() => requestAnimationFrame(() => button.classList.remove('instant')));
+    button.disabled = false;
+    fetch(api)
+      .then(circlesFrom)
+      .then((n) => {
+        if (n === null || clicked) return;
+        total = n;
+        show();
+      })
+      .catch(() => undefined);
+    button.addEventListener('click', async () => {
+      if (busy) return;
+      busy = true;
+      clicked = true;
+      const before = { on, total };
+      on = !on;
+      if (total !== null) total = Math.max(0, total + (on ? 1 : -1));
+      remembered.set(key, on ? '1' : null);
+      show();
+      const n = await fetch(`${api}circle/`, { method: on ? 'POST' : 'DELETE' }).then(circlesFrom).catch(() => null);
+      if (n === null) {
+        ({ on, total } = before);
+        remembered.set(key, on ? '1' : null);
+      } else {
+        total = n;
+      }
+      show();
+      busy = false;
+    });
+  }
+
+  function sendViewOncePerDay(button: HTMLButtonElement) {
+    const id = button.dataset.photo;
+    if (!id || navigator.webdriver) return;
+    const key = `roll00:viewed:${id}`;
+    const today = dayIn(new Date(), button.dataset.tz || 'Asia/Taipei');
+    if (!shouldSendView(remembered.get(key), today)) return;
+    fetch(`/api/photos/${id}/view/`, { method: 'POST', keepalive: true })
+      .then((res) => {
+        if (res.ok) remembered.set(key, today);
+      })
+      .catch(() => undefined);
+  }
+
+  document.querySelectorAll<HTMLButtonElement>('.circle-mark[data-photo]').forEach((button) => {
+    circleOnClick(button);
+    sendViewOncePerDay(button);
+  });
+
   function goToPagerLinkForArrowKey(e: KeyboardEvent) {
     if (e.metaKey || e.ctrlKey || e.altKey || (e.target as HTMLElement).closest('input, textarea')) return;
     const a = document.querySelector<HTMLAnchorElement>(`[data-key="${e.key}"]`);
@@ -138,6 +238,49 @@ const usedIn = (await getPosts()).filter((post) => postPhotos(post).some((x) => 
   .words h1 { margin: 1rem 0 0; font-size: 1.2rem; font-weight: 700; }
   .caption { margin: 0.5rem 0 0; color: var(--fg-dim); }
   .used { margin-top: 1rem; text-transform: none; }
+  .circle-mark, .circle-mark:disabled {
+    position: relative;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    letter-spacing: inherit;
+    line-height: inherit;
+    cursor: pointer;
+  }
+  .circle-mark:disabled { cursor: default; }
+  .circle-mark::before { content: ''; position: absolute; inset: -0.7rem -0.6rem; }
+  .circle-mark:not(:disabled):hover { color: var(--fg); }
+  .circle-mark:focus-visible { outline: 1px solid var(--accent); outline-offset: 5px; }
+  .circle-mark svg {
+    position: absolute;
+    inset: -9px -12px;
+    width: calc(100% + 24px);
+    height: calc(100% + 18px);
+    overflow: visible;
+    pointer-events: none;
+  }
+  .circle-mark path {
+    fill: none;
+    stroke: var(--accent);
+    stroke-width: 2.4;
+    stroke-linecap: round;
+    stroke-dasharray: 260;
+    stroke-dashoffset: 260;
+    opacity: 0.92;
+    transition: stroke-dashoffset 0.45s cubic-bezier(0.6, 0.1, 0.3, 1);
+  }
+  .circle-mark:not(:disabled):hover path { stroke-dashoffset: 200; opacity: 0.5; }
+  .circle-mark.on path, .circle-mark.on:hover path { stroke-dashoffset: 0; opacity: 0.92; }
+  .circle-mark.instant path { transition: none; }
+  .circle-mark.on { color: var(--fg); }
+  .count { min-width: 7.5em; visibility: hidden; }
+  .count.shown { visibility: visible; }
+  .circle-mark.on + .count { color: var(--accent); }
+  @media (prefers-reduced-motion: reduce) {
+    .circle-mark path { transition: none; }
+  }
   .prompt-box { margin-top: 1rem; display: flex; flex-direction: column; min-height: 0; }
   .prompt-head { gap: 0.9em; align-items: center; letter-spacing: 0.08em; }
   .prompt-head > span:first-child { text-transform: uppercase; }

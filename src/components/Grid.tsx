@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from "react";
 import { tr } from "../i18n";
-import { CELL_GAP, columnsFor, layoutRows, rowOf, visibleRows, type Photo } from "../library";
+import { CELL_GAP, columnsFor, layoutFlat, layoutRows, rowOf, visibleRows, type Photo } from "../library";
 import { useElementSize } from "../hooks/useElementSize";
 import { useKeepVisible } from "../hooks/useKeepVisible";
 import { PhotoImage } from "./PhotoImage";
@@ -17,9 +17,10 @@ interface Props {
   current: string | null;
   onSelect(id: string): void;
   onOpen(id: string): void;
+  flat?: boolean;
 }
 
-export function Grid({ photos, unpublished, current, onSelect, onOpen }: Props) {
+export function Grid({ photos, unpublished, current, onSelect, onOpen, flat = false }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const size = useElementSize(box);
   const [scrollTop, setScrollTop] = useState(0);
@@ -28,7 +29,7 @@ export function Grid({ photos, unpublished, current, onSelect, onOpen }: Props) 
   const cellWidth = (inner - CELL_GAP * (columns - 1)) / columns;
   const rowHeight = Math.round(cellWidth * 2 / 3 + LABEL_HEIGHT + CELL_GAP);
   const byId = useMemo(() => new Map(photos.map((p) => [p.id, p])), [photos]);
-  const rows = useMemo(() => layoutRows(photos, columns), [photos, columns]);
+  const rows = useMemo(() => (flat ? layoutFlat : layoutRows)(photos, columns), [photos, columns, flat]);
   const view = visibleRows(rows, rowHeight, scrollTop, size.height, OVERSCAN);
   const currentRow = current === null ? -1 : rowOf(rows, current);
   useKeepVisible(box, currentRow === -1 ? null : view.tops[currentRow] + PADDING, rowHeight);

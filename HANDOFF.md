@@ -1,6 +1,31 @@
 # Contact Sheet 交接
 
-## 下一個 session（2026-12-20，模型：opus）
+## 下一個 session（2026-12-23，模型：opus）
+- 目標：沒有排定的工作。紅筆圈兩個單元都合了（單元 2 見下面），等 user 在 app 設好瀏覽數金鑰、用一陣子再說要調什麼。
+- 現況：單元 2 `reaction-app` 的 PR 合進 main 後，沒有開著的 worktree、PR 或分支。12-23 在 Mac 補完臨時電腦略過的步驟：main（單元 1）build、lint、clippy、vitest 545、Rust lib 294＋bridge 18、e2e 27 全過；單元 1 事後審查沒有要修的（`.decisions/audit-reaction-site.md`）；`npx wrangler@4 pages dev dist --d1 DB=local-db`（暫存 `site/` 複本、假金鑰）實測 API 全照預期。單元 2 Rust lib 306＋bridge 19、vitest 556、bindings 產生的和手寫的一樣、e2e 28、Mac curl 實測；排序選單改深色樣式，user 看過截圖。
+- v0.1.6 已發（user 2026-12-23 要發；PR #92，tag 在 `4294250`；Releases 有 universal dmg、app.tar.gz、x64-setup.exe、簽章、`latest.json` 三種平台）。內容：紅筆圈單元 2（#89），加上 #91 parse5 8.1.1（第一次發版時 pnpm audit 擋下 GHSA-wp8c-jm64-5g84，#90 release PR 關掉重發）。macOS 打包因 runner 排不到被取消一次，重跑才補上 Mac 檔。
+- `site/` 的 npm audit（user 2026-12-24 要處理，分支 `fix/site-audit`）：5 條都是 astro → svgo → css-select → css-what／domutils。svgo 最新版 4.1.0 還鎖舊版，用 `site/package.json` 的 `overrides` 強制 css-select 7、css-what 8.1、domutils 4.1.2。我們的建置沒用到 svgo（只有 SVG 當元件匯入才會），建置結果和 main 逐檔一樣；svgo 換依賴後照樣能跑（inline styles 實測）。`audit.yml` 加 `site-audit`（`site/` 跑 `npm audit`）。**svgo 出新版、改用新的 css-select 後，把 `overrides` 拿掉**（`npm ls css-select` 看 svgo 自己要的版本）。
+- 等 user：app 設定 → 瀏覽數金鑰，貼上 Cloudflare 現在的 `STATS_KEY`；或按「產生金鑰」，到 Cloudflare 把 `STATS_KEY` 換成新的、重新部署一次。Cloudflare 第 4 步 Fail open 有沒有設還沒確認。
+- agent 決定、user 沒逐項確認：見下面 12-20 那段「agent 決定」和計畫「實作完和上面寫的不一樣的地方 ### 2」。
+- 注意：worktree 用 main 的 `CARGO_TARGET_DIR` 時 bridge 編在 main 的 target，e2e 要先 symlink 到 worktree 的 `src-tauri/target/debug/bridge`（清 worktree 前刪）。main 的 `site/node_modules` 是舊的（少字型套件），網站建置在暫存複本裡 `npm ci`。app 的 CSP 不允許 `data:` 圖片（CSS 裡也不行）。
+- CI 的 macOS（2026-12-24，ci/macos-test-intel）：測試跑 `macos-26-intel`（Apple 晶片 `macos-latest` 12-22～24 約一半排不到 runner，每次被取消 user 就收到 PR failed 通知）。必過是把關 job `macos`：看 `test (macos-26-intel)`，通過就過；排不到（一步都沒跑）也過但留警告；失敗就擋。release 打包還是 `macos-latest`，被取消就 `gh run rerun --failed`。**2027 秋** GitHub 停掉 Intel macOS runner：改回 `macos-latest`（把關裡的 job 名稱一起改）。
+
+## 2026-12-21 回原本電腦要補的步驟（已由 12-23 補完）
+- 目標：(1) 把臨時電腦上沒跑的步驟補完（單元 1、單元 2 都有）；(2) 單元 1 的**事後審查**；(3) 單元 2 `reaction-app` 截圖給 user 看觀感、開 PR、合併。
+- 現況：
+  - **單元 1 `reaction-site` 已合併**（PR #87，merge `9a993ef`），Cloudflare 已部署。2026-12-21 線上驗證（`curl`，照片 `0743aff7-…`）：`GET /api/photos/<id>/` → `{"circles":0}`；`POST …/circle/` → `{"circles":1}`、`GET` 也是 1；`DELETE …/circle/` → `{"circles":0}`（淨 0，D1 裡這張的被圈數還是 0）；`/api/stats/` 不帶金鑰 → `401 unauthorized`；假 id → `404 not-found`；`PUT` → `405`；首頁、單張頁 200，單張頁有 `circle-mark` 按鈕。所以 D1 綁定 `DB`、`STATS_KEY` 都讀得到。帶金鑰的 `/api/stats/` 沒驗（agent 沒有金鑰，也不該有）。
+  - **單元 2 `reaction-app`**：分支 `feat/reaction-app`（從 `9a993ef` 長出來）。Rust 初稿、bindings（手寫）、前端、e2e `stats` 流程、計畫「實作完和上面寫的不一樣的地方 ### 2」都寫了；**沒截圖、沒開正式 PR**。這台能跑的：`pnpm build`、`pnpm lint`、vitest（556 個，2 個是這台語系的既有失敗）。
+- **先合併、後審查只有這一次**（user 2026-12-21：「只有這次因為臨時環境才走先合併後審查」）。之後的單元照原本的規則：標「審查」的先審查、修完才合併。
+- 臨時電腦沒跑、要補：
+  1. 單元 1（main 上）：`pnpm e2e:browser`、`pnpm test:rust`、`pnpm lint:rust`（PR #87 的 CI 都過了，這裡是確認本機）；根目錄 vitest 在臨時電腦 `series.test.ts` 主題名稱排序 2 個失敗（語系）、`postFile.test.ts` property 測試偶爾超時，確認原本電腦沒有；再試一次 `npx wrangler@4 pages dev`（還是被擋就略過）。
+  2. 單元 2（`feat/reaction-app`）：`pnpm test:rust`（新測試：settings 5、stats 7、bridge 1）、`pnpm lint:rust`、`pnpm bindings`（`bindings.ts` 是照 specta 格式手寫的，產生的不一樣就以產生的為準）、`pnpm e2e:browser`（新流程 `stats`）；計畫第一步的 **Mac** curl 實測（`-K -`＋stdin header、`-w '\n%{http_code}'` 分得出 401／503；用本機 node 小伺服器，不送真的金鑰）。
+  3. pre-commit hook（`pnpm check` 含 clippy）在臨時電腦過不了，那邊的 commit 都是 user 同意後用 `--no-verify`。回原本電腦後的 commit 讓 hook 正常跑。
+- 下一步：`git fetch` → 開 worktree 接 `feat/reaction-app`（照 12-20 那段「注意」的 junction／vcpkg 做法）→ 補上面 2 → 有問題就修、補進計畫「### 2」→ e2e `stats` 的截圖（`e2e/out-browser/stats/`：編輯欄的次數、最多圈、讀不到次數、設定的瀏覽數金鑰）給 user 看，**等 user 看過觀感再開 PR** → CI 全過 → 合併。單元 1 的事後審查另開：`/next-session --repo contact-sheet --task review --name "紅筆圈 單元1 審查"`，範圍是 main 上的 `site/src/lib/stats.ts`、`site/functions/`、`SingleFrame.astro` 的 script，報告 `contact-sheet/.decisions/audit-reaction-site.md`，發現的問題另開 PR 修。補 1 可以在審查 session 一起做。
+- 單元 2 上線要 user 做的：app 設定 → 瀏覽數金鑰，貼上現在 Cloudflare 的 `STATS_KEY`（user 自己保存的那把）；或在 app 按「產生金鑰」，再到 Cloudflare 把 `STATS_KEY` 換成新的、重新部署一次。
+- Cloudflare：user 2026-12-21 做完 `site/README.md`「紅筆圈和瀏覽數」第 1–3 步（D1、Production 綁定 Variable name `DB`、Secret `STATS_KEY` 是 user 自己產生的 43 字亂數，agent 沒看過、不在任何地方）。第 4 步 Fail open 有沒有設沒確認。
+- 注意：臨時電腦上沒開審查（auto mode 不能開子代理）；臨時電腦的 scratchpad clone 會被清掉，以 GitHub 上的分支為準；其他沿用下面 12-20 那段的「已定案」「agent 決定」「注意」。
+
+## 2026-12-20 單元 1 開工前的交接（已由 12-21 那段接手）
 - 目標：實作「照片的紅筆圈和瀏覽數」單元 1 `reaction-site`（網站單張頁格號變紅筆圈按鈕、`site/functions/` Pages Functions、D1 表、`photo-ids.json`、`_routes.json`、user 手動步驟寫進 `site/README.md`）。計畫標「審查」：做完 commit、**不開 PR**，交給獨立審查 session。
 - 現況：計畫 PR（`docs/reaction-plan`）合進 main 後開這個 session。沒有開著的 worktree、PR 或分支。上次本機 vitest 541。Cloudflare 上還沒有 D1、`DB` 綁定、`STATS_KEY`（user 在單元 1 合併後自己建）。
 - 下一步：讀計畫 `contact-sheet/docs/plans/2026-12-20-reaction.md`（已查過的前提、做法比較、資料形狀／API／網站、「### 1. `reaction-site`」、user 手動步驟、agent 決定）、規格 `contact-sheet/docs/specs/2026-12-20-reaction-design.md`、小樣 `contact-sheet/design/reaction.html` → 開 worktree `contact-sheet/.claude/worktrees/reaction-site`（分支 `feat/reaction-site`），`pnpm install --frozen-lockfile`、`cd site && npm ci` → 第一步試 `npx wrangler@4 pages dev`（不登入；被擋或要登入就略過，寫進計畫「不一樣的地方 ### 1」）→ 先寫會紅的 `node:test`（`stats.test.ts` 用 `node:sqlite` 當假 D1、`reaction.test.ts`）→ 實作 → `cd site && npm run check`、網站實測（暫存 `site/` 複本建置、和 main 建置比對）、`pnpm build && pnpm test && pnpm lint`、`pnpm e2e:browser` → 計畫補「實作完和上面寫的不一樣的地方 ### 1」、PLAN.md「目前進度」加一行 → commit（`git commit -F <檔>`，`run_in_background`）→ `/next-session --repo contact-sheet --task review --name "紅筆圈 單元1 審查"`（報告寫 `contact-sheet/.decisions/audit-reaction-site.md`）。

@@ -93,5 +93,30 @@ app 匯入時遇到不認得的機型會列出 EXIF 的 Model 字串（DJI 通�
 
 部署一直停在 queued、`/version.txt` 沒變：先看上面第 4 步的 Include（2026-12-09 到 12-10 就是它空著）。急著上線就在 Deployments 對 `main` 最新的 commit 按 Retry deployment，或 Create deployment 選 `main`。
 
+## 紅筆圈和瀏覽數（Pages Functions＋D1）
+
+單張頁的格號可以圈起來（公開「被圈 N 次」），打開單張頁記一次瀏覽（瀏覽數只有 app 帶金鑰讀得到）。程式在 `src/lib/stats.ts`，`functions/api/` 每個檔只是轉交；`public/_routes.json` 讓只有 `/api/*` 叫 Function（靜態檔不算額度）；建置產生 `dist/photo-ids.json`（API 只接受清單裡的 id）。D1 的表由 Function 第一次用到時自己建，不用貼 SQL。
+
+### 一次性設定（user 在 Cloudflare Dashboard 做；不要 `wrangler login`）
+1. Storage & Databases → D1 → Create，名稱例如 `zuexx-stats`（地區用預設）。
+2. Workers & Pages → `zuexx` → Settings → Bindings → Add → D1 database：Variable name 填 `DB`，選剛剛的資料庫。只設 Production（Preview 沒用到）。
+3. 同一個 Settings → Variables and Secrets → Add：Type 選 **Secret**，名稱 `STATS_KEY`，值是 32 字以上的亂數（app 做出「產生金鑰」之前，先用任何 32 字以上的亂數，之後換成 app 產生的）。金鑰不要貼進 repo、issue 或聊天。
+4. Settings → Functions：如果有「額度用完時」的選項，選 **Fail open**（額度用完時靜態網站照常）。
+5. Deployments → 最新那次 → **Retry deployment**（綁定和金鑰要重新部署才讀得到）。
+6. 驗證（不用金鑰的部分誰都能打）：
+   - `curl https://zuexx.pages.dev/api/photos/<照片 id>/` → `{"circles":0}`（還沒做第 1–5 步時是 `503 {"error":"no-database"}`）
+   - `curl https://zuexx.pages.dev/api/stats/` → `401`（還沒設 `STATS_KEY` 時是 `503 {"error":"not-configured"}`）
+7. app 做完「瀏覽數金鑰」後：app 設定貼上同一把金鑰。
+
+### API（全部 `Cache-Control: no-store`，不讀 body、不設 cookie、不存 IP／UA／日期）
+| 方法、路徑 | 回 |
+|---|---|
+| `GET /api/photos/<id>/` | `{"circles":N}` |
+| `POST`／`DELETE /api/photos/<id>/circle/` | 被圈 ±1（最低 0），回 `{"circles":N}` |
+| `POST /api/photos/<id>/view/` | 瀏覽 +1（bot 的 UA 不算），`204` |
+| `GET /api/stats/`＋`Authorization: Bearer <STATS_KEY>` | `{"photos":{"<id>":{"views":N,"circles":M}}}`，順便刪掉網站上已經沒有的照片的列 |
+
+id 不是 UUID 或不在 `photo-ids.json` → `404`；金鑰不對 → `401`；沒設 `STATS_KEY`（或短於 32 字）→ `503 not-configured`；沒有 `DB` → `503 no-database`；D1 錯誤（含額度用完）→ `503`。API 壞掉時單張頁照常，格號點了失敗就退回原樣。
+
 容量估算：一張照片三種尺寸大約 0.5–1MB，放 1000 張還不用擔心 GitHub 或 Cloudflare 的限制。
 真的放太多了，再把 `public/photos/` 搬到 Cloudflare R2（10GB 免費、流量不計費）就好。
