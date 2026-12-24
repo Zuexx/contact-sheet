@@ -206,6 +206,7 @@ pub(crate) fn run_with_budget(
                 if let Some(known) = &known
                     && !camera.model.is_empty()
                     && !known.contains(&camera.model)
+                    && !is_iphone(&camera)
                 {
                     unknown.insert(camera);
                 }
@@ -258,6 +259,10 @@ fn import_one(
         process(&bytes, original.file_name(), modified, &id).map_err(|e| e.to_string())?
     };
     store::commit_photo(paths, processed, mode, series).map(Some).map_err(|e| e.to_string())
+}
+
+fn is_iphone(camera: &Camera) -> bool {
+    camera.make.trim() == "Apple" && camera.model.trim().starts_with("iPhone")
 }
 
 fn known_cameras(paths: &RepoPaths) -> Option<HashSet<String>> {

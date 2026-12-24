@@ -337,6 +337,23 @@ fn unknown_cameras_are_listed_once() {
 }
 
 #[test]
+fn every_iphone_counts_as_a_known_camera() {
+    let r = repo();
+    let jobs = vec![
+        job(&r.put("a.jpg", &shot_with_camera("2024:05:01 09:30:00", "Apple", "iPhone 15 Pro Max")), Write::New),
+        job(&r.put("b.jpg", &shot_with_camera("2024:05:01 09:31:00", "Apple", "iPhone 12 mini")), Write::New),
+        job(&r.put("c.jpg", &shot_with_camera("2024:05:01 09:32:00", "Apple", "iPad Pro")), Write::New),
+        job(&r.put("d.jpg", &shot_with_camera("2024:05:01 09:33:00", "Acme", "iPhone Clone")), Write::New),
+    ];
+    let (summary, _) = import(&r, jobs);
+    assert_eq!(summary.done, 4);
+    assert_eq!(
+        summary.unknown_cameras,
+        [Camera { make: "Acme".into(), model: "iPhone Clone".into() }, Camera { make: "Apple".into(), model: "iPad Pro".into() }]
+    );
+}
+
+#[test]
 fn only_one_import_at_a_time() {
     let importing = Importing::default();
     let first = importing.start().expect("first");
