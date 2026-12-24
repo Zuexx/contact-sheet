@@ -5,9 +5,9 @@ on:
     - cron: "0 1 * * 1"
   push:
     branches: [main]
-    paths: [src-tauri/Cargo.lock, pnpm-lock.yaml]
+    paths: [src-tauri/Cargo.lock, pnpm-lock.yaml, site/package-lock.json, site/package.json]
   pull_request:
-    paths: [src-tauri/Cargo.lock, pnpm-lock.yaml]
+    paths: [src-tauri/Cargo.lock, pnpm-lock.yaml, site/package-lock.json, site/package.json]
   workflow_dispatch:
 
 permissions:
@@ -35,8 +35,18 @@ jobs:
           node-version: 24
       - run: pnpm audit
 
+  site-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm audit
+        working-directory: site
+
   report:
-    needs: [advisories, pnpm-audit]
+    needs: [advisories, pnpm-audit, site-audit]
     if: failure() && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     permissions:
@@ -47,6 +57,7 @@ jobs:
       RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
       ADVISORIES: ${{ needs.advisories.result }}
       PNPM_AUDIT: ${{ needs.pnpm-audit.result }}
+      SITE_AUDIT: ${{ needs.site-audit.result }}
     steps:
       - name: 開或更新 issue
         shell: bash
@@ -66,4 +77,5 @@ jobs:
           }
           [ "$ADVISORIES" = failure ] && report advisories
           [ "$PNPM_AUDIT" = failure ] && report pnpm-audit
+          [ "$SITE_AUDIT" = failure ] && report site-audit
           true
