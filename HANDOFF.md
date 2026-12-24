@@ -8,7 +8,7 @@
 - 等 user：app 設定 → 瀏覽數金鑰，貼上 Cloudflare 現在的 `STATS_KEY`；或按「產生金鑰」，到 Cloudflare 把 `STATS_KEY` 換成新的、重新部署一次。Cloudflare 第 4 步 Fail open 有沒有設還沒確認。
 - agent 決定、user 沒逐項確認：見下面 12-20 那段「agent 決定」和計畫「實作完和上面寫的不一樣的地方 ### 2」。
 - 注意：worktree 用 main 的 `CARGO_TARGET_DIR` 時 bridge 編在 main 的 target，e2e 要先 symlink 到 worktree 的 `src-tauri/target/debug/bridge`（清 worktree 前刪）。main 的 `site/node_modules` 是舊的（少字型套件），網站建置在暫存複本裡 `npm ci`。app 的 CSP 不允許 `data:` 圖片（CSS 裡也不行）。
-- CI 的 macOS（2026-12-23，ci/macos-intel）：測試跑 `macos-26-intel`（必過）和 `macos-latest`（Apple 晶片，只當參考，排不到被取消不卡合併），release 打包用 `macos-26-intel`。**2027 秋** GitHub 停掉 Intel macOS runner：matrix 拿掉 `macos-26-intel`、release 改回 `macos-latest`、請 user 把必過改回 `test (macos-latest)`。
+- CI 的 macOS（2026-12-24，ci/macos-gate）：測試只跑 `macos-latest`，必過檢查是把關 job `macos`：macOS 測試通過就過；排不到 runner（被取消、一步都沒跑）也過，但留警告「沒在 Mac 上測」；真的失敗就擋。release 打包用 `macos-latest`，被取消就 `gh run rerun --failed`。（12-23 一度改用 `macos-26-intel`，user 改主意。）
 
 ## 2026-12-21 回原本電腦要補的步驟（已由 12-23 補完）
 - 目標：(1) 把臨時電腦上沒跑的步驟補完（單元 1、單元 2 都有）；(2) 單元 1 的**事後審查**；(3) 單元 2 `reaction-app` 截圖給 user 看觀感、開 PR、合併。
