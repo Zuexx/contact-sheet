@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { cpSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { app } from "./app.ts";
-import { tempDirs } from "./temp-dirs.ts";
+import { atExit, tempDirs } from "./temp-dirs.ts";
 
 export const FIXTURES = ["warm", "slate", "amber", "moss", "dusk", "sand"] as const;
 export type Fixture = (typeof FIXTURES)[number];
@@ -26,7 +26,7 @@ const SIZE: Record<Fixture, [number, number]> = {
   warm: [3000, 2000], slate: [3000, 2000], amber: [3000, 2000], moss: [3000, 2000], dusk: [2000, 3000], sand: [3000, 2000],
 };
 
-const tempDir = tempDirs((clean) => process.on("exit", clean));
+const tempDir = tempDirs(atExit);
 
 export function emptyDir(prefix: string): string {
   mkdirSync(app.tmpRoot, { recursive: true });
