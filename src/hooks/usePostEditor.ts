@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { tr } from "../i18n";
 import { commands, type PostError, type PostFile } from "../ipc/bindings";
 import { postError } from "../postEdit";
@@ -41,7 +42,7 @@ export function usePostEditor(events: PostEvents): PostEditorApi {
 
   const open = useCallback((next: Editor | null) => {
     retry.current = null;
-    replace(next);
+    flushSync(() => replace(next));
   }, [replace]);
 
   const freeSlug = useCallback((failed: string): string => {
@@ -123,7 +124,7 @@ export function usePostEditor(events: PostEvents): PostEditorApi {
   }, [send, enqueue, perform]);
   const useMine = useCallback(() => resolveWith({ type: "useMine" }), [resolveWith]);
   const recreate = useCallback(() => resolveWith({ type: "recreate" }), [resolveWith]);
-  const reload = useCallback((file: PostFile) => send({ type: "loaded", file }), [send]);
+  const reload = useCallback((file: PostFile) => flushSync(() => send({ type: "loaded", file })), [send]);
 
   const rename = useCallback((to: string): Promise<PostError | null> => {
     clearTimeout(timer.current);

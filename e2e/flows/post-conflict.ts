@@ -18,6 +18,9 @@ export default async ({ s, shot, openRepo, untilGit, log }: Ctx) => {
   await s.wait(".post-form input.post-title");
   expect(await body(), "原本的內文\n", "打開文章：文字框是內文");
 
+  await s.type(".post-editor textarea.post-body", "app 先存一次\n");
+  await untilGit(() => read().endsWith("---\napp 先存一次\n"), { css: ".post-status", text: "已存" }, "打字後自動存");
+
   writePost(repo, "ridge", ORIGINAL.replace("原本的內文", "VS Code 改的"));
   await s.type(".post-editor textarea.post-body", "app 寫的\n");
   await s.wait(".post-conflict", "這篇在 app 外被改過");
