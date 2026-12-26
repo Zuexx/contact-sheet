@@ -1,8 +1,10 @@
 import { execFileSync, spawnSync } from "node:child_process";
-import { chmodSync, cpSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { chmodSync, cpSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import { describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it } from "vitest";
+import { tempDirs } from "../e2e/temp-dirs.ts";
+
+const tempDir = tempDirs(afterAll);
 
 const SUBPROCESS_TIMEOUT_MS = 30_000;
 
@@ -10,7 +12,7 @@ const ROOT = resolve(__dirname, "..");
 const HOOK = resolve(ROOT, ".githooks/pre-commit");
 
 function fakePnpmBin(script: string): string {
-  const bin = mkdtempSync(join(tmpdir(), "githooks-bin-"));
+  const bin = tempDir("githooks-bin-");
   writeFileSync(join(bin, "pnpm"), `#!/bin/sh\n${script}\n`);
   chmodSync(join(bin, "pnpm"), 0o755);
   return bin;
@@ -30,7 +32,7 @@ function envWithoutGit(): NodeJS.ProcessEnv {
 }
 
 function repoWithHook() {
-  const repo = mkdtempSync(join(tmpdir(), "githooks-repo-"));
+  const repo = tempDir("githooks-repo-");
   const bin = fakePnpmBin('echo "pnpm check 跑了" >&2; exit 1');
   const env = {
     ...envWithoutGit(),

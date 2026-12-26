@@ -1,9 +1,11 @@
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import { describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it } from "vitest";
+import { tempDirs } from "../e2e/temp-dirs.ts";
 import { contentOnly, diffScope, readContentPaths } from "./changes.ts";
+
+const tempDir = tempDirs(afterAll);
 
 const SUBPROCESS_TIMEOUT_MS = 30_000;
 
@@ -37,7 +39,7 @@ function commitFiles(repo: string, files: string[]): string {
 }
 
 function newRepo(): string {
-  const repo = mkdtempSync(join(tmpdir(), "changes-repo-"));
+  const repo = tempDir("changes-repo-");
   git(repo, "init", "-q");
   return repo;
 }
