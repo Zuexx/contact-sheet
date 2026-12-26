@@ -1,8 +1,6 @@
-import { mkdirSync, mkdtempSync } from "node:fs";
-import { join } from "node:path";
 import type { Ctx } from "../harness.ts";
 import { app } from "../app.ts";
-import { makeRepo, sixPhotos } from "../repo.ts";
+import { emptyDir, makeRepo, sixPhotos } from "../repo.ts";
 
 export default async ({ s, shot, reset, fake, log }: Ctx) => {
   await fake("get_settings", { repo: null });
@@ -12,8 +10,7 @@ export default async ({ s, shot, reset, fake, log }: Ctx) => {
   log("還沒選過 repo：顯示第一次開啟的畫面");
   await shot("第一次開啟");
 
-  mkdirSync(app.tmpRoot, { recursive: true });
-  const wrong = mkdtempSync(join(app.tmpRoot, "not-repo-"));
+  const wrong = emptyDir("not-repo-");
   await fake("pick_folder", wrong);
   await s.click(".first-run button", "選擇資料夾");
   await s.wait(".first-run .error", "site/src/data/photos");

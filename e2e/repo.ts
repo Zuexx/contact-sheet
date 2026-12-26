@@ -1,7 +1,8 @@
 import { execFileSync } from "node:child_process";
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { cpSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { basename, join } from "node:path";
 import { app } from "./app.ts";
+import { tempDirs } from "./temp-dirs.ts";
 
 export const FIXTURES = ["warm", "slate", "amber", "moss", "dusk", "sand"] as const;
 export type Fixture = (typeof FIXTURES)[number];
@@ -24,6 +25,13 @@ const PROJECT = join(import.meta.dirname, "..");
 const SIZE: Record<Fixture, [number, number]> = {
   warm: [3000, 2000], slate: [3000, 2000], amber: [3000, 2000], moss: [3000, 2000], dusk: [2000, 3000], sand: [3000, 2000],
 };
+
+const tempDir = tempDirs((clean) => process.on("exit", clean));
+
+export function emptyDir(prefix: string): string {
+  mkdirSync(app.tmpRoot, { recursive: true });
+  return tempDir(join(basename(app.tmpRoot), prefix));
+}
 
 const git = (dir: string, ...args: string[]) => execFileSync("git", args, { cwd: dir, stdio: "pipe" });
 
@@ -85,8 +93,7 @@ export function readSeries(repo: string): FakeSeries[] {
 }
 
 export function makeRepo(photos: readonly FakePhoto[]): string {
-  mkdirSync(app.tmpRoot, { recursive: true });
-  const repo = mkdtempSync(join(app.tmpRoot, "repo-"));
+  const repo = emptyDir("repo-");
   const data = join(repo, "site", "src", "data", "photos");
   const images = join(repo, "site", "public", "photos");
   mkdirSync(data, { recursive: true });
@@ -129,14 +136,13 @@ export function manyPhotos(count: number): FakePhoto[] {
 }
 
 export function makeOriginals(): string {
-  mkdirSync(app.tmpRoot, { recursive: true });
-  const dir = mkdtempSync(join(app.tmpRoot, "originals-"));
+  const dir = emptyDir("originals-");
   execFileSync("cargo", ["run", "-q", "--manifest-path", join(PROJECT, "src-tauri", "Cargo.toml"), "--features", "bridge", "--example", "make-fixtures", "--", dir], { stdio: "inherit" });
   return dir;
 }
 
 export function addOrigin(repo: string): string {
-  const origin = mkdtempSync(join(app.tmpRoot, "origin-"));
+  const origin = emptyDir("origin-");
   git(origin, "init", "-q", "--bare", "-b", "main");
   git(repo, "remote", "add", "origin", origin);
   git(repo, "push", "-q", "origin", "main");
